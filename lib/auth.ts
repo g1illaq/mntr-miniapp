@@ -1,0 +1,50 @@
+import crypto from "crypto";
+
+export const OWNER_IDS = [7276417797];
+
+export interface TgUser {
+  id: number;
+  first_name: string;
+  username?: string;
+  photo_url?: string;
+  verified: boolean;
+}
+
+// Мини-апп может открываться из двух ботов (@mntrapp_bot и @mntrcomm_bot),
+// поэтому подпись проверяем каждым известным токеном.
+function botTokens(): string[] {
+  return [process.env.BOT_TOKEN, process.env.COMMUNITY_BOT_TOKEN].filter(Boolean) as string[];
+}
+
+function isSigned(initData: string): boolean {
+  const params = new URLSearchParams(initData);
+  const hash = params.get("hash");
+  if (!hash) return false;
+  params.delete("hash");
+  const dataCheckString = Array.from(params.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`)
+    .join("\n");
+  return botTokens().some((token) => {
+    const secret = crypto.createHmac("sha256", "WebAppData").update(token).digest();
+    const expected = crypto.createHmac("sha256", secret).update(dataCheckString).digest("hex");
+    return expected === hash;
+  });
+}
+
+export function parseInitData(initData: string | null | undefined): TgUser | null {
+  if (!initData) return null;
+  try {
+    const raw = new URLSearchParams(initData).get("user");
+    if (!raw) return null;
+    const user = JSON.parse(raw);
+    if (!user?.id) return null;
+    return { ...user, verified: isSigned(initData) };
+  } catch {
+    return null;
+  }
+}
+
+export function userFromRequest(req: Request): TgUser | null {
+  return parseInitData(req.headers.get("x-telegram-init-data"));
+}

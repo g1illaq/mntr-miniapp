@@ -1,0 +1,34 @@
+import { getServiceClient } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+
+// Проксируем видео урока из Telegram, чтобы токен бота не попадал в браузер.
+// Range пробрасываем — так работает перемотка в плеере.
+export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  const { data: lesson } = await getServiceClient()
+    .from("lessons")
+    .select("file_id, mime_type")
+    .eq("id", Number(id))
+    .single();
+  if (!lesson?.file_id) return new Response("Урок не найден", { status: 404 });
+
+  const token = process.env.BOT_TOKEN!;
+  const file = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${lesson.file_id}`).then((r) => r.json());
+  if (!file.ok) return new Response("Файл слишком большой для просмотра в приложении", { status: 413 });
+
+  const range = req.headers.get("range");
+  const upstream = await fetch(`https://api.telegram.org/file/bot${token}/${file.result.file_path}`, {
+    headers: range ? { Range: range } : {},
+  });
+
+  const headers = new Headers();
+  headers.set("Content-Type", lesson.mime_type || upstream.headers.get("content-type") || "video/mp4");
+  headers.set("Accept-Ranges", "bytes");
+  headers.set("Cache-Control", "private, max-age=3600");
+  for (const h of ["content-length", "content-range"]) {
+    const v = upstream.headers.get(h);
+    if (v) headers.set(h, v);
+  }
+  return new Response(upstream.body, { status: upstream.status, headers });
+}

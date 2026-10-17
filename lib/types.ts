@@ -1,0 +1,46 @@
+export type ItemKind = "course" | "collection" | "video" | "article" | "promo";
+
+export interface Lesson {
+  key: string;            // "<postMessageId>:<position>" — стабилен и для заглушек, и для реальных уроков
+  postMessageId: number;
+  position: number;       // 1..N
+  title: string;
+  module: string | null;   // раздел курса («Модуль 1. Базовые навыки»)
+  description: string | null;
+  duration: number | null; // секунды
+  thumb: string | null;
+  kind: "video" | "document" | "stub";
+  lessonId: number | null; // id в таблице lessons, если урок загружен
+  playable: boolean;       // можно смотреть прямо в приложении
+  tgLink: string | null;
+}
+
+export interface LibraryItem {
+  id: number;
+  messageId: number;
+  kind: ItemKind;
+  title: string;
+  subtitle: string;
+  body: string;
+  cover: string | null;
+  tags: string[];
+  publishedAt: string;
+  tgLink: string | null;
+  lessons: Lesson[];
+  learners: number;
+  totalDuration: number;
+}
+
+export interface LessonState {
+  status: "started" | "completed";
+  startedAt: string;
+  completedAt: string | null;
+  positionSec: number;
+  note: string | null;
+}
+
+export interface ProgressState {
+  lessons: Record<string, LessonState>;
+  posts: Record<string, string>; // postId → когда прочитано
+  saved: string[];               // id материалов в избранном
+}
