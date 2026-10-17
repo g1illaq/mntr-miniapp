@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
+import { ImportPanel } from "@/components/app/ImportPanel";
 
 const OWNER_ID = 7276417797;
 
@@ -99,6 +100,8 @@ export default function AdminPage() {
           <p className="text-xs" style={{ color: "var(--mc-text-faint)", fontFamily: "var(--mc-font-mono)" }}>MNTR COMM</p>
         </div>
       </div>
+
+      <ImportPanel />
 
       {/* Add form */}
       <div className="rounded-2xl p-4 space-y-3" style={{ backgroundColor: "var(--mc-ink-2)", border: "1px solid var(--mc-ink-border)" }}>

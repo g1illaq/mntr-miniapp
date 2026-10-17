@@ -1,0 +1,178 @@
+import type { LibraryItem, ProgressState } from "@/lib/types";
+
+export const WEEK_GOAL = 3;
+
+export const LEVELS = [
+  { xp: 0, name: "Новичок" },
+  { xp: 50, name: "Участник" },
+  { xp: 150, name: "Практик" },
+  { xp: 350, name: "Наставник" },
+  { xp: 700, name: "Ментор" },
+];
+
+export const XP = { lesson: 10, article: 5, course: 50, note: 3 };
+
+export interface Activity {
+  at: Date;
+  kind: "lesson" | "article";
+  itemId: number;
+  lessonKey?: string;
+  title: string;
+  itemTitle: string;
+}
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+export function startOfWeek(d = new Date()): Date {
+  const s = new Date(d);
+  s.setHours(0, 0, 0, 0);
+  s.setDate(s.getDate() - ((s.getDay() + 6) % 7));
+  return s;
+}
+
+// Все завершения пользователя по времени — для истории, серии и календаря
+export function activities(items: LibraryItem[], p: ProgressState): Activity[] {
+  const out: Activity[] = [];
+  for (const item of items) {
+    for (const l of item.lessons) {
+      const s = p.lessons[l.key];
+      if (s?.status === "completed" && s.completedAt) {
+        out.push({ at: new Date(s.completedAt), kind: "lesson", itemId: item.id, lessonKey: l.key, title: l.title, itemTitle: item.title });
+      }
+    }
+    const read = p.posts[String(item.id)];
+    if (read && item.lessons.length === 0) {
+      out.push({ at: new Date(read), kind: "article", itemId: item.id, title: item.title, itemTitle: item.title });
+    }
+  }
+  return out.sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+export function courseProgress(item: LibraryItem, p: ProgressState) {
+  const total = item.lessons.length;
+  const done = item.lessons.filter((l) => p.lessons[l.key]?.status === "completed").length;
+  const started = item.lessons.some((l) => p.lessons[l.key]);
+  const complete = total > 0 ? done === total : !!p.posts[String(item.id)];
+  return { total, done, started: started || complete, complete, ratio: total ? done / total : complete ? 1 : 0 };
+}
+
+export function nextLesson(item: LibraryItem, p: ProgressState) {
+  return item.lessons.find((l) => p.lessons[l.key]?.status !== "completed") || null;
+}
+
+export function streak(acts: Activity[], now = new Date()): number {
+  const days = new Set(acts.map((a) => dayKey(a.at)));
+  const d = new Date(now);
+  if (!days.has(dayKey(d))) d.setDate(d.getDate() - 1); // серия не сгорает, пока не закончился сегодняшний день
+  let n = 0;
+  while (days.has(dayKey(d))) {
+    n++;
+    d.setDate(d.getDate() - 1);
+  }
+  return n;
+}
+
+export function bestStreak(acts: Activity[]): number {
+  const days = [...new Set(acts.map((a) => { const d = new Date(a.at); d.setHours(0, 0, 0, 0); return d.getTime(); }))].sort();
+  let best = 0, cur = 0;
+  days.forEach((t, i) => {
+    cur = i > 0 && t - days[i - 1] <= 86400000 * 1.5 ? cur + 1 : 1;
+    best = Math.max(best, cur);
+  });
+  return best;
+}
+
+export function weekCount(acts: Activity[], now = new Date()): number {
+  const s = startOfWeek(now).getTime();
+  return acts.filter((a) => a.at.getTime() >= s).length;
+}
+
+export function dayCounts(acts: Activity[]): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const a of acts) m.set(dayKey(a.at), (m.get(dayKey(a.at)) || 0) + 1);
+  return m;
+}
+export { dayKey };
+
+export function totalXp(items: LibraryItem[], p: ProgressState): number {
+  let xp = 0;
+  for (const item of items) {
+    const c = courseProgress(item, p);
+    if (item.lessons.length) {
+      xp += c.done * XP.lesson;
+      if (c.complete) xp += XP.course;
+    } else if (c.complete) xp += XP.article;
+  }
+  xp += Object.values(p.lessons).filter((s) => s.note?.trim()).length * XP.note;
+  return xp;
+}
+
+export function levelOf(xp: number) {
+  let i = 0;
+  while (i + 1 < LEVELS.length && xp >= LEVELS[i + 1].xp) i++;
+  const cur = LEVELS[i];
+  const next = LEVELS[i + 1] || null;
+  return { index: i, name: cur.name, xp, floor: cur.xp, next, ratio: next ? (xp - cur.xp) / (next.xp - cur.xp) : 1 };
+}
+
+export interface Achievement {
+  id: string;
+  title: string;
+  hint: string;
+  value: number;
+  target: number;
+}
+
+export function achievements(items: LibraryItem[], p: ProgressState, acts: Activity[]): Achievement[] {
+  const lessonsDone = acts.filter((a) => a.kind === "lesson").length;
+  const coursesDone = items.filter((i) => i.lessons.length && courseProgress(i, p).complete).length;
+  const notes = Object.values(p.lessons).filter((s) => s.note?.trim()).length;
+  const topics = new Set(acts.flatMap((a) => items.find((i) => i.id === a.itemId)?.tags.slice(0, 1) || [])).size;
+  const maxDay = Math.max(0, ...dayCounts(acts).values());
+  const weeks = new Map<number, number>();
+  for (const a of acts) {
+    const w = startOfWeek(a.at).getTime();
+    weeks.set(w, (weeks.get(w) || 0) + 1);
+  }
+  const ringClosed = [...weeks.values()].some((n) => n >= WEEK_GOAL) ? 1 : 0;
+  const best = bestStreak(acts);
+
+  return [
+    { id: "first", title: "Первый шаг", hint: "Пройдите первый урок или материал", value: Math.min(acts.length, 1), target: 1 },
+    { id: "ring", title: "Кольцо замкнуто", hint: `${WEEK_GOAL} материала за одну неделю`, value: ringClosed, target: 1 },
+    { id: "streak3", title: "Три дня подряд", hint: "Занимайтесь три дня без пропусков", value: Math.min(best, 3), target: 3 },
+    { id: "streak7", title: "Неделя в ритме", hint: "Семь дней подряд", value: Math.min(best, 7), target: 7 },
+    { id: "course", title: "Курс пройден", hint: "Досмотрите все уроки одного курса", value: Math.min(coursesDone, 1), target: 1 },
+    { id: "ten", title: "Десятка", hint: "Десять пройденных уроков", value: Math.min(lessonsDone, 10), target: 10 },
+    { id: "notes", title: "Конспектист", hint: "Пять заметок к урокам", value: Math.min(notes, 5), target: 5 },
+    { id: "wide", title: "Широкий взгляд", hint: "Материалы из трех разных тем", value: Math.min(topics, 3), target: 3 },
+    { id: "marathon", title: "Марафон", hint: "Пять уроков за один день", value: Math.min(maxDay, 5), target: 5 },
+  ];
+}
+
+export function formatDuration(sec: number | null | undefined): string {
+  if (!sec) return "";
+  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+  if (h) return `${h} ч ${m ? `${m} мин` : ""}`.trim();
+  return `${Math.max(1, m)} мин`;
+}
+
+export function plural(n: number, one: string, few: string, many: string) {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+const MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+export function formatDate(d: Date | string, withTime = false): string {
+  const x = new Date(d);
+  const now = new Date();
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  const time = `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`;
+  let day: string;
+  if (dayKey(x) === dayKey(now)) day = "сегодня";
+  else if (dayKey(x) === dayKey(y)) day = "вчера";
+  else day = `${x.getDate()} ${MONTHS[x.getMonth()]}${x.getFullYear() !== now.getFullYear() ? ` ${x.getFullYear()}` : ""}`;
+  return withTime ? `${day}, ${time}` : day;
+}

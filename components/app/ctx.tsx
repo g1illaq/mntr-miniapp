@@ -1,0 +1,60 @@
+"use client";
+
+import { createContext, useContext } from "react";
+import type { Lesson, LibraryItem, LessonState, ProgressState } from "@/lib/types";
+import type { Achievement, Activity } from "@/lib/gamification";
+
+export type Tab = "today" | "library" | "path" | "profile";
+export type Route = { type: "item"; id: number } | { type: "lesson"; id: number; key: string } | { type: "notes" };
+export type ThemeMode = "auto" | "light" | "dark";
+export interface LibraryFilter { kind: string; status: string; query: string }
+
+export interface AppCtx {
+  user: { id: number | null; firstName: string; photo: string | null };
+  items: LibraryItem[];
+  loading: boolean;
+  error: string | null;
+  progress: ProgressState;
+  acts: Activity[];
+  stats: { streak: number; best: number; week: number; xp: number; level: ReturnType<typeof import("@/lib/gamification").levelOf>; lessonsDone: number };
+  badges: Achievement[];
+  newIds: Set<number>;
+  tab: Tab;
+  setTab: (t: Tab) => void;
+  libraryFilter: LibraryFilter;
+  setLibraryFilter: (f: Partial<LibraryFilter>) => void;
+  push: (r: Route) => void;
+  pop: () => void;
+  depth: number;
+  openLesson: (item: LibraryItem, lesson: Lesson) => void;
+  watchInTelegram: (item: LibraryItem, lesson: Lesson) => void;
+  completeLesson: (item: LibraryItem, lesson: Lesson) => void;
+  resetLesson: (lesson: Lesson) => void;
+  touchLesson: (lesson: Lesson, patch: Partial<LessonState>, sync?: boolean) => void;
+  setArticleDone: (item: LibraryItem, done: boolean) => void;
+  toggleSaved: (id: number) => void;
+  theme: ThemeMode;
+  setTheme: (t: ThemeMode) => void;
+}
+
+export const Ctx = createContext<AppCtx | null>(null);
+export function useApp(): AppCtx {
+  const c = useContext(Ctx);
+  if (!c) throw new Error("useApp outside provider");
+  return c;
+}
+
+export const KIND_LABEL: Record<string, string> = { course: "Курс", collection: "Подборка", video: "Видео", article: "Статья", promo: "Для участников" };
+
+// В курсе — уроки, в подборке — материалы
+export const unit = (kind: string) =>
+  kind === "collection"
+    ? { one: "материал", few: "материала", many: "материалов", Title: "Материал", list: "Материалы" }
+    : { one: "урок", few: "урока", many: "уроков", Title: "Урок", list: "Уроки" };
+
+export const TAG_LABEL: Record<string, string> = {
+  финансы: "Финансы", саморазвитие: "Саморазвитие", softskills: "Soft skills", hardskills: "Hard skills",
+  эффективность: "Эффективность", здоровье: "Здоровье", биохакинг: "Биохакинг", образование: "Образование",
+  digital: "Digital и ИИ", библиотека: "Библиотека", разборы: "Разборы", встречи: "Встречи", анонсы: "Анонсы",
+  промокоды: "Промокоды", партнеры: "Партнеры", обсуждения: "Обсуждения", религия: "Религия", маркетинг: "Маркетинг",
+};
