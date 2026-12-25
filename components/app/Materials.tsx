@@ -1,7 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { currentMonth, DIRECTIONS, directionOf, FEATURED, monthNo, type Direction } from "@/lib/community";
+import type { LibraryItem } from "@/lib/types";
+import { currentMonth, FEATURED, monthNo, TOPICS, type Topic } from "@/lib/community";
+import { plural } from "@/lib/gamification";
 import { itemMeta } from "./Cards";
 import { KIND_LABEL, useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
@@ -12,31 +14,64 @@ const DIAL = Array.from({ length: 36 }, (_, i) => {
 }).join("");
 const WAVE = [14, 22, 18, 30, 24, 44, 58, 40, 52, 34, 26, 30, 18, 22, 12];
 
-const ART: Record<Direction, ReactNode> = {
-  mind: (
-    <svg width="100%" height="64" viewBox="0 0 158 70" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" aria-hidden>
+const LINE = { fill: "none", stroke: "#fff", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true } as const;
+const bars = (hs: number[]) => (
+  <span style={{ display: "flex", alignItems: "flex-end", gap: 7, height: 68 }}>
+    {hs.map((h, i) => <i key={i} style={{ flex: 1, height: h, borderRadius: 9, background: `rgba(255,255,255,${i === hs.length - 1 ? 1 : 0.36})` }} />)}
+  </span>
+);
+const right = { marginLeft: "auto" };
+
+const ART: Record<Topic, ReactNode> = {
+  foundation: (
+    <svg width="100%" height="64" viewBox="0 0 158 70" {...LINE}>
       <path d="M0 46C18 46 22 14 42 14S66 58 88 58 112 26 130 26 146 34 158 30" /><circle cx="42" cy="14" r="4" fill="#fff" />
     </svg>
   ),
-  navigation: (
-    <svg width="74" height="74" viewBox="0 0 72 72" fill="none" stroke="#fff" strokeLinecap="round" style={{ marginLeft: "auto" }} aria-hidden>
+  goals: (
+    <svg width="74" height="74" viewBox="0 0 72 72" {...LINE} style={right}>
       <path strokeOpacity={0.7} strokeWidth={1.5} d={DIAL} /><path strokeWidth={2.6} d="M36 36L47 19" /><circle cx="36" cy="36" r="3" fill="#fff" />
     </svg>
   ),
-  thrive: (
+  habits: (
+    <svg width="112" height="64" viewBox="0 0 112 64" stroke="#fff" strokeWidth={2} style={right} aria-hidden>
+      {Array.from({ length: 15 }, (_, i) => <circle key={i} cx={8 + (i % 5) * 24} cy={8 + Math.floor(i / 5) * 24} r={7} fill="#fff" fillOpacity={i < 9 ? 1 : 0} strokeOpacity={i < 9 ? 1 : 0.5} />)}
+    </svg>
+  ),
+  health: (
     <svg width="100%" height="64" viewBox="0 0 150 66" stroke="#fff" strokeWidth={3} strokeLinecap="round" aria-hidden>
       {WAVE.map((h, i) => <path key={i} d={`M${5 + i * 10} ${33 - h / 2}v${h}`} strokeOpacity={i > 4 && i < 9 ? 1 : 0.55} />)}
     </svg>
   ),
-  realization: (
-    <span style={{ display: "flex", alignItems: "flex-end", gap: 7, height: 68 }}>
-      {[22, 32, 28, 48, 68].map((h, i) => <i key={i} style={{ flex: 1, height: h, borderRadius: 9, background: `rgba(255,255,255,${i === 4 ? 1 : 0.36})` }} />)}
-    </span>
+  finance: bars([22, 32, 28, 48, 68]),
+  ai: (
+    <svg width="112" height="68" viewBox="0 0 112 68" {...LINE} style={right}>
+      <path strokeOpacity={0.5} d="M12 14L56 34M12 54L56 34M56 34L100 8M56 34L100 34M56 34L100 60" />
+      {[[12, 14], [12, 54], [100, 8], [100, 34], [100, 60]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r={5} fill="#3a63b8" />)}
+      <circle cx={56} cy={34} r={9} fill="#fff" />
+    </svg>
+  ),
+  learning: (
+    <svg width="96" height="66" viewBox="0 0 96 66" {...LINE} style={right}>
+      <path d="M48 16C38 6 20 5 6 9v44c14-4 32-3 42 7 10-10 28-11 42-7V9C76 5 58 6 48 16zM48 16v44" /><path strokeOpacity={0.5} d="M18 22c7-1 13 0 18 3M18 34c7-1 13 0 18 3M78 22c-7-1-13 0-18 3M78 34c-7-1-13 0-18 3" />
+    </svg>
+  ),
+  marketing: (
+    <svg width="100%" height="64" viewBox="0 0 158 70" {...LINE}>
+      <path strokeOpacity={0.4} d="M4 64H154" /><path strokeWidth={2.6} d="M4 56L42 40 70 48 110 20 148 8M132 6L148 8 142 23" /><circle cx="110" cy="20" r="4" fill="#fff" />
+    </svg>
+  ),
+  values: (
+    <svg width="100%" height="66" viewBox="0 0 320 66" {...LINE}>
+      <path strokeOpacity={0.5} d="M4 58H316" /><path d="M126 58A34 34 0 01194 58" /><path strokeOpacity={0.8} d="M160 4v10M122 20l7 7M198 20l-7 7M106 44h9M205 44h9" />
+    </svg>
   ),
 };
+const TONES = ["mind", "navigation", "thrive", "realization"];
 
 export function Materials() {
-  const { items, community, push } = useApp();
+  const { items, community, push, admin } = useApp();
+  const rest = items.filter((i) => !i.topic);
   const course = items.find((i) => i.title.toLowerCase().includes(FEATURED.course));
   const n = monthNo(currentMonth(community.state.today).id);
 
@@ -52,36 +87,53 @@ export function Materials() {
           {course ? <button className={m("main")} onClick={() => push({ type: "item", id: course.id })}>Открыть курс</button> : <small>Ссылка скоро появится</small>}
         </div>
       </section>
-      <h2 className={m("sub")}>Четыре направления</h2>
+      <h2 className={m("sub")}>Девять тем</h2>
       <div className={m("two")}>
-        {(Object.keys(DIRECTIONS) as Direction[]).map((k) => (
-          <button key={k} className={m(`dir ${k}`)} onClick={() => push({ type: "direction", key: k })}>
-            <span><b>{DIRECTIONS[k][0]}</b><small>{DIRECTIONS[k][1]}</small></span>
-            <span>{ART[k]}</span>
-          </button>
-        ))}
+        {TOPICS.map((t, i) => {
+          const n = items.filter((x) => x.topic === t.key).length;
+          return (
+            <button key={t.key} className={m(`dir ${TONES[(i + (i >> 1)) % 4]}`)} style={i === 8 ? { gridColumn: "1 / -1" } : undefined} onClick={() => push({ type: "topic", key: t.key })}>
+              <span><b>{t.title}</b><small>{n ? `${n} ${plural(n, "материал", "материала", "материалов")}` : "Скоро"}</small></span>
+              <span>{ART[t.key]}</span>
+            </button>
+          );
+        })}
       </div>
+      {rest.length > 0 && (
+        <>
+          <h2 className={m("sub")}>Ещё для участников</h2>
+          <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}><Rows list={rest} /></section>
+        </>
+      )}
+      {admin && <button className={m("main")} onClick={() => push({ type: "admin" })}>Добавить материал</button>}
     </main>
   );
 }
 
-export function DirectionView({ dir }: { dir: Direction }) {
-  const { items, push, pop } = useApp();
-  const list = items.filter((i) => directionOf(i.tags) === dir);
+function Rows({ list }: { list: LibraryItem[] }) {
+  const { push } = useApp();
+  return list.map((i) => (
+    <button key={i.id} className={m("item")} onClick={() => push({ type: "item", id: i.id })}>
+      <span><b>{i.title}</b><small>{i.kind === "promo" ? KIND_LABEL.promo : `${KIND_LABEL[i.kind]}, ${itemMeta(i).toLowerCase()}`}</small></span>
+      <Ico n="next" size={20} />
+    </button>
+  ));
+}
+
+export function TopicView({ topic }: { topic: Topic }) {
+  const { items, admin, push, pop } = useApp();
+  const t = TOPICS.find((x) => x.key === topic)!;
+  const list = items.filter((i) => i.topic === topic);
   return (
     <main className={m("view")}>
       <BackButton onClick={pop} label="Назад к материалам" />
-      <h1 className={m("big")}><b>{DIRECTIONS[dir][0]}</b></h1>
-      <p style={{ color: "var(--soft)" }}>{DIRECTIONS[dir][1]}</p>
+      <h1 className={m("big")} style={{ overflowWrap: "break-word", hyphens: "auto" }}><b>{t.title}</b></h1>
+      <p style={{ color: "var(--soft)" }}>{t.note}</p>
       <section className={m("panel")}>
-        {list.map((i) => (
-          <button key={i.id} className={m("item")} onClick={() => push({ type: "item", id: i.id })}>
-            <span><b>{i.title}</b><small>{KIND_LABEL[i.kind]}, {itemMeta(i).toLowerCase()}</small></span>
-            <Ico n="next" size={20} />
-          </button>
-        ))}
-        {!list.length && <><h2>Здесь пока пусто</h2><small>Первые материалы появятся вместе с темой месяца</small></>}
+        <Rows list={list} />
+        {!list.length && <><h2>Здесь пока пусто</h2><small>Первые материалы скоро появятся</small></>}
       </section>
+      {admin && <button className={m("main")} onClick={() => push({ type: "admin", topic })}>Добавить материал</button>}
     </main>
   );
 }

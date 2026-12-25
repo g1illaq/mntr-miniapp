@@ -42,7 +42,8 @@ export async function storeImage(fileId: string, name: string): Promise<string |
 function mediaOf(msg: TgMessage) {
   if (msg.video) return { kind: "video", file: msg.video, thumb: msg.video.thumbnail };
   if (msg.animation) return null;
-  if (msg.document) return { kind: "document", file: msg.document, thumb: msg.document.thumbnail };
+  if (msg.audio) return { kind: "document", file: msg.audio, thumb: null };
+  if (msg.document) return { kind: /^video\//.test(msg.document.mime_type || "") ? "video" : "document", file: msg.document, thumb: msg.document.thumbnail };
   return null;
 }
 
@@ -60,24 +61,33 @@ export async function saveLesson(postMessageId: number, chatId: number, msg: TgM
   const { title, description } = lessonTitle(text, fallback);
   const thumbUrl = media.thumb ? await storeImage(media.thumb.file_id, `lesson-${Math.abs(chatId)}-${msg.message_id}`) : null;
 
-  const { error } = await getServiceClient().from("lessons").upsert(
-    {
-      post_message_id: postMessageId,
-      source_chat_id: chatId,
-      source_msg_id: msg.message_id,
-      kind: media.kind,
-      title,
-      description,
-      file_id: media.file.file_id,
-      file_unique_id: media.file.file_unique_id,
-      file_size: media.file.file_size ?? null,
-      mime_type: media.file.mime_type ?? null,
-      file_name: media.file.file_name ?? null,
-      duration: media.file.duration ?? null,
-      thumb_url: thumbUrl,
-    },
-    { onConflict: "source_chat_id,source_msg_id" }
-  );
+  return upsertLesson(postMessageId, chatId, msg.message_id, {
+    kind: media.kind,
+    title,
+    description,
+    file_id: media.file.file_id,
+    file_unique_id: media.file.file_unique_id,
+    file_size: media.file.file_size ?? null,
+    mime_type: media.file.mime_type ?? null,
+    file_name: media.file.file_name ?? null,
+    duration: media.file.duration ?? null,
+    thumb_url: thumbUrl,
+  });
+}
+
+// Текстовый урок или подборка ссылок из комментариев
+export async function saveTextLesson(postMessageId: number, chatId: number, msg: TgMessage): Promise<boolean> {
+  const { title, description } = lessonTitle(msg.text || "", "Материал");
+  return upsertLesson(postMessageId, chatId, msg.message_id, { kind: "text", title, description: description || msg.text });
+}
+
+// Повторный импорт обновляет только файл: название, тему и порядок могли поправить в админке
+async function upsertLesson(postMessageId: number, chatId: number, msgId: number, row: Record<string, unknown>): Promise<boolean> {
+  const db = getServiceClient();
+  const { data: old } = await db.from("lessons").select("id").eq("source_chat_id", chatId).eq("source_msg_id", msgId).maybeSingle();
+  const { error } = old
+    ? row.file_id ? await db.from("lessons").update({ file_id: row.file_id, file_size: row.file_size }).eq("id", old.id) : { error: null }
+    : await db.from("lessons").insert({ ...row, post_message_id: postMessageId, source_chat_id: chatId, source_msg_id: msgId });
   if (error) console.error("saveLesson:", error.message);
   return !error;
 }

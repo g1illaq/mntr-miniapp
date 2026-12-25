@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { formatDate, formatDuration, XP } from "@/lib/gamification";
+import { api, openLink } from "@/lib/client";
+import type { Lesson } from "@/lib/types";
 import { useApp } from "./ctx";
-import { Cover } from "./Cover";
+import { Prose } from "./Prose";
 import { TopBar } from "./ItemView";
-import { IconCheck, IconChevron, IconFile, IconPlay, IconTelegram } from "./icons";
+import { IconCheck, IconChevron, IconFile } from "./icons";
+
+// Урок есть в плане, но смотреть в приложении пока нечего
+export const pendingLesson = (l: Lesson) => l.kind !== "text" && !l.playable;
 
 const SPEEDS = [1, 1.25, 1.5, 2];
 
 export function LessonView({ id, lessonKey }: { id: number; lessonKey: string }) {
-  const { items, progress, completeLesson, resetLesson, touchLesson, watchInTelegram, openLesson, push, pop, depth } = useApp();
+  const { items, progress, completeLesson, resetLesson, touchLesson, openLesson, push, pop, depth } = useApp();
   const item = items.find((i) => i.id === id);
   const lesson = item?.lessons.find((l) => l.key === lessonKey);
   const state = lesson ? progress.lessons[lesson.key] : undefined;
@@ -18,27 +23,42 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const video = useRef<HTMLVideoElement>(null);
   const lastSync = useRef(0);
   const [speed, setSpeed] = useState(1);
-  const [videoFailed, setVideoFailed] = useState(false);
+  const [source, setSource] = useState<{ src?: string; embed?: string } | null>(null);
+  const [problem, setProblem] = useState("");
+  const [tries, setTry] = useState(0);
   const [note, setNote] = useState(state?.note || "");
   const [noteSaved, setNoteSaved] = useState(false);
 
-  useEffect(() => { if (video.current) video.current.playbackRate = speed; }, [speed]);
+  useEffect(() => { if (video.current) video.current.playbackRate = speed; }, [speed, source]);
+
+  // Ссылку на видео сервер выдаёт участнику на несколько часов
+  const lessonId = lesson?.playable ? lesson.lessonId : null;
+  useEffect(() => {
+    if (!lessonId) return;
+    let live = true;
+    api(`/api/community/video?id=${lessonId}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => { if (live) { setProblem(""); setSource(d); } })
+      .catch(() => { if (live) setProblem("Не получилось загрузить. Проверьте интернет и попробуйте ещё раз."); });
+    return () => { live = false; };
+  }, [lessonId, tries]);
 
   if (!item || !lesson) return null;
   const idx = item.lessons.findIndex((l) => l.key === lesson.key);
   const next = item.lessons[idx + 1] || null;
   const done = state?.status === "completed";
-  const inApp = lesson.playable && lesson.lessonId && !videoFailed;
+  const isVideo = lesson.kind === "video" || lesson.kind === "stub";
+  const inApp = lesson.kind === "video" && !!source?.src; // свой плеер: скорость и автозачёт
   const single = item.lessons.length === 1;
   const ownThumb = !!lesson.thumb && lesson.thumb !== item.cover;
 
-  const onTime = () => {
+  const onTime = (e: SyntheticEvent) => {
     const v = video.current;
     if (!v || !v.duration) return;
     // Досмотрели 90% — засчитываем урок сами
     if (!done && v.currentTime / v.duration >= 0.9) completeLesson(item, lesson);
-    if (Date.now() - lastSync.current > 15000) {
-      lastSync.current = Date.now();
+    if (e.timeStamp - lastSync.current > 15000) {
+      lastSync.current = e.timeStamp;
       touchLesson(lesson, { positionSec: v.currentTime });
     }
   };
@@ -65,54 +85,40 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
     <div className="push">
       <TopBar item={single ? item : undefined} />
       <div style={{ padding: "0 16px 48px" }}>
+        {lesson.kind !== "text" && (
         <div style={{ borderRadius: 22, overflow: "hidden", background: "#000", aspectRatio: "16 / 9", position: "relative" }}>
-          {inApp ? (
+          {source?.embed ? (
+            <iframe src={source.embed} title={lesson.title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
+          ) : isVideo && source?.src ? (
             <video
               ref={video}
-              src={`/api/media/${lesson.lessonId}`}
-              poster={lesson.thumb || undefined}
+              src={source.src}
+              poster={ownThumb ? lesson.thumb! : undefined}
               controls
               playsInline
               preload="metadata"
               onTimeUpdate={onTime}
               onLoadedMetadata={onMeta}
-              onError={() => setVideoFailed(true)}
+              onError={() => { setSource(null); setProblem("Видео не открылось. Проверьте интернет и попробуйте ещё раз."); }}
               style={{ width: "100%", height: "100%", display: "block", objectFit: "contain" }}
             />
           ) : (
-            <button onClick={() => watchInTelegram(item, lesson)} style={{ display: "block", width: "100%", height: "100%", position: "relative" }} aria-label="Смотреть в Telegram">
-              {ownThumb ? (
-                <>
-                  <Cover src={lesson.thumb} title={item.title} radius={0} />
-                  <span style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, transparent 40%, rgba(0,0,0,.6))" }} />
-                </>
-              ) : (
-                // Своей превьюшки нет — фирменный постер урока
-                <span className="cover-gen" style={{ textAlign: "left", padding: "18px 20px 44px" }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, paddingRight: 64, color: "rgba(244,245,247,.8)" }}>
-                    {lesson.module || item.title}
-                  </span>
-                  <span style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
-                    <span style={{ minWidth: 0 }}>
-                      <span className="t-num" style={{ display: "block", fontSize: 44, fontWeight: 300, letterSpacing: "-0.05em", lineHeight: 1, color: "#fff" }}>
-                        {String(lesson.position).padStart(2, "0")}
-                      </span>
-                      <span style={{ display: "block", fontSize: 14, fontWeight: 600, marginTop: 6, color: "rgba(244,245,247,.7)" }}>урок из {item.lessons.length}</span>
-                    </span>
-                  </span>
-                </span>
-              )}
-              <span style={{ position: "absolute", right: 16, top: 16 }}>
-                <span style={{ width: 52, height: 52, borderRadius: 26, background: "rgba(244,245,247,.95)", color: "#0b1430", display: "grid", placeItems: "center" }}>
-                  {lesson.kind === "document" ? <IconFile size={22} /> : <IconPlay size={24} />}
+            // Фирменный постер: пока видео нет, грузится или вместо видео файл
+            <span className="cover-gen" style={{ textAlign: "left", padding: "18px 20px" }}>
+              <span style={{ fontSize: 13, fontWeight: 600, color: "rgba(244,245,247,.8)" }}>{lesson.module || item.title}</span>
+              <span>
+                <span className="t-num" style={{ display: "block", fontSize: 44, fontWeight: 300, letterSpacing: "-0.05em", lineHeight: 1, color: "#fff" }}>{String(lesson.position).padStart(2, "0")}</span>
+                <span role="status" style={{ display: "block", fontSize: 14, fontWeight: 600, marginTop: 8, color: "#fff" }}>
+                  {problem || (pendingLesson(lesson) ? "Урок скоро появится здесь" : isVideo ? "Загружаем видео…" : "Файл к уроку")}
                 </span>
               </span>
-              <span style={{ position: "absolute", left: 14, bottom: 12, color: "#fff", fontSize: 13, fontWeight: 600, display: "flex", gap: 6, alignItems: "center" }}>
-                <IconTelegram size={16} /> {lesson.kind === "document" ? "Открыть файл в Telegram" : "Смотреть в Telegram"}
-              </span>
-            </button>
+            </span>
           )}
         </div>
+        )}
+
+        {problem && lesson.playable && isVideo && <button className="btn btn-ghost btn-block" style={{ marginTop: 12 }} onClick={() => setTry(tries + 1)}>Попробовать ещё раз</button>}
+        {!isVideo && source?.src && <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={() => openLink(new URL(source.src!, location.origin).href)}><IconFile size={20} /> Открыть файл</button>}
 
         {inApp && (
           <div className="segmented" style={{ marginTop: 12 }} role="group" aria-label="Скорость">
@@ -129,7 +135,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
         )}
         <h1 className="t-h1" style={{ marginTop: single ? 18 : 6 }}>{single ? item.title : lesson.title}</h1>
         {lesson.duration ? <div className="t-meta" style={{ marginTop: 6 }}>{formatDuration(lesson.duration)}</div> : null}
-        {(lesson.description || (single && item.subtitle)) && <p className="t-body" style={{ marginTop: 10, whiteSpace: "pre-line" }}>{lesson.description || item.subtitle}</p>}
+        {lesson.description ? <div style={{ marginTop: 12 }}><Prose text={lesson.description} /></div> : single && item.subtitle && <p className="t-body" style={{ marginTop: 10 }}>{item.subtitle}</p>}
 
         <div style={{ marginTop: 22 }}>
           {done ? (

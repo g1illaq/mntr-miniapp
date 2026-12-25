@@ -2,16 +2,17 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
-import { api, useProgress, tgApp, initData, haptic, openLink, storageGet, storageSet } from "@/lib/client";
+import { api, useProgress, tgApp, initData, haptic, storageGet, storageSet } from "@/lib/client";
 import { achievements, activities, bestStreak, levelOf, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
 import { currentMonth, lightOf } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
 import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
-import { Backdrop, BackButton, Layer, m, monthScene, type Scene } from "./dawn";
+import { Backdrop, BackButton, Layer, m, monthScene, READ_SCENE, TAB_SCENE, type Scene } from "./dawn";
 import { TabBar } from "./TabBar";
 import { Home } from "./Home";
 import { Calendar } from "./Calendar";
-import { DirectionView, Materials } from "./Materials";
+import { Materials, TopicView } from "./Materials";
+import { AdminView } from "./Admin";
 import { People, PersonView } from "./People";
 import { Me, MineView, RemoveView } from "./Me";
 import { Survey, Welcome } from "./Survey";
@@ -24,7 +25,6 @@ import { Gate } from "./Gate";
 import { WeekRing } from "./Ring";
 
 interface Toast { title: string; sub?: string; ring?: number }
-interface PendingWatch { itemId: number; key: string; title: string; at: number }
 
 export default function App() {
   const [user, setUser] = useState<AppCtx["user"]>({ id: null, firstName: "", photo: null });
@@ -35,8 +35,7 @@ export default function App() {
   const [tab, setTabState] = useState<Tab>("home");
   const [stack, setStack] = useState<Route[]>([]);
   const [toast, setToast] = useState<Toast | null>(null);
-  const [pending, setPending] = useState<PendingWatch | null>(null);
-  const [askWatched, setAskWatched] = useState<PendingWatch | null>(null);
+  const [admin, setAdmin] = useState(false);
   const [calendarDay, setCalendarDay] = useState<string>();
   // Анкета: null — закрыта, 0–3 — шаги, "hello" — приветствие после первой
   const [survey, setSurvey] = useState<number | "hello" | null>(null);
@@ -70,8 +69,11 @@ export default function App() {
     const u = tg?.initDataUnsafe?.user;
     if (u) setUser({ id: u.id, firstName: u.first_name || "", photo: u.photo_url || null });
     api("/api/community/access")
-      .then(async (r) => (r.ok ? "ok" : (await r.json()).error === "member" ? "denied" : "closed") as "ok" | "denied" | "closed")
-      .then(setAccess)
+      .then(async (r) => {
+        const d = await r.json();
+        setAdmin(!!d.admin);
+        setAccess(r.ok ? "ok" : d.error === "member" ? "denied" : "closed");
+      })
       .catch(() => setAccess("closed"));
   }, []);
 
@@ -85,6 +87,12 @@ export default function App() {
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (access === "ok") loadItems(); }, [access, loadItems]);
+
+  // Мимо кеша, чтобы правка из админки была видна сразу
+  const reload = useCallback(async () => {
+    const d = await fetch(`/api/library?t=${Date.now()}`).then((r) => r.json()).catch(() => null);
+    if (d && !d.error) setItems(d.items || []);
+  }, []);
 
   /* ── Навигация + системная кнопка «Назад» ───────────────────────── */
   const push = useCallback((r: Route) => { haptic("light"); setStack((s) => [...s, r]); }, []);
@@ -191,27 +199,6 @@ export default function App() {
     push({ type: "lesson", id: item.id, key: lesson.key });
   }, [progress.lessons, push, setLesson]);
 
-  const watchInTelegram = useCallback((item: LibraryItem, lesson: Lesson) => {
-    if (!lesson.tgLink && !item.tgLink) return;
-    if (!progress.lessons[lesson.key]) setLesson(lesson.key, { status: "started" });
-    setPending({ itemId: item.id, key: lesson.key, title: lesson.title, at: Date.now() });
-    openLink(lesson.tgLink || item.tgLink!);
-  }, [progress.lessons, setLesson]);
-
-  // Вернулись из Telegram после просмотра — спрашиваем, досмотрели ли
-  useEffect(() => {
-    if (!pending) return;
-    const back = () => {
-      if (document.visibilityState === "hidden") return;
-      if (Date.now() - pending.at > 15000 && progress.lessons[pending.key]?.status !== "completed") setAskWatched(pending);
-      setPending(null);
-    };
-    const tg = tgApp();
-    tg?.onEvent?.("activated", back);
-    document.addEventListener("visibilitychange", back);
-    return () => { tg?.offEvent?.("activated", back); document.removeEventListener("visibilitychange", back); };
-  }, [pending, progress.lessons]);
-
   const setArticleDone = useCallback((item: LibraryItem, done: boolean) => {
     setPostDone(item.id, done);
     if (done) {
@@ -231,7 +218,7 @@ export default function App() {
 
   const ctx: AppCtx = {
     user, items, loading, error, progress, acts, stats, badges, newIds, tab, setTab, libraryFilter, setLibraryFilter,
-    push, pop, depth: stack.filter((r) => r.type === "item" || r.type === "lesson").length, openLesson, watchInTelegram, completeLesson, resetLesson, touchLesson,
+    push, pop, depth: stack.filter((r) => r.type === "item" || r.type === "lesson").length, openLesson, admin, reload, completeLesson, resetLesson, touchLesson,
     setArticleDone, toggleSaved, community, markPractice, editProfile, removeProfile, openCalendar,
   };
 
@@ -242,14 +229,13 @@ export default function App() {
   }
 
   const top = stack[stack.length - 1];
-  const askItem = askWatched && items.find((i) => i.id === askWatched.itemId);
-  const askLesson = askItem?.lessons.find((l) => l.key === askWatched?.key);
 
+  const deep = top && ["item", "lesson", "notes", "admin"].includes(top.type); // на этих экранах навигация не нужна
   const scene: Scene =
     typeof step === "number" ? monthScene(month.id, step)
     : step === "hello" ? monthScene(month.id, 4)
-    : { home: monthScene(month.id, lightOf(person.done, month)), calendar: { src: "bg-dune" }, people: { src: "bg-hill" }, materials: { src: "bg-sea" }, me: { src: "bg-sea" } }[tab];
-  const deep = top && ["item", "lesson", "notes"].includes(top.type); // на этих экранах навигация не нужна
+    : deep ? READ_SCENE
+    : tab === "home" ? monthScene(month.id, lightOf(person.done, month)) : TAB_SCENE;
 
   return (
     <Ctx.Provider value={ctx}>
@@ -278,7 +264,8 @@ export default function App() {
                   </Layer>
                 );
               }
-              if (r.type === "direction") return <Layer key={i} hidden={hidden}><DirectionView dir={r.key} /></Layer>;
+              if (r.type === "topic") return <Layer key={i} hidden={hidden}><TopicView topic={r.key} /></Layer>;
+              if (r.type === "admin") return <Layer key={i} hidden={hidden}><AdminView post={r.post} topic={r.topic} /></Layer>;
               if (r.type === "person") return <Layer key={i} hidden={hidden}><PersonView id={r.id} /></Layer>;
               if (r.type === "mine") return <Layer key={i} hidden={hidden}><MineView /></Layer>;
               if (r.type === "remove") return <Layer key={i} hidden={hidden}><RemoveView /></Layer>;
@@ -299,24 +286,6 @@ export default function App() {
               {toast.sub && <div style={{ fontSize: 12, fontWeight: 500, opacity: 0.6 }}>{toast.sub}</div>}
             </div>
           </div>
-        )}
-
-        {askItem && askLesson && (
-          <>
-            <div className="overlay" onClick={() => setAskWatched(null)} />
-            <div className="sheet" role="dialog" aria-label="Отметить урок">
-              <div className="sheet-handle" />
-              <div className="t-meta">{askItem.title}</div>
-              <div className="t-h2" style={{ margin: "6px 0 8px" }}>Досмотрели «{askLesson.title}»?</div>
-              <p className="t-body" style={{ marginBottom: 20 }}>Отметьте урок, чтобы он засчитался в прогресс курса и в кольцо недели.</p>
-              <div style={{ display: "grid", gap: 10 }}>
-                <button className="btn btn-primary btn-block" onClick={() => { completeLesson(askItem, askLesson); setAskWatched(null); }}>
-                  Да, урок пройден
-                </button>
-                <button className="btn btn-ghost btn-block" onClick={() => setAskWatched(null)}>Еще смотрю</button>
-              </div>
-            </div>
-          </>
         )}
       </div>
     </Ctx.Provider>

@@ -9,6 +9,7 @@ export async function GET(req: NextRequest) {
   let query = supabase
     .from("posts")
     .select("*")
+    .not("next_only", "is", true)
     .order("published_at", { ascending: false })
     .limit(limit);
 

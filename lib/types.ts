@@ -9,7 +9,7 @@ export interface Lesson {
   description: string | null;
   duration: number | null; // секунды
   thumb: string | null;
-  kind: "video" | "document" | "stub";
+  kind: "video" | "document" | "text" | "stub";
   lessonId: number | null; // id в таблице lessons, если урок загружен
   playable: boolean;       // можно смотреть прямо в приложении
   tgLink: string | null;
@@ -24,6 +24,7 @@ export interface LibraryItem {
   body: string;
   cover: string | null;
   tags: string[];
+  topic: string | null;    // одна из девяти тем
   publishedAt: string;
   tgLink: string | null;
   lessons: Lesson[];

@@ -10,7 +10,7 @@ export function itemMeta(item: LibraryItem): string {
   if (item.lessons.length > 1 || item.kind === "course" || item.kind === "collection") {
     const n = item.lessons.length;
     const u = unit(item.kind);
-    const parts = [n ? `${n} ${plural(n, u.one, u.few, u.many)}` : `${u.list} в Telegram`];
+    const parts = [n ? `${n} ${plural(n, u.one, u.few, u.many)}` : `${u.list} скоро`];
     if (item.totalDuration) parts.push(formatDuration(item.totalDuration));
     return parts.join(", ");
   }

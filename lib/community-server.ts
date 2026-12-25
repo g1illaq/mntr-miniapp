@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
+import { ADMIN_IDS, OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
 import { getServiceClient } from "@/lib/supabase";
 import { checkChannelMembership } from "@/lib/telegram";
 import {
@@ -38,6 +38,12 @@ export async function requireMember(req: Request): Promise<TgUser | NextResponse
   }
   checked.set(user.id, Date.now());
   return user;
+}
+
+export function requireAdmin(req: Request): TgUser | NextResponse {
+  const user = userFromRequest(req);
+  if (!user?.verified) return fail("auth", 401);
+  return ADMIN_IDS.includes(user.id) ? user : fail("admin", 403);
 }
 
 export const findMember = (userId: number) =>

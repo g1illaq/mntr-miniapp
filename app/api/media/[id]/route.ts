@@ -1,4 +1,5 @@
 import { getServiceClient } from "@/lib/supabase";
+import { mediaAllowed } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
 
@@ -6,6 +7,7 @@ export const dynamic = "force-dynamic";
 // Range пробрасываем — так работает перемотка в плеере.
 export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
+  if (!mediaAllowed(Number(id), new URL(req.url).searchParams)) return new Response("Ссылка устарела", { status: 403 });
   const { data: lesson } = await getServiceClient()
     .from("lessons")
     .select("file_id, mime_type")
@@ -14,7 +16,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!lesson?.file_id) return new Response("Урок не найден", { status: 404 });
 
   const token = process.env.BOT_TOKEN!;
-  const file = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${lesson.file_id}`).then((r) => r.json());
+  const file = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(lesson.file_id)}`).then((r) => r.json());
   if (!file.ok) return new Response("Файл слишком большой для просмотра в приложении", { status: 413 });
 
   const range = req.headers.get("range");

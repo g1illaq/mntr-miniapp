@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import type { Lesson, LibraryItem, LessonState, ProgressState } from "@/lib/types";
 import type { Achievement, Activity } from "@/lib/gamification";
-import type { Direction } from "@/lib/community";
+import type { Topic } from "@/lib/community";
 import type { Community } from "@/lib/community-client";
 
 export type Tab = "home" | "calendar" | "materials" | "people" | "me";
@@ -11,7 +11,8 @@ export type Route =
   | { type: "item"; id: number }
   | { type: "lesson"; id: number; key: string }
   | { type: "notes" | "library" | "path" | "mine" | "remove" }
-  | { type: "direction"; key: Direction }
+  | { type: "topic"; key: Topic }
+  | { type: "admin"; post?: number; topic?: Topic }
   | { type: "person"; id: number };
 export interface LibraryFilter { kind: string; status: string; query: string }
 
@@ -33,7 +34,8 @@ export interface AppCtx {
   pop: () => void;
   depth: number; // сколько экранов курса и урока открыто друг над другом
   openLesson: (item: LibraryItem, lesson: Lesson) => void;
-  watchInTelegram: (item: LibraryItem, lesson: Lesson) => void;
+  admin: boolean;
+  reload: () => Promise<void>; // перечитать материалы после правок в админке
   completeLesson: (item: LibraryItem, lesson: Lesson) => void;
   resetLesson: (lesson: Lesson) => void;
   touchLesson: (lesson: Lesson, patch: Partial<LessonState>, sync?: boolean) => void;

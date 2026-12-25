@@ -19,12 +19,41 @@ export interface CommunityState {
   level: number;                    // 0 — анкеты нет, дальше по STATUS
 }
 
+/* ── Девять тем: по одной на месяц, материалы живут внутри них ───── */
+export const TOPICS = [
+  { key: "foundation", title: "Фундамент", note: "Мышление, цифровая гигиена, порядок в жизни" },
+  { key: "goals", title: "Цели и планирование", note: "Целеполагание и тайм-менеджмент" },
+  { key: "habits", title: "Привычки и фокус", note: "Внимание и устойчивые привычки" },
+  { key: "health", title: "Энергия и здоровье", note: "Сон, силы и биохакинг" },
+  { key: "finance", title: "Финансовая грамотность", note: "Деньги, инвестиции, правила сделок" },
+  { key: "ai", title: "ИИ", note: "Нейросети, промты и инструменты" },
+  { key: "learning", title: "Эффективное обучение", note: "Чтение, речь и книги" },
+  { key: "marketing", title: "Маркетинг и продажи", note: "Профессии, продвижение и заработок" },
+  { key: "values", title: "Духовность и ценности", note: "Коран, намерение, внутренняя опора" },
+] as const;
+export type Topic = (typeof TOPICS)[number]["key"];
+export const isTopic = (v: unknown): v is Topic => TOPICS.some((t) => t.key === v);
+
+// Новый пост канала сам попадает в тему по хэштегу; первое совпадение сверху вниз побеждает
+const TAG_TOPIC: [string, Topic][] = [
+  ["религия", "values"], ["духовность", "values"],
+  ["финансы", "finance"], ["ии", "ai"], ["digital", "ai"],
+  ["маркетинг", "marketing"], ["продажи", "marketing"], ["hardskills", "marketing"],
+  ["здоровье", "health"], ["биохакинг", "health"],
+  ["привычки", "habits"], ["фокус", "habits"],
+  ["цели", "goals"], ["эффективность", "goals"],
+  ["обучение", "learning"], ["библиотека", "learning"], ["softskills", "learning"],
+  ["фундамент", "foundation"], ["саморазвитие", "foundation"],
+];
+export const topicOf = (saved: string | null | undefined, tags: string[]): Topic | null =>
+  isTopic(saved) ? saved : TAG_TOPIC.find(([tag]) => tags.includes(tag))?.[1] ?? null;
+
 /* ── Содержание года: темы, практики и события правятся здесь ────── */
 const JANUARY = ["Запишите одну цель на месяц", "Уберите одно лишнее дело", "Держите режим семь дней", "Расскажите о результате в чате"];
 
 export const CONTENT_MONTHS: Month[] = Array.from({ length: 12 }, (_, i) => ({
   id: `2027-${String(i + 1).padStart(2, "0")}`,
-  theme: i === 0 ? "Фундамент" : "",
+  theme: TOPICS[i]?.title || "",
   practices: i === 0 ? JANUARY : [],
 }));
 
@@ -50,25 +79,6 @@ export const SHOW = ["Фото", "Город", "Проект", "Telegram"];
 export const LIMITS = { name: 80, city: 60, job: 80, project: 100, question: 90, help: 240, exp: 240, goal: 240 } as const;
 
 export const STATUS = ["", "Новичок", "Участник", "Активный", "Эксперт"];
-
-/* ── Направления: хэштеги канала → четыре раздела ────────────────── */
-export type Direction = "mind" | "navigation" | "thrive" | "realization";
-export const DIRECTIONS: Record<Direction, [string, string]> = {
-  mind: ["Mind", "Мышление и учёба"],
-  navigation: ["Navigation", "Ценности и цели"],
-  thrive: ["Thrive", "Энергия и отдых"],
-  realization: ["Realization", "Проекты и дела"],
-};
-const TAG_DIRECTION: Record<string, Direction> = {
-  саморазвитие: "mind", образование: "mind", библиотека: "mind", разборы: "mind", softskills: "mind",
-  встречи: "navigation", обсуждения: "navigation", анонсы: "navigation", faq: "navigation", религия: "navigation",
-  здоровье: "thrive", биохакинг: "thrive", эффективность: "thrive",
-  финансы: "realization", hardskills: "realization", digital: "realization", маркетинг: "realization", промокоды: "realization", партнеры: "realization",
-};
-export function directionOf(tags: string[]): Direction | null {
-  for (const t of tags) if (TAG_DIRECTION[t]) return TAG_DIRECTION[t];
-  return null;
-}
 
 /* ── Даты ────────────────────────────────────────────────────────── */
 export const MONTHS = ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"];

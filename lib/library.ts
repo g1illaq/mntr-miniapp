@@ -1,13 +1,15 @@
 import { getServiceClient } from "@/lib/supabase";
 import type { ItemKind, Lesson, LibraryItem } from "@/lib/types";
 import { stripEmoji } from "@/lib/text";
+import { topicOf } from "@/lib/community";
 export { stripEmoji };
 
 export const CHANNEL_ID = -1003555330551;
 export const DISCUSSION_GROUP_ID = -1003797823590;
+export const UPLOADED = 0; // source_chat_id уроков, добавленных через админку
 const CHANNEL_LINK_ID = "3555330551";
-// Bot API отдает файлы только до 20 МБ — больше смотрим в Telegram
-const MAX_INAPP_BYTES = 20 * 1024 * 1024;
+// Bot API отдает файлы только до 20 МБ — видео больше загружают в админке файлом или ссылкой
+export const MAX_BOT_BYTES = 20 * 1024 * 1024;
 
 interface PostRow {
   id: number;
@@ -18,9 +20,10 @@ interface PostRow {
   hashtags: string[] | null;
   published_at: string;
   hidden?: boolean | null;
+  topic?: string | null;
 }
 
-interface LessonRow {
+export interface LessonRow {
   id: number;
   post_message_id: number;
   source_chat_id: number;
@@ -29,6 +32,8 @@ interface LessonRow {
   title: string | null;
   description: string | null;
   file_id: string | null;
+  storage_path?: string | null;
+  video_url?: string | null;
   file_size: number | null;
   duration: number | null;
   thumb_url: string | null;
@@ -107,13 +112,14 @@ function lessonLink(postMsg: number, row?: LessonRow): string | null {
   const base = postLink(postMsg);
   if (!base) return null;
   if (!row) return `${base}?thread=${postMsg}`;
+  if (row.source_chat_id === UPLOADED) return null;
   if (row.source_chat_id === DISCUSSION_GROUP_ID) return `${base}?comment=${row.source_msg_id}`;
   return postLink(row.source_msg_id);
 }
 
 function kindOf(tags: string[], lessons: Lesson[], rows: LessonRow[], caption: string): ItemKind {
   if (tags.some((t) => ["промокоды", "партнеры", "партнёры"].includes(t))) return "promo";
-  if (rows.length === 1 && rows[0].source_chat_id === CHANNEL_ID && rows[0].kind === "video") return "video";
+  if (rows.length === 1 && rows[0].source_chat_id !== DISCUSSION_GROUP_ID && !isLessonsHint(caption) && lessons.length === 1 && rows[0].kind === "video") return "video";
   if (lessons.length > 0 || isLessonsHint(caption)) {
     // «Курс», «уроки», «модули» — курс; «будем собирать…», книги, ссылки — подборка
     return /курс|урок|модул/i.test(caption.split("\n").slice(0, 8).join(" ")) ? "course" : "collection";
@@ -121,60 +127,66 @@ function kindOf(tags: string[], lessons: Lesson[], rows: LessonRow[], caption: s
   return "article";
 }
 
+// Есть ли у урока файл или видео, которое откроется прямо в приложении
+export const isPlayable = (r: Pick<LessonRow, "video_url" | "storage_path" | "file_id" | "file_size">) =>
+  !!(r.video_url || r.storage_path || (r.file_id && (r.file_size ?? 0) <= MAX_BOT_BYTES));
+
+/*
+  Складываем загруженные уроки с планом из текста поста.
+  position — место, которое урок занял в админке; у импортированных его нет, их порядок — порядок в Telegram.
+*/
+function arrange(rows: LessonRow[], planned: Planned[]): { row?: LessonRow; plan?: Planned }[] {
+  const placed = rows.filter((r) => r.position).sort((a, b) => a.position! - b.position! || a.id - b.id);
+  const loose = rows.filter((r) => !r.position).sort((a, b) => a.source_msg_id - b.source_msg_id);
+
+  // Импортирован весь курс (или плана нет): показываем уроки, загруженные вручную встают на свои места
+  if (loose.length && (loose.length >= planned.length || !placed.length)) {
+    const list = [...loose];
+    for (const r of placed) list.splice(Math.min(r.position! - 1, list.length), 0, r);
+    return list.map((row, i) => ({ row, plan: list.length === planned.length ? planned[i] : undefined }));
+  }
+  // Загружена часть уроков: остальные места держит план
+  const slots: { row?: LessonRow; plan?: Planned }[] = planned.map((plan) => ({ plan }));
+  const extra: LessonRow[] = [];
+  for (const r of placed) {
+    const slot = slots[r.position! - 1];
+    if (slot && !slot.row) slot.row = r; else extra.push(r);
+  }
+  return [...slots, ...[...extra, ...loose].map((row) => ({ row }))];
+}
+
 export function buildItem(post: PostRow, rows: LessonRow[], learners: number): LibraryItem {
   const caption = post.caption || "";
   const title = titleOf(caption);
   const tags = (post.hashtags || []).map((h) => h.replace(/^#/, "").toLowerCase());
 
-  const sorted = rows
-    .filter((r) => !r.hidden)
-    .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || a.source_msg_id - b.source_msg_id);
-
+  const visible = rows.filter((r) => !r.hidden);
   const planned = plannedLessons(caption);
-  let lessons: Lesson[];
-  if (sorted.length > 0) {
-    // Если видео ровно столько, сколько уроков в плане поста, берем из плана разделы и названия
-    const plan = planned.length === sorted.length ? planned : null;
-    lessons = sorted.map((r, i) => ({
-      key: `${post.message_id}:${i + 1}`,
-      postMessageId: post.message_id,
-      position: i + 1,
-      title: (r.title?.trim() && r.title !== "Урок" ? r.title.trim() : plan?.[i].title) || `Урок ${i + 1}`,
-      module: plan?.[i].module ?? null,
-      description: r.description,
-      duration: r.duration,
-      thumb: r.thumb_url || post.photo_url,
-      kind: r.kind === "document" ? "document" : "video",
-      lessonId: r.id,
-      playable: r.kind === "video" && !!r.file_id && (r.file_size ?? 0) <= MAX_INAPP_BYTES,
-      tgLink: lessonLink(post.message_id, r),
-    }));
-  } else {
-    lessons = planned.map((t, i) => ({
-      key: `${post.message_id}:${i + 1}`,
-      postMessageId: post.message_id,
-      position: i + 1,
-      title: t.title,
-      module: t.module,
-      description: null,
-      duration: null,
-      thumb: post.photo_url,
-      kind: "stub",
-      lessonId: null,
-      playable: false,
-      tgLink: lessonLink(post.message_id),
-    }));
-  }
+  const lessons = arrange(visible, planned).map(({ row, plan }, i): Lesson => ({
+    key: `${post.message_id}:${i + 1}`,
+    postMessageId: post.message_id,
+    position: i + 1,
+    title: (row?.title?.trim() && row.title !== "Урок" ? row.title.trim() : plan?.title) || `Урок ${i + 1}`,
+    module: plan?.module ?? null,
+    description: row?.description ?? null,
+    duration: row?.duration ?? null,
+    thumb: row?.thumb_url || post.photo_url,
+    kind: !row ? "stub" : row.kind === "document" || row.kind === "text" ? row.kind : "video",
+    lessonId: row?.id ?? null,
+    playable: !!row && isPlayable(row),
+    tgLink: lessonLink(post.message_id, row),
+  }));
 
   return {
     id: post.id,
     messageId: post.message_id,
-    kind: kindOf(tags, lessons, sorted, caption),
+    kind: kindOf(tags, lessons, visible, caption),
     title,
     subtitle: subtitleOf(caption, title),
     body: cleanBody(caption, post.body),
     cover: post.photo_url,
     tags,
+    topic: topicOf(post.topic, tags),
     publishedAt: post.published_at,
     tgLink: postLink(post.message_id),
     lessons,

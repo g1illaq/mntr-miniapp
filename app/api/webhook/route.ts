@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
+import { channelPostIdOfReply, saveLesson } from "@/lib/ingest";
+import { ADMIN_IDS } from "@/lib/auth";
+import { CHANNEL_ID } from "@/lib/library";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
 const DISCUSSION_GROUP_ID = -1003797823590;
@@ -69,6 +72,7 @@ export async function POST(req: NextRequest) {
         },
         { onConflict: "message_id" }
       );
+      if (channelPost.video) await saveLesson(channelPost.message_id, CHANNEL_ID, channelPost);
     }
 
     const msg = body.message;
@@ -192,6 +196,12 @@ export async function POST(req: NextRequest) {
 
     // ── Сообщения в группе обсуждений ────────────────────────────────────
     if (msg.chat?.id === DISCUSSION_GROUP_ID) {
+      // Видео и файлы команды под постом — уроки новой версии
+      const lessonPost = channelPostIdOfReply(msg);
+      if (lessonPost && (msg.video || msg.document || msg.audio) && (ADMIN_IDS.includes(msg.from?.id) || msg.sender_chat)) {
+        await saveLesson(lessonPost, DISCUSSION_GROUP_ID, msg);
+      }
+
       const commentText = msg.text || msg.caption || "";
       if (!commentText.trim()) return NextResponse.json({ ok: true });
 

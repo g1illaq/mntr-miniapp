@@ -9,18 +9,21 @@ import { Cover } from "./Cover";
 import { BackButton } from "./dawn";
 import { Prose } from "./Prose";
 import { IconBookmark, IconCheck, IconFile, IconTelegram } from "./icons";
-import { LessonView } from "./LessonView";
+import { LessonView, pendingLesson } from "./LessonView";
 
 export function TopBar({ item }: { item?: LibraryItem }) {
-  const { pop, progress, toggleSaved } = useApp();
+  const { pop, progress, toggleSaved, admin, push } = useApp();
   const saved = item && progress.saved.includes(String(item.id));
   return (
     <div className="topbar">
       <BackButton onClick={pop} />
       {item && (
+        <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {admin && <button style={{ width: "auto", padding: "0 18px", fontSize: 14, fontWeight: 600 }} onClick={() => push({ type: "admin", post: item.id })}>Управлять</button>}
         <button onClick={() => toggleSaved(item.id)} aria-label={saved ? "Убрать из избранного" : "В избранное"}>
           <IconBookmark size={22} filled={!!saved} />
         </button>
+        </span>
       )}
     </div>
   );
@@ -40,7 +43,7 @@ function CourseView({ item }: { item: LibraryItem }) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const p = courseProgress(item, progress);
   const next = nextLesson(item, progress);
-  const stubs = item.lessons.some((l) => l.kind === "stub");
+  const stubs = item.lessons.some(pendingLesson);
   const u = unit(item.kind);
   const isCourse = item.kind === "course";
 
@@ -73,9 +76,8 @@ function CourseView({ item }: { item: LibraryItem }) {
           </div>
         ) : (
           <div className="panel" style={{ padding: 16, marginTop: 22 }}>
-            <p className="t-body" style={{ fontSize: 14 }}>{u.list} лежат в комментариях к посту. Откройте их в Telegram, а когда пройдете все, отметьте здесь.</p>
+            <p className="t-body" style={{ fontSize: 14 }}>{u.list} скоро появятся здесь.</p>
             <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
-              {item.tgLink && <button className="btn btn-primary btn-block" onClick={() => openLink(`${item.tgLink}?thread=${item.messageId}`)}><IconTelegram size={20} /> {u.list} в Telegram</button>}
               <button className={`btn btn-block ${p.complete ? "btn-ghost" : "btn-inverse"}`} onClick={() => setArticleDone(item, !p.complete)}>
                 {p.complete ? "Отменить отметку" : isCourse ? "Отметить курс пройденным" : "Отметить изученным"}
               </button>
@@ -83,11 +85,7 @@ function CourseView({ item }: { item: LibraryItem }) {
           </div>
         )}
 
-        {stubs && (
-          <p className="t-meta" style={{ marginTop: 12 }}>
-            Видео лежат в комментариях к посту и открываются в Telegram. Когда вернетесь, приложение спросит, досмотрели ли вы.
-          </p>
-        )}
+        {stubs && <p className="t-meta" style={{ marginTop: 12 }}>Уроки с пометкой «скоро» ещё загружаются в приложение.</p>}
 
         {item.lessons.length > 0 && (
           <section style={{ marginTop: 30 }}>
@@ -126,7 +124,7 @@ function CourseView({ item }: { item: LibraryItem }) {
                       {s?.status === "completed" && s.completedAt && <span className="t-meta t-blue" style={{ display: "block", marginTop: 3, fontSize: 12 }}>Пройден {formatDate(s.completedAt)}</span>}
                       {s?.status === "started" && <span className="t-meta" style={{ display: "block", marginTop: 3, fontSize: 12 }}>Начат {formatDate(s.startedAt)}</span>}
                     </span>
-                    {l.kind === "stub" && <IconTelegram size={18} style={{ color: "var(--faint)", marginTop: 2 }} />}
+                    {pendingLesson(l) && <span className="t-meta" style={{ fontSize: 12, marginTop: 2 }}>скоро</span>}
                   </button>
                   </Fragment>
                 );

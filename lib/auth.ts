@@ -1,6 +1,8 @@
 import crypto from "crypto";
 
 export const OWNER_IDS = [7276417797];
+// Кто управляет материалами в новой версии: «Менеджер» и Сафа
+export const ADMIN_IDS = [...OWNER_IDS, 172575833];
 
 export interface TgUser {
   id: number;
