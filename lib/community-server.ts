@@ -29,6 +29,10 @@ export async function requireMember(req: Request): Promise<TgUser | NextResponse
   if (OWNER_IDS.includes(user.id) || Date.now() - (checked.get(user.id) || 0) < MEMBER_TTL) return user;
   try {
     if (!(await checkChannelMembership(user.id))) return fail("member", 403);
+    // Пока новая версия на проверке, пускаем только людей из таблицы testers
+    const { data, error } = await getServiceClient().from("testers").select("user_id").eq("user_id", user.id).maybeSingle();
+    if (error) return dbFail("testers", error);
+    if (!data) return fail("closed", 403);
   } catch {
     return fail("server", 503);
   }

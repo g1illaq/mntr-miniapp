@@ -1,8 +1,10 @@
 @import "tailwindcss";
+@import "./font.css";
 @import "./dawn.css";
 
 /* ── Токены: ночной синий и матовое стекло ───────────────────────── */
 :root {
+  --font-main: "Montserrat", "Montserrat Fallback";
   --bg: #0b1430;
   --surface: rgba(12, 28, 74, 0.5);
   --sheet: #13245a;

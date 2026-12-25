@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
-import { useProgress, tgApp, initData, haptic, openLink, storageGet, storageSet } from "@/lib/client";
+import { api, useProgress, tgApp, initData, haptic, openLink, storageGet, storageSet } from "@/lib/client";
 import { achievements, activities, bestStreak, levelOf, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
 import { currentMonth, lightOf } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
@@ -28,7 +28,7 @@ interface PendingWatch { itemId: number; key: string; title: string; at: number 
 
 export default function App() {
   const [user, setUser] = useState<AppCtx["user"]>({ id: null, firstName: "", photo: null });
-  const [access, setAccess] = useState<"loading" | "ok" | "denied" | "outside">("loading");
+  const [access, setAccess] = useState<"loading" | "ok" | "denied" | "outside" | "closed">("loading");
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -69,10 +69,10 @@ export default function App() {
     }
     const u = tg?.initDataUnsafe?.user;
     if (u) setUser({ id: u.id, firstName: u.first_name || "", photo: u.photo_url || null });
-    fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ initData: data }) })
-      .then((r) => r.json())
-      .then((d) => setAccess(d.isMember ? "ok" : "denied"))
-      .catch(() => setAccess("ok"));
+    api("/api/community/access")
+      .then(async (r) => (r.ok ? "ok" : (await r.json()).error === "member" ? "denied" : "closed") as "ok" | "denied" | "closed")
+      .then(setAccess)
+      .catch(() => setAccess("closed"));
   }, []);
 
   const loadItems = useCallback(() => {
@@ -235,7 +235,7 @@ export default function App() {
     setArticleDone, toggleSaved, community, markPractice, editProfile, removeProfile, openCalendar,
   };
 
-  if (access === "denied" || access === "outside") return <Gate reason={access} />;
+  if (access !== "loading" && access !== "ok") return <Gate reason={access} />;
   const month = currentMonth(person.today);
   if (access === "loading" || status === "loading") {
     return <div className="app"><Backdrop {...monthScene(month.id, 0)} /><main className={m("view bare")}><p className={m("center")}>Загружаем…</p></main></div>;

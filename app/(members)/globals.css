@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+:root {
+  --mc-primary:        #2d6bf6;
+  --mc-primary-bright: #4f8bff;
+  --mc-primary-dark:   #1b53d6;
+  --mc-ink:        #0e0e11;
+  --mc-ink-2:      #16171c;
+  --mc-ink-3:      #1d1f25;
+  --mc-ink-border: #2a2d35;
+  --mc-text:       #f4f5f7;
+  --mc-text-muted: rgba(244,245,247,.64);
+  --mc-text-faint: rgba(244,245,247,.40);
+  --mc-danger:     #ef4444;
+  --mc-success:    #22c55e;
+  --mc-font-heading: "Onest", system-ui, sans-serif;
+  --mc-font-body:    "Onest", system-ui, sans-serif;
+  --mc-font-mono:    "JetBrains Mono", ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+body {
+  background: var(--mc-ink);
+  color: var(--mc-text);
+  font-family: var(--mc-font-body);
+  overflow-x: hidden;
+  min-height: 100vh;
+}
+
+::-webkit-scrollbar { display: none; }
+.scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+.label-mono {
+  font-family: var(--mc-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mc-text-faint);
+}

@@ -15,3 +15,10 @@ create table if not exists members (
 
 -- Политик нет намеренно: анкеты доступны только серверу приложения (service role)
 alter table members enable row level security;
+
+-- Кому открыта новая версия (/next), пока остальные пользуются старой. Владелец проходит всегда
+create table if not exists testers (
+  user_id bigint primary key,
+  created_at timestamptz default now()
+);
+alter table testers enable row level security;

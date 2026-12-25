@@ -6,7 +6,7 @@ import { Backdrop, m } from "./dawn";
 const JOIN_LINK = "https://t.me/tribute/app?startapp=soqg";
 const APP_LINK = "https://t.me/mntrcomm_bot/mntr";
 
-export function Gate({ reason }: { reason: "denied" | "outside" }) {
+export function Gate({ reason }: { reason: "denied" | "outside" | "closed" }) {
   const denied = reason === "denied";
   return (
     <div className="app">
@@ -15,6 +15,7 @@ export function Gate({ reason }: { reason: "denied" | "outside" }) {
         <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
         <div className={m("grow")} />
         <section className={m("panel")}>
+          {reason === "closed" ? <><h2>Новая версия пока на проверке</h2><p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 0" }}>Скоро она откроется всем участникам.</p></> : <>
           <h2>{denied ? "Это пространство участников" : "Откройте приложение в Telegram"}</h2>
           <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>
             {denied
@@ -29,6 +30,7 @@ export function Gate({ reason }: { reason: "denied" | "outside" }) {
           ) : (
             <a className={m("main")} href={APP_LINK}>Открыть в Telegram</a>
           )}
+          </>}
         </section>
       </main>
     </div>
