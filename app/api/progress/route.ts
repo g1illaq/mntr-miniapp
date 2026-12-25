@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
+import { signedUserId } from "@/lib/auth";
 
 const HASHTAG_DIR: Record<string, "M" | "N" | "T" | "R"> = {
   саморазвитие: "M", образование: "M", библиотека: "M", разборы: "M", softskills: "M",
@@ -17,9 +18,8 @@ function firstDir(hashtags: string[]): "M" | "N" | "T" | "R" | null {
 }
 
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const userId = searchParams.get("userId");
-  if (!userId) return NextResponse.json({ error: "No userId" }, { status: 400 });
+  // Без подписи отдаем нулевой прогресс того же вида, чтобы экран не сломался
+  const userId = signedUserId(req) ?? 0;
 
   const db = getServiceClient();
   const monthStart = new Date();

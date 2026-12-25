@@ -47,6 +47,17 @@ export function parseInitData(initData: string | null | undefined): TgUser | nul
   }
 }
 
+// Кто прислал запрос, если подпись Telegram верна. userId из тела запроса доверять нельзя: его может вписать кто угодно
+export function signedUserId(req: Request): number | null {
+  const user = userFromRequest(req);
+  return user?.verified ? user.id : null;
+}
+
+export function isOwner(req: Request): boolean {
+  const id = signedUserId(req);
+  return id !== null && OWNER_IDS.includes(id);
+}
+
 export function userFromRequest(req: Request): TgUser | null {
   return parseInitData(req.headers.get("x-telegram-init-data"));
 }

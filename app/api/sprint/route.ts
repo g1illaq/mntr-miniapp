@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
-
-const OWNER_ID = Number(process.env.OWNER_TELEGRAM_ID ?? "7276417797");
+import { isOwner } from "@/lib/auth";
 
 export async function GET() {
   const db = getServiceClient();
@@ -20,8 +19,7 @@ export async function GET() {
 }
 
 export async function DELETE(req: Request) {
-  const body = await req.json();
-  if (Number(body.userId) !== OWNER_ID) {
+  if (!isOwner(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
   const db = getServiceClient();
@@ -31,7 +29,7 @@ export async function DELETE(req: Request) {
 
 export async function POST(req: Request) {
   const body = await req.json();
-  if (Number(body.userId) !== OWNER_ID) {
+  if (!isOwner(req)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
   }
   const { title, description, direction, daily_task, start_date, end_date } = body;

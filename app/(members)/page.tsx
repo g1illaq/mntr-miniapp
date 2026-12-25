@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
 import { collections, DIRECTION_META, HASHTAG_META, Hashtag, Material, Direction } from "@/lib/content";
 import type { Post, Sprint, Checkin } from "@/lib/supabase";
+import { api } from "@/lib/client";
 import { SprintCard } from "@/components/SprintCard";
 import { MaterialCard } from "@/components/MaterialCard";
 import { FilterDrawer } from "@/components/FilterDrawer";
@@ -168,13 +169,13 @@ export default function Home() {
       wasCompleted ? next.delete(materialId) : next.add(materialId);
       return next;
     });
-    await fetch("/api/complete", {
+    await api("/api/complete", {
       method: wasCompleted ? "DELETE" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, postId: materialId }),
     });
     // Refresh progress counts
-    fetch(`/api/progress?userId=${userId}`)
+    api(`/api/progress?userId=${userId}`)
       .then(r => r.json())
       .then((data: ProgressData) => setProgressData(data))
       .catch(() => {});
@@ -184,7 +185,7 @@ export default function Home() {
     if (!energy || !userId) return;
     setCheckinSubmitting(true);
     try {
-      const res = await fetch("/api/checkins", {
+      const res = await api("/api/checkins", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -209,7 +210,7 @@ export default function Home() {
     if (!userId) return;
     setAdminDeleting(true);
     try {
-      await fetch("/api/sprint", {
+      await api("/api/sprint", {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId }),
@@ -224,7 +225,7 @@ export default function Home() {
     if (!adminForm.title || !adminForm.start_date || !adminForm.end_date) return;
     setAdminSubmitting(true);
     try {
-      const res = await fetch("/api/sprint", {
+      const res = await api("/api/sprint", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, ...adminForm }),
@@ -304,9 +305,9 @@ export default function Home() {
       return;
     }
     Promise.all([
-      fetch("/api/sprint").then(r => r.json()),
-      fetch(`/api/checkins?userId=${userId}`).then(r => r.json()),
-      fetch(`/api/progress?userId=${userId}`).then(r => r.json()),
+      api("/api/sprint").then(r => r.json()),
+      api(`/api/checkins?userId=${userId}`).then(r => r.json()),
+      api(`/api/progress?userId=${userId}`).then(r => r.json()),
     ]).then(([sprintRes, checkinRes, progressRes]) => {
       setActiveSprint(sprintRes.sprint ?? null);
       setSprintLoaded(true);

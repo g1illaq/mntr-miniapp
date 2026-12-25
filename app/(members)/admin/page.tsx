@@ -1,5 +1,6 @@
 "use client";
 
+import { api } from "@/lib/client";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/Logo";
 
@@ -48,7 +49,7 @@ export default function AdminPage() {
     if (!title.trim() || !body.trim()) { setMsg("Заполни заголовок и содержание"); return; }
     setSaving(true);
     setMsg("");
-    const r = await fetch("/api/admin/posts", {
+    const r = await api("/api/admin/posts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, title, body, hashtags: selectedTags.join(" "), photoUrl }),
@@ -66,7 +67,7 @@ export default function AdminPage() {
 
   async function deletePost(id: number) {
     if (!confirm("Удалить?")) return;
-    await fetch("/api/admin/posts", {
+    await api("/api/admin/posts", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ userId, postId: id }),

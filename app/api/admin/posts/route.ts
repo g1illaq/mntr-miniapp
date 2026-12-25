@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
-
-const OWNER_ID = 7276417797;
+import { isOwner } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
-  const { userId, title, body, hashtags, photoUrl } = await req.json();
+  const { title, body, hashtags, photoUrl } = await req.json();
 
-  if (userId !== OWNER_ID) {
+  if (!isOwner(req)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -40,8 +39,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const { userId, postId } = await req.json();
-  if (userId !== OWNER_ID) {
+  const { postId } = await req.json();
+  if (!isOwner(req)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const supabase = getServiceClient();

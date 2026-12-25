@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
+import { signedUserId } from "@/lib/auth";
 
 function calcStreak(dates: string[]): number {
   if (!dates.length) return 0;
@@ -15,8 +16,7 @@ function calcStreak(dates: string[]): number {
 }
 
 export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const userId = searchParams.get("userId");
+  const userId = signedUserId(req);
   if (!userId) return NextResponse.json({ checkin: null, streak: 0 });
 
   const today = new Date().toISOString().split("T")[0];
@@ -32,8 +32,9 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { userId, sprintId, energy, practice_done, note } = await req.json();
-  if (!userId) return NextResponse.json({ error: "No userId" }, { status: 400 });
+  const userId = signedUserId(req);
+  if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { sprintId, energy, practice_done, note } = await req.json();
 
   const today = new Date().toISOString().split("T")[0];
   const db = getServiceClient();
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
     .from("checkins")
     .upsert(
       {
-        user_id: Number(userId),
+        user_id: userId,
         sprint_id: sprintId ?? null,
         checkin_date: today,
         energy: energy ?? null,
