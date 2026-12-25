@@ -1,0 +1,73 @@
+import crypto from "crypto";
+import { NextResponse } from "next/server";
+import { allRows } from "@/lib/all-rows";
+import { PLAN_UNTIL_HOUR, REPORT_UNTIL_HOUR, SPRINTS } from "@/lib/community";
+import { dbFail, fail } from "@/lib/community-server";
+import { firstDay, sprintClock, type DayRow, type GoalRow } from "@/lib/rating";
+import { getServiceClient } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 60;
+const APP_URL = "https://mntr-miniapp.vercel.app/next?sprint=1";
+const MORNING = PLAN_UNTIL_HOUR - 1, EVENING = REPORT_UNTIL_HOUR - 1; // за час до конца приема
+const BATCH = 20; // Telegram принимает до 30 сообщений в секунду
+
+// Ключ выводится из токена бота, отдельная настройка не нужна. Его знает только расписание в базе
+function allowed(req: Request): boolean {
+  const token = process.env.BOT_TOKEN;
+  if (!token) return false;
+  const want = Buffer.from(crypto.createHmac("sha256", token).update("cron:sprint").digest("hex"));
+  const got = Buffer.from(req.headers.get("x-cron-key") || "");
+  return got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+
+async function send(chat: number, text: string): Promise<boolean> {
+  try {
+    const r = await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chat, text, reply_markup: { inline_keyboard: [[{ text: "Открыть спринт", web_app: { url: APP_URL } }]] } }),
+    });
+    return (await r.json()).ok === true; // false: человек остановил бота, это не ошибка
+  } catch { return false; }
+}
+
+// Вызывает расписание базы в 8:00 и 20:00 по Москве (supabase/migrations/v7_reminders.sql)
+export async function POST(req: Request) {
+  if (!allowed(req)) return fail("auth", 401);
+  const { day, hour } = sprintClock();
+  if (hour !== MORNING && hour !== EVENING) return NextResponse.json({ sent: 0, skipped: "hour" });
+  const db = getServiceClient();
+  const queue: { chat: number; text: string }[] = [];
+  try {
+    for (const s of SPRINTS.filter((x) => x.start <= day && day <= x.end)) {
+      const [goals, rows] = await Promise.all([
+        allRows<GoalRow>((a, b) => db.from("sprint_goals").select("*").eq("sprint", s.id).order("user_id").range(a, b)),
+        allRows<DayRow>((a, b) => db.from("sprint_days").select("*").eq("sprint", s.id).eq("day", day).order("user_id").range(a, b)),
+      ]);
+      const today = new Map(rows.map((r) => [r.user_id, r]));
+      for (const g of goals) {
+        const row = today.get(g.user_id);
+        let text = "";
+        if (hour === MORNING && !row) {
+          text = firstDay(s, g) === day
+            ? `Сегодня ваш первый день спринта. Пришлите план на день, сегодня это можно сделать до ${REPORT_UNTIL_HOUR}:00.`
+            : `Доброе утро! Пришлите план на день до ${PLAN_UNTIL_HOUR}:00, это плюс 5 баллов.`;
+        } else if (hour === EVENING && !row) {
+          text = `До ${REPORT_UNTIL_HOUR}:00 ещё можно прислать план и отчёт за сегодня, чтобы не потерять баллы.`;
+        } else if (hour === EVENING && !row!.report) {
+          text = `Как прошёл день? Отчёт принимаем до ${REPORT_UNTIL_HOUR}:00.`;
+        }
+        if (hour === EVENING && day === s.end && !g.outcome) text = `${text ? `${text}\n\n` : ""}Сегодня последний день спринта. Отметьте, получилось ли достичь цели.`;
+        if (text) queue.push({ chat: g.user_id, text });
+      }
+    }
+  } catch (e) { return dbFail("cron", e as { message: string }); }
+
+  let sent = 0;
+  for (let i = 0; i < queue.length; i += BATCH) {
+    if (i) await new Promise((r) => setTimeout(r, 1000));
+    sent += (await Promise.all(queue.slice(i, i + BATCH).map((q) => send(q.chat, q.text)))).filter(Boolean).length;
+  }
+  return NextResponse.json({ sent, failed: queue.length - sent });
+}

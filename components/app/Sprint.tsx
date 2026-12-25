@@ -204,7 +204,7 @@ function Body({ s, send }: { s: Live; send: (b: unknown) => Promise<void> }) {
           [`Каждые ${STREAK_DAYS} дня подряд вовремя`, SPRINT_XP.streak], ["Цель спринта достигнута", SPRINT_XP.goal],
           ["Не прислали план", SPRINT_XP.miss], ["Не прислали отчёт", SPRINT_XP.miss],
         ] as const).map(([t, v]) => <div key={t} className={m("bar")}><span style={{ fontSize: 15 }}>{t}</span><b style={{ flex: "none" }}>{v > 0 ? "+" : "−"}{points(Math.abs(v))}</b></div>)}
-        <small>Время московское. В первый день план на день принимаем до {REPORT_UNTIL_HOUR}:00. Записаться можно в первые {JOIN_DAYS} дня. Счёт не опускается ниже нуля.</small>
+        <small>Время московское. В первый день план на день принимаем до {REPORT_UNTIL_HOUR}:00. Записаться можно в первые {JOIN_DAYS} дня. Счёт не опускается ниже нуля. Бот напомнит о плане и отчёте за час.</small>
         <small>{SPRINT_GIFT.title}: {SPRINT_GIFT.note.toLowerCase()}. Участники видят ваше имя и баллы, цель, планы и отчёты видите только вы.</small>
       </section>
     </>

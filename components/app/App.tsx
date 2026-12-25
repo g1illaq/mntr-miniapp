@@ -76,6 +76,8 @@ export default function App() {
         setAdmin(!!d.admin);
         // Кнопка из команды бота /admin открывает сразу админку
         if (r.ok && d.admin && new URLSearchParams(location.search).has("admin")) setStack([{ type: "admin" }]);
+        // Кнопка из напоминания бота открывает спринт
+        if (r.ok && new URLSearchParams(location.search).has("sprint")) setStack([{ type: "sprint" }]);
         setAccess(r.ok ? "ok" : d.error === "member" ? "denied" : "closed");
       })
       .catch(() => setAccess("closed"));
