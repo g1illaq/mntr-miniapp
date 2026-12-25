@@ -81,15 +81,14 @@ export function Layer({ hidden, children }: { hidden?: boolean; children: ReactN
 
 /* ── Пейзаж на фоне ──────────────────────────────────────────────── */
 export interface Scene { src: string; brightness?: number }
-// Рассвет в пять кадров нарисован для января. У других месяцев крупных кадров пока нет, а мелкие
-// на весь экран расплываются, поэтому фон у всех один. id оставлен для будущих пейзажей
+// Гора Пабаку в пяти кадрах, от ночи до рассвета. Фон у всех месяцев один, id оставлен для будущих пейзажей
 export function monthScene(_id: string, light: number): Scene {
-  return { src: `m1-${light}` };
+  return { src: `peak-${light}` };
 }
 // Остальные вкладки: те же горы, чуть темнее, чтобы текст поверх читался
-export const TAB_SCENE: Scene = { src: "m1-1", brightness: 0.8 };
+export const TAB_SCENE: Scene = { src: "peak-1", brightness: 0.8 };
 // Курсы, уроки и статьи: здесь читают, поэтому фон тише
-export const READ_SCENE: Scene = { src: "m1-0", brightness: 0.62 };
+export const READ_SCENE: Scene = { src: "peak-0", brightness: 0.62 };
 
 export function Backdrop({ src, brightness }: Scene) {
   const box = useRef<HTMLDivElement>(null);

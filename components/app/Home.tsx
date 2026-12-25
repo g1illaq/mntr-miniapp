@@ -38,17 +38,16 @@ function PracticeCard() {
 }
 
 export function Home() {
-  const { user, community, setTab, openCalendar } = useApp();
-  const { today, profile } = community.state;
+  const { community, setTab, openCalendar } = useApp();
+  const { today } = community.state;
   const month = currentMonth(today);
   const next = CONTENT_EVENTS.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
   const some = (community.people || []).slice(0, 3);
-  const name = profile?.name.split(" ")[0] || user.firstName;
 
   return (
     <main className={m("view")}>
       <div className={m("bar")}>
-        <span style={{ fontSize: 15, fontWeight: 600 }}>Ассаляму алейкум{name && `, ${name}`}</span>
+        <span style={{ fontSize: 15, fontWeight: 600 }}>«Мы можем больше»</span>
         <button className={m("pill")} onClick={() => setTab("me")}>Мой год</button>
       </div>
       <h1 className={m("big")} style={{ fontSize: 42 }}>{MONTHS[monthNo(month.id) - 1]}<b>{month.theme || "Тема скоро"}</b></h1>

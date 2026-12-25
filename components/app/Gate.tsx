@@ -10,7 +10,7 @@ export function Gate({ reason }: { reason: "denied" | "outside" | "closed" }) {
   const denied = reason === "denied";
   return (
     <div className="app">
-      <Backdrop src="m1-2" />
+      <Backdrop src="peak-2" />
       <main className={m("view bare")}>
         <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
         <div className={m("grow")} />
