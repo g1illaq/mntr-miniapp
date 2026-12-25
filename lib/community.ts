@@ -65,10 +65,51 @@ export const CONTENT_EVENTS: CommunityEvent[] = [
   event("2027-01-19", "Урок", "Урок о мышлении", "Появится в материалах"),
   event("2027-01-22", "Урок", "Разбор книги", "Книга уточняется"),
   event("2027-01-28", "Эфир", "Созвон комьюнити", "Итоги месяца и вопросы"),
+  event("2027-02-01", "Спринт", "Старт спринта", "21 день: утром цель, вечером отчёт"),
+  event("2027-02-20", "Эфир", "Созвон комьюнити", "Советы и вопросы участников"),
+  event("2027-02-21", "Спринт", "Финал спринта", "Подводим итоги трёх недель"),
 ];
 
 // Обложка раздела «Материалы». Кнопка открывает курс из библиотеки, в названии которого есть слово course
 export const FEATURED = { label: "Курс по криптовалюте, 10 уроков", title: "Механика работы биткоина на пальцах", course: "криптовалют" };
+
+/* ── Рейтинг активности: подарки месяца правятся здесь ───────────── */
+export const ACTIVE_FROM = 100; // столько баллов за месяц делают его активным
+export const MONTH_GIFTS = [
+  { from: ACTIVE_FROM, title: "Знак активного месяца", note: "Остаётся в вашем годе навсегда" },
+  { from: 250, title: "Вопрос вне очереди", note: "Разберём его первым на созвоне комьюнити" },
+];
+export const TOP_GIFT = { places: 3, title: "Книга в подарок", note: "Трём участникам с лучшим результатом месяца" };
+
+export interface RatingRow { id: number; name: string; photo: string; mine: boolean; team: boolean; place: number | null; points: number; lessons: number; notes: number }
+export interface RatingState {
+  month: string; prev: string;
+  lists: Record<"month" | "prev" | "all", RatingRow[]>;
+  mine: Record<string, number>; // мои баллы по месяцам
+}
+
+/* ── Спринты: даты и подарок правятся здесь ──────────────────────── */
+export interface Sprint { id: string; title: string; start: string; end: string; team?: boolean } // team — виден только команде
+export const SPRINTS: Sprint[] = [
+  { id: "2026-12-test", title: "Пробный спринт", start: "2026-12-26", end: "2027-01-15", team: true },
+  { id: "2027-02", title: "Спринт февраля", start: "2027-02-01", end: "2027-02-21" },
+];
+export const SPRINT_GIFT = { places: 3, title: "Книга в подарок", note: "Трём самым активным и продуктивным" };
+export const PLAN_UNTIL_HOUR = 14, REPORT_FROM_HOUR = 17; // по Москве
+export const SPRINT_XP = { plan: 5, report: 5, done: 10, part: 5, none: 0, goal: 30 };
+export const SPRINT_TEXT = { min: 10, max: 1000 };
+export type Outcome = "done" | "part" | "none";
+export const OUTCOMES: { key: Outcome; label: string }[] = [{ key: "done", label: "Сделано" }, { key: "part", label: "Частично" }, { key: "none", label: "Не вышло" }];
+
+export interface SprintDay { day: string; plan: string; inTime: boolean; report: string | null; outcome: Outcome | null; points: number }
+export type SprintState = { sprint: null } | {
+  sprint: { id: string; title: string; start: string; end: string; team: boolean; length: number };
+  day: string; morning: boolean; evening: boolean;
+  joinFrom: string; canJoin: boolean; running: boolean; canFinish: boolean;
+  goal: { text: string; outcome: Outcome | null } | null;
+  days: SprintDay[];
+  list: { id: number; name: string; photo: string; mine: boolean; team: boolean; place: number | null; points: number; days: number }[];
+};
 
 /* ── Варианты ответов анкеты ─────────────────────────────────────── */
 export const SPHERES = ["Бизнес", "Маркетинг", "Финансы", "IT и ИИ", "Здоровье", "Другое"];

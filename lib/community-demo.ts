@@ -18,6 +18,7 @@ const state = (): CommunityState => structuredClone({ today: "2027-01-22", usern
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function demo(method: string, path: string, b?: any): Promise<any> {
+  if (path === "rating" || path === "sprint") throw new Error("server"); // баллы считает только сервер
   if (path === "members") {
     if (!profile) return { members: others };
     const { goal: _goal, show, ...p } = profile;

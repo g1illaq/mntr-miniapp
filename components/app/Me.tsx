@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { openLink } from "@/lib/client";
-import { CONTENT_MONTHS, currentMonth, doneIn, STATUS } from "@/lib/community";
+import { points } from "@/lib/gamification";
+import { useCommunityData } from "@/lib/community-client";
+import { ACTIVE_FROM, type RatingState, CONTENT_MONTHS, currentMonth, doneIn, STATUS } from "@/lib/community";
 import { useApp } from "./ctx";
 import { Avatar, BackButton, Ico, m, MonthPic } from "./dawn";
 
@@ -43,6 +45,8 @@ export function Me() {
   const { user, community, push, editProfile, admin } = useApp();
   const { profile, level, done, today } = community.state;
   const cur = today.slice(0, 7), shown = currentMonth(today);
+  const rating = useCommunityData<RatingState>("rating").data;
+  const own = rating?.lists.month.find((r) => r.mine);
   const name = profile?.name || user.firstName || "Участник";
 
   return (
@@ -53,11 +57,13 @@ export function Me() {
           <h1 style={{ flex: 1, minWidth: 0, fontSize: 24, lineHeight: 1.2, fontWeight: 600, overflowWrap: "anywhere" }}>{name}</h1>
           {community.status === "ready" && <button className={m("pill")} onClick={editProfile}>Анкета</button>}
         </div>
-        {admin && (
-          <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
-            <button className={m("item")} onClick={() => push({ type: "admin" })}><span><b>Админка</b><small>Загрузить видео, добавить материал, поменять тему</small></span><Ico n="next" size={20} /></button>
-          </section>
-        )}
+        <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
+          <button className={m("item")} onClick={() => push({ type: "rating" })}>
+            <span><b>Рейтинг активности</b><small>{own ? `${points(own.points)} за месяц${own.place ? `, ${own.place} место` : ""}` : "Баллы за уроки и заметки, подарки месяца"}</small></span><Ico n="next" size={20} />
+          </button>
+          <button className={m("item")} onClick={() => push({ type: "sprint" })}><span><b>Спринт</b><small>Цель утром, отчёт вечером, отдельный рейтинг</small></span><Ico n="next" size={20} /></button>
+          {admin && <button className={m("item")} onClick={() => push({ type: "admin" })}><span><b>Админка</b><small>Загрузить видео, добавить материал, поменять тему</small></span><Ico n="next" size={20} /></button>}
+        </section>
         {level > 0 && <StatusCard level={level} />}
         <section className={m("panel")} style={{ padding: "18px 14px 14px" }}>
           <h2 style={{ padding: "0 4px" }}>Мой год</h2>
@@ -65,6 +71,7 @@ export function Me() {
           <div className={m("year")}>
             {CONTENT_MONTHS.map((x) => (
               <MonthPic key={x.id} month={x} look={x === shown ? "cur" : x.id > cur ? "shut" : ""}
+                mark={(rating?.mine[x.id] || 0) >= ACTIVE_FROM}
                 note={x.id <= cur && x.practices.length ? `${doneIn(done, x).length} из ${x.practices.length}` : undefined} />
             ))}
           </div>
@@ -79,7 +86,7 @@ export function MineView() {
   const [about, setAbout] = useState(false);
   const notes = Object.values(progress.lessons).filter((s) => s.note?.trim()).length;
   const rows: [string, string, () => void][] = [
-    ["Мои уроки", `${stats.lessonsDone} пройдено, ${stats.xp} XP`, () => push({ type: "path" })],
+    ["Мои уроки", `${stats.lessonsDone} пройдено, ${points(stats.xp)}`, () => push({ type: "path" })],
     ["Вся библиотека", "Поиск и фильтры", () => { setLibraryFilter({ kind: "all", status: "all", query: "" }); push({ type: "library" }); }],
     ["Избранное", progress.saved.length ? `${progress.saved.length} сохранено` : "Курсы и статьи, к которым хотите вернуться", () => { setLibraryFilter({ kind: "saved", status: "all", query: "" }); push({ type: "library" }); }],
     ["Мои заметки", notes ? `${notes} к урокам` : "Главные мысли после уроков", () => push({ type: "notes" })],
@@ -109,7 +116,7 @@ export function MineView() {
               {[
                 ["Практики месяца", "Каждую неделю открывается одна практика. Отмечайте сделанное, и пейзаж на главной светлеет."],
                 ["Статус", "Новичок, участник, активный, эксперт. Растёт от практик, эксперта присваивает команда."],
-                ["Кольцо недели и опыт", "Три урока или статьи за неделю замыкают кольцо. За уроки, курсы и заметки начисляется XP."],
+                ["Кольцо недели и опыт", "Три урока или статьи за неделю замыкают кольцо. За уроки, курсы и заметки начисляются баллы, из них складывается рейтинг месяца."],
                 ["Видео", "Уроки идут прямо в приложении. Досмотрите до конца, и урок засчитается сам."],
               ].map(([t, d]) => (
                 <div key={t}><div style={{ fontWeight: 600 }}>{t}</div><p className="t-body" style={{ fontSize: 14, marginTop: 2 }}>{d}</p></div>
@@ -131,7 +138,7 @@ export function RemoveView() {
       <section className={m("panel")}>
         <h2>Удалить карточку?</h2>
         <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>
-          Анкета, отметки практик и статус удалятся насовсем. Вернуться можно, заполнив анкету заново.
+          Анкета, отметки практик, записи спринта и статус удалятся насовсем. Вернуться можно, заполнив анкету заново.
         </p>
         <button className={m("main")} onClick={removeProfile}>Удалить насовсем</button>
         <button className={m("link")} onClick={pop}>Оставить</button>

@@ -10,7 +10,16 @@ export const LEVELS = [
   { xp: 700, name: "Ментор" },
 ];
 
-export const XP = { lesson: 10, article: 5, course: 50, note: 3 };
+export const XP = { lesson: 10, article: 5, course: 50, note: 5 };
+export const NOTE_MIN = 20;
+// Заметка приносит баллы, если в ней есть мысль и она не скопирована из другого урока
+export function noteCounts(note: string | null | undefined, seen: Set<string>): boolean {
+  const t = (note || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (t.length < NOTE_MIN || seen.has(t)) return false;
+  seen.add(t);
+  return true;
+}
+export const points = (n: number) => `${n} ${plural(n, "балл", "балла", "баллов")}`;
 
 export interface Activity {
   at: Date;
@@ -96,14 +105,15 @@ export { dayKey };
 
 export function totalXp(items: LibraryItem[], p: ProgressState): number {
   let xp = 0;
+  const seen = new Set<string>();
   for (const item of items) {
     const c = courseProgress(item, p);
+    xp += item.lessons.filter((l) => noteCounts(p.lessons[l.key]?.note, seen)).length * XP.note;
     if (item.lessons.length) {
       xp += c.done * XP.lesson;
       if (c.complete) xp += XP.course;
     } else if (c.complete) xp += XP.article;
   }
-  xp += Object.values(p.lessons).filter((s) => s.note?.trim()).length * XP.note;
   return xp;
 }
 

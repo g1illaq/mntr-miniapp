@@ -20,6 +20,9 @@ export const errorText = (e: unknown) =>
     auth: "Закройте приложение и откройте его из бота заново",
     member: "Приложение доступно только участникам MNTR",
     profile: "Сначала заполните анкету",
+    short: "Напишите чуть подробнее, хотя бы 10 знаков",
+    closed: "Это время уже прошло или ещё не наступило",
+    stale: "Начался новый день. Откройте экран заново",
   })[(e as Error)?.message] || "Не получилось сохранить. Проверьте интернет и повторите.";
 
 // loading → ready; off — сервер анкет недоступен: уроки и календарь при этом работают
@@ -64,5 +67,24 @@ export function useCommunity(enabled: boolean) {
     saveProfile: useCallback((form: ProfileForm) => change("PUT", "profile", form), [change]),
     removeProfile: useCallback(() => change("DELETE", "profile"), [change]),
   };
+}
+// Данные отдельного экрана: рейтинг, спринт. send отправляет запись и сразу показывает новое состояние
+export function useCommunityData<T>(path: string) {
+  const [data, setData] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(() => {
+    call<T>("GET", path).then((d) => { setData(d); setFailed(false); }).catch(() => setFailed(true));
+  }, [path]);
+  useEffect(() => {
+    load();
+    // Те же данные могут быть на экране под текущим: после записи обновляем и его
+    const sync = (e: Event) => setData((e as CustomEvent<T>).detail);
+    window.addEventListener(`mntr:${path}`, sync);
+    return () => window.removeEventListener(`mntr:${path}`, sync);
+  }, [load, path]);
+  const send = useCallback(async (body: unknown) => {
+    window.dispatchEvent(new CustomEvent(`mntr:${path}`, { detail: await call<T>("POST", path, body) }));
+  }, [path]);
+  return { data, failed, load, send };
 }
 export type Community = ReturnType<typeof useCommunity>;

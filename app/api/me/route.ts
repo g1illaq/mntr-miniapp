@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { userFromRequest } from "@/lib/auth";
+import { NOTE_MIN } from "@/lib/gamification";
 import type { LessonState } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   const user = userFromRequest(req);
-  if (!user) return NextResponse.json({ error: "Откройте приложение из Telegram" }, { status: 401 });
+  if (!user?.verified) return NextResponse.json({ error: "Откройте приложение из Telegram" }, { status: 401 });
 
   const db = getServiceClient();
   const [lessonsRes, postsRes] = await Promise.all([
@@ -37,7 +38,7 @@ type Body =
 
 export async function POST(req: Request) {
   const user = userFromRequest(req);
-  if (!user) return NextResponse.json({ error: "Откройте приложение из Telegram" }, { status: 401 });
+  if (!user?.verified) return NextResponse.json({ error: "Откройте приложение из Telegram" }, { status: 401 });
   const body = (await req.json()) as Body;
   const db = getServiceClient();
 
@@ -50,10 +51,14 @@ export async function POST(req: Request) {
 
   if (body.type === "lesson") {
     if (!body.state) {
-      const res = await db.from("lesson_progress").delete().eq("user_id", user.id).eq("lesson_key", body.key);
+      // Дату первого прохождения оставляем: иначе урок можно отменить и получить баллы заново в другом месяце
+      const res = await db.from("lesson_progress").update({ status: "started", note: null, position_sec: 0 }).eq("user_id", user.id).eq("lesson_key", body.key);
       return NextResponse.json({ ok: !res.error });
     }
     const s = body.state;
+    const old = await db.from("lesson_progress").select("completed_at, note_at").eq("user_id", user.id).eq("lesson_key", body.key).maybeSingle();
+    if (old.error) return NextResponse.json({ ok: false }, { status: 503 });
+    const now = new Date().toISOString(), note = typeof s.note === "string" ? s.note.trim().slice(0, 4000) || null : null;
     const res = await db.from("lesson_progress").upsert(
       {
         user_id: user.id,
@@ -61,10 +66,12 @@ export async function POST(req: Request) {
         post_message_id: body.postMessageId,
         status: s.status,
         position_sec: Math.round(s.positionSec || 0),
-        note: s.note,
+        note,
+        // Даты, по которым считается рейтинг, ставит сервер
+        note_at: old.data?.note_at ?? ((note?.length ?? 0) >= NOTE_MIN ? now : null),
         started_at: s.startedAt,
-        completed_at: s.completedAt,
-        updated_at: new Date().toISOString(),
+        completed_at: old.data?.completed_at ?? (s.status === "completed" ? now : null),
+        updated_at: now,
       },
       { onConflict: "user_id,lesson_key" }
     );

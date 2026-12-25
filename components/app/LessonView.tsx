@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
-import { formatDate, formatDuration, XP } from "@/lib/gamification";
+import { formatDate, formatDuration, NOTE_MIN, points, XP } from "@/lib/gamification";
 import { api, openLink } from "@/lib/client";
 import type { Lesson } from "@/lib/types";
 import { useApp } from "./ctx";
@@ -158,7 +158,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
         <section className="panel" style={{ padding: 16, marginTop: 22 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
             <label htmlFor="note" style={{ fontWeight: 600 }}>Главная мысль урока</label>
-            <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : `+${XP.note} XP`}</span>
+            <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : note.trim().length < NOTE_MIN ? `+${points(XP.note)}, от ${NOTE_MIN} знаков` : `+${points(XP.note)}`}</span>
           </div>
           <textarea
             id="note"

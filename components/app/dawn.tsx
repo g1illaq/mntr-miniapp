@@ -59,11 +59,12 @@ export function Gauge({ done, all }: { done: number; all: number }) {
   );
 }
 
-export function MonthPic({ month, look = "", note }: { month: Month; look?: "" | "shut" | "cur"; note?: string }) {
+export function MonthPic({ month, look = "", note, mark }: { month: Month; look?: "" | "shut" | "cur"; note?: string; mark?: boolean }) {
   return (
     <div className={m(`pic ${look}`)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`/dawn/t${monthNo(month.id)}.webp`} alt="" loading="lazy" />
+      {mark && <span className={m("mark")} role="img" aria-label="Активный месяц"><Ico n="ok" size={14} /></span>}
       <div>{MONTHS[monthNo(month.id) - 1]}{note && <small>{note}</small>}</div>
     </div>
   );

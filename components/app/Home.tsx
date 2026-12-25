@@ -2,6 +2,7 @@
 
 import { CONTENT_EVENTS, currentMonth, doneIn, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
 import { useApp } from "./ctx";
+import { SprintCard } from "./Sprint";
 import { Avatar, Gauge, Ico, m } from "./dawn";
 
 function PracticeCard() {
@@ -52,6 +53,7 @@ export function Home() {
       </div>
       <h1 className={m("big")} style={{ fontSize: 42 }}>{MONTHS[monthNo(month.id) - 1]}<b>{month.theme || "Тема скоро"}</b></h1>
       <div className={m("grow")} />
+      <SprintCard />
       <PracticeCard />
       <div className={m("two")}>
         <button className={m("tile blue")} onClick={() => openCalendar(next?.date)}>

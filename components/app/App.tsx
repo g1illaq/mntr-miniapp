@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
 import { api, useProgress, tgApp, initData, haptic, storageGet, storageSet } from "@/lib/client";
-import { achievements, activities, bestStreak, levelOf, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
+import { achievements, activities, bestStreak, levelOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
 import { currentMonth, lightOf } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
 import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
@@ -13,6 +13,8 @@ import { Home } from "./Home";
 import { Calendar } from "./Calendar";
 import { Materials, TopicView } from "./Materials";
 import { AdminView } from "./Admin";
+import { RatingView } from "./Rating";
+import { SprintView } from "./Sprint";
 import { People, PersonView } from "./People";
 import { Me, MineView, RemoveView } from "./Me";
 import { Survey, Welcome } from "./Survey";
@@ -188,9 +190,9 @@ export default function App() {
     haptic("success");
     const weekAfter = stats.week + 1;
     const courseDone = item.lessons.every((l) => l.key === lesson.key || progress.lessons[l.key]?.status === "completed");
-    if (courseDone && item.lessons.length > 1) setToast({ title: "Курс пройден", sub: `+${XP.lesson + XP.course} XP`, ring: weekAfter });
-    else if (weekAfter === WEEK_GOAL) setToast({ title: "Кольцо недели замкнуто", sub: `${WEEK_GOAL} из ${WEEK_GOAL} · +${XP.lesson} XP`, ring: weekAfter });
-    else setToast({ title: "Урок пройден", sub: `+${XP.lesson} XP · неделя ${Math.min(weekAfter, WEEK_GOAL)} из ${WEEK_GOAL}`, ring: weekAfter });
+    if (courseDone && item.lessons.length > 1) setToast({ title: "Курс пройден", sub: `+${points(XP.lesson + XP.course)}`, ring: weekAfter });
+    else if (weekAfter === WEEK_GOAL) setToast({ title: "Кольцо недели замкнуто", sub: `${WEEK_GOAL} из ${WEEK_GOAL} · +${points(XP.lesson)}`, ring: weekAfter });
+    else setToast({ title: "Урок пройден", sub: `+${points(XP.lesson)} · неделя ${Math.min(weekAfter, WEEK_GOAL)} из ${WEEK_GOAL}`, ring: weekAfter });
   }, [progress.lessons, setLesson, stats.week]);
 
   const resetLesson = useCallback((lesson: Lesson) => setLesson(lesson.key, null), [setLesson]);
@@ -204,7 +206,7 @@ export default function App() {
     setPostDone(item.id, done);
     if (done) {
       haptic("success");
-      setToast({ title: "Отмечено как прочитанное", sub: `+${XP.article} XP`, ring: stats.week + 1 });
+      setToast({ title: "Отмечено как прочитанное", sub: `+${points(XP.article)}`, ring: stats.week + 1 });
     }
   }, [setPostDone, stats.week]);
 
@@ -268,6 +270,8 @@ export default function App() {
               if (r.type === "topic") return <Layer key={i} hidden={hidden}><TopicView topic={r.key} /></Layer>;
               if (r.type === "admin") return <Layer key={i} hidden={hidden}><AdminView post={r.post} topic={r.topic} /></Layer>;
               if (r.type === "person") return <Layer key={i} hidden={hidden}><PersonView id={r.id} /></Layer>;
+              if (r.type === "rating") return <Layer key={i} hidden={hidden}><RatingView /></Layer>;
+              if (r.type === "sprint") return <Layer key={i} hidden={hidden}><SprintView /></Layer>;
               if (r.type === "mine") return <Layer key={i} hidden={hidden}><MineView /></Layer>;
               if (r.type === "remove") return <Layer key={i} hidden={hidden}><RemoveView /></Layer>;
               return null;

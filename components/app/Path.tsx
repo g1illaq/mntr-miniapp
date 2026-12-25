@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { courseProgress, dayCounts, dayKey, formatDate, LEVELS, plural, startOfWeek, WEEK_GOAL, XP } from "@/lib/gamification";
+import { courseProgress, dayCounts, dayKey, formatDate, LEVELS, plural, points, startOfWeek, WEEK_GOAL, XP } from "@/lib/gamification";
 import { useApp } from "./ctx";
 import { IconCheck } from "./icons";
 import { WeekRing } from "./Ring";
@@ -111,11 +111,11 @@ export function PathScreen() {
           </div>
           <div style={{ textAlign: "right" }}>
             <div className="t-num" style={{ fontSize: 30, fontWeight: 300, letterSpacing: "-0.04em", lineHeight: 1 }}>{lv.xp}</div>
-            <div className="t-meta">XP</div>
+            <div className="t-meta">{plural(lv.xp, "балл", "балла", "баллов")}</div>
           </div>
         </div>
         <div className="bar" style={{ height: 6, margin: "16px 0 8px" }}><i style={{ width: `${Math.max(lv.ratio * 100, 2)}%` }} /></div>
-        <div className="t-meta">{lv.next ? `Еще ${lv.next.xp - lv.xp} XP до уровня «${lv.next.name}»` : "Максимальный уровень. Вы задаете ритм сообществу."}</div>
+        <div className="t-meta">{lv.next ? `Еще ${points(lv.next.xp - lv.xp)} до уровня «${lv.next.name}»` : "Максимальный уровень. Вы задаете ритм сообществу."}</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 16px", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
           {[["Урок", XP.lesson], ["Курс целиком", XP.course], ["Статья", XP.article], ["Заметка к уроку", XP.note]].map(([l, v]) => (
             <div key={l} className="t-meta" style={{ display: "flex", justifyContent: "space-between" }}>
