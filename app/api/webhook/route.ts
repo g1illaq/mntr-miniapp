@@ -94,6 +94,19 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
+      if (cmd === "/admin" && ADMIN_IDS.includes(msg.from?.id)) {
+        await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chat_id: msg.chat.id,
+            text: "Админка новой версии: загрузка видео, новые материалы и темы.",
+            reply_markup: { inline_keyboard: [[{ text: "Открыть админку", web_app: { url: "https://mntr-miniapp.vercel.app/next?admin=1" } }]] },
+          }),
+        });
+        return NextResponse.json({ ok: true });
+      }
+
       if (cmd === "/start") {
         await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
           method: "POST",

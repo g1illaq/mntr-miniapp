@@ -19,7 +19,9 @@ export const LINK_TTL = TTL;
 // Ссылка на видео → адрес встроенного плеера. Чужие сайты не пускаем
 export function embedOf(raw: string): string | null {
   let u: URL;
-  try { u = new URL(raw.trim()); } catch { return null; }
+  // Можно вставить и код для встраивания: у закрытых видео VK ключ доступа есть только в нем
+  const src = raw.match(/<iframe[^>]*\ssrc=["']([^"']+)/i)?.[1].replace(/&amp;/g, "&").replace(/^\/\//, "https://");
+  try { u = new URL((src || raw).trim()); } catch { return null; }
   if (u.protocol !== "https:") return null;
   const host = u.hostname.replace(/^(www|m)\./, ""), path = u.pathname;
   const id = (re: RegExp) => path.match(re)?.[1];

@@ -40,7 +40,7 @@ function StatusCard({ level }: { level: number }) {
 }
 
 export function Me() {
-  const { user, community, push, editProfile } = useApp();
+  const { user, community, push, editProfile, admin } = useApp();
   const { profile, level, done, today } = community.state;
   const cur = today.slice(0, 7), shown = currentMonth(today);
   const name = profile?.name || user.firstName || "Участник";
@@ -53,6 +53,11 @@ export function Me() {
           <h1 style={{ flex: 1, minWidth: 0, fontSize: 24, lineHeight: 1.2, fontWeight: 600, overflowWrap: "anywhere" }}>{name}</h1>
           {community.status === "ready" && <button className={m("pill")} onClick={editProfile}>Анкета</button>}
         </div>
+        {admin && (
+          <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
+            <button className={m("item")} onClick={() => push({ type: "admin" })}><span><b>Админка</b><small>Загрузить видео, добавить материал, поменять тему</small></span><Ico n="next" size={20} /></button>
+          </section>
+        )}
         {level > 0 && <StatusCard level={level} />}
         <section className={m("panel")} style={{ padding: "18px 14px 14px" }}>
           <h2 style={{ padding: "0 4px" }}>Мой год</h2>

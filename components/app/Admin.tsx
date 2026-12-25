@@ -66,8 +66,33 @@ export function AdminView({ post, topic }: { post?: number; topic?: Topic }) {
   return (
     <main className={m("view")}>
       <BackButton onClick={pop} />
-      {item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : <><Create topic={topic} /><Hidden /></>}
+      {item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : topic ? <Create topic={topic} /> : <Hub />}
     </main>
+  );
+}
+
+function Hub() {
+  const { items, push, loading } = useApp();
+  const [adding, setAdding] = useState(false);
+  const list = items.map((i) => ({ item: i, missing: i.lessons.filter(pendingLesson).length })).sort((a, b) => b.missing - a.missing);
+  const total = list.reduce((n, x) => n + x.missing, 0);
+  if (adding) return <Create />;
+  return (
+    <>
+      <h1 className={m("big")}>Управление<b>материалами</b></h1>
+      <button className={m("main")} onClick={() => setAdding(true)}>Новый материал</button>
+      <section className={m("panel")}>
+        <h2>Все материалы</h2>
+        <small>{loading ? "Загружаем…" : total ? `Ждут загрузки: ${total}. Выберите материал и добавьте файл или ссылку` : "Все уроки открываются в приложении"}</small>
+        {list.map(({ item, missing }) => (
+          <button key={item.id} className={m("item")} onClick={() => push({ type: "admin", post: item.id })}>
+            <span><b>{item.title}</b><small>{missing ? `Не загружено: ${missing} из ${item.lessons.length}` : item.lessons.length ? `Уроков: ${item.lessons.length}, всё на месте` : "Уроков пока нет"}</small></span>
+            <Ico n={missing ? "next" : "ok"} size={20} />
+          </button>
+        ))}
+      </section>
+      <Hidden />
+    </>
   );
 }
 
@@ -110,6 +135,8 @@ function Manage({ item }: { item: LibraryItem }) {
     try { await fn(); await reload(); return true; } catch (e) { setError(say(e)); return false; }
   };
   const missing = item.lessons.filter(pendingLesson).length;
+  const [only, setOnly] = useState(missing > 0); // сначала то, что нужно загрузить
+  const shown = only && missing ? item.lessons.filter(pendingLesson) : item.lessons;
 
   return (
     <>
@@ -120,11 +147,12 @@ function Manage({ item }: { item: LibraryItem }) {
       {error && <small className={m("err")} role="alert">{error}</small>}
       <section className={m("panel")}>
         <h2>Уроки</h2>
-        <small>{missing ? `Без видео: ${missing} из ${item.lessons.length}. Нажмите на урок и добавьте файл или ссылку` : item.lessons.length ? "Все уроки открываются в приложении" : "Пока пусто"}</small>
-        {item.lessons.map((l) => (
+        <small>{missing ? `Не загружено: ${missing} из ${item.lessons.length}. Нажмите на урок и добавьте файл или ссылку` : item.lessons.length ? "Все уроки открываются в приложении" : "Пока пусто"}</small>
+        {missing > 0 && missing < item.lessons.length && <button className={m("pill")} style={{ margin: "12px 0 4px" }} aria-pressed={!only} onClick={() => setOnly(!only)}>{only ? "Показать все уроки" : "Только незагруженные"}</button>}
+        {shown.map((l) => (
           <div key={l.key}>
             <button className={m("item")} aria-expanded={open === l.key} onClick={() => setOpen(open === l.key ? null : l.key)}>
-              <span><b>{l.position}. {l.title}</b><small>{l.kind === "text" ? "Текст" : pendingLesson(l) ? "Нет видео" : l.kind === "document" ? "Файл загружен" : "Видео в приложении"}</small></span>
+              <span><b>{l.position}. {l.title}</b><small>{l.kind === "text" ? "Текст" : pendingLesson(l) ? (l.kind === "document" ? "Нет файла" : "Нет видео") : l.kind === "document" ? "Файл загружен" : "Видео в приложении"}</small></span>
               <Ico n={pendingLesson(l) ? "next" : "ok"} size={20} />
             </button>
             {open === l.key && <LessonForm item={item} lesson={l} onDone={() => setOpen(null)} run={run} />}
@@ -160,7 +188,7 @@ function LessonForm({ item, lesson, onDone, run }: { item: LibraryItem; lesson?:
       <label className={m("f")}>Название урока<input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
       <input ref={file} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
       <button className={m("main")} disabled={!!state} onClick={() => file.current?.click()}>{state || "Загрузить файл до 50 МБ"}</button>
-      <label className={m("f")}>Или ссылка на длинное видео<input value={url} inputMode="url" onChange={(e) => setUrl(e.target.value)} placeholder="YouTube, VK Видео, Rutube, Kinescope" /></label>
+      <label className={m("f")}>Или ссылка на видео любой длины<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="YouTube, VK Видео, Rutube, Kinescope" /></label>
       {url.trim() && <button className={m("pill")} disabled={!!state} onClick={() => act("Сохраняем…", () => call("lesson.save", { ...target, url }))}>Сохранить ссылку</button>}
       {error && <small className={m("err")} role="alert">{error}</small>}
       {lesson?.lessonId && (

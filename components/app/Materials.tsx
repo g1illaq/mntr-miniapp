@@ -105,7 +105,7 @@ export function Materials() {
           <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}><Rows list={rest} /></section>
         </>
       )}
-      {admin && <button className={m("main")} onClick={() => push({ type: "admin" })}>Добавить материал</button>}
+      {admin && <button className={m("main")} onClick={() => push({ type: "admin" })}>Управлять материалами</button>}
     </main>
   );
 }

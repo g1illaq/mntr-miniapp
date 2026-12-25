@@ -58,7 +58,7 @@ export async function POST(req: Request) {
       return error ? dbFail("lesson.upload", error) : NextResponse.json({ path: data.path, url: data.signedUrl });
     }
     case "lesson.save": {
-      const url = text(b.url, 500), embed = url ? embedOf(url) : null, path = text(b.path, 80);
+      const url = text(b.url, 1500), embed = url ? embedOf(url) : null, path = text(b.path, 80);
       if (url && !embed) return fail("link", 400);
       if (!embed && !/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
       const type = text(b.type, 80), title = text(b.title, 120);
