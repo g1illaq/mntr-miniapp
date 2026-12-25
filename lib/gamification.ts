@@ -1,4 +1,4 @@
-import type { LibraryItem, ProgressState } from "@/lib/types";
+import type { Lesson, LibraryItem, ProgressState } from "@/lib/types";
 
 export const WEEK_GOAL = 3;
 
@@ -19,6 +19,13 @@ export function noteCounts(note: string | null | undefined, seen: Set<string>): 
   seen.add(t);
   return true;
 }
+// Когда урок можно засчитать: видео из приложения досмотрено, у текста и файла записана мысль, по ссылке верим на слово
+export function canPass(l: Lesson, s: { positionSec?: number; note?: string | null }): boolean {
+  if (l.kind === "text" || (l.kind === "document" && l.playable)) return (s.note || "").trim().length >= NOTE_MIN;
+  if (!l.playable) return false;
+  return l.external || !l.duration || (s.positionSec || 0) >= l.duration * 0.9;
+}
+export const isArticle = (i: LibraryItem) => !i.lessons.length && i.kind !== "course" && i.kind !== "collection";
 export const points = (n: number) => `${n} ${plural(n, "балл", "балла", "баллов")}`;
 
 export interface Activity {
@@ -108,11 +115,11 @@ export function totalXp(items: LibraryItem[], p: ProgressState): number {
   const seen = new Set<string>();
   for (const item of items) {
     const c = courseProgress(item, p);
-    xp += item.lessons.filter((l) => noteCounts(p.lessons[l.key]?.note, seen)).length * XP.note;
+    xp += item.lessons.filter((l) => p.lessons[l.key]?.status === "completed" && noteCounts(p.lessons[l.key]?.note, seen)).length * XP.note;
     if (item.lessons.length) {
       xp += c.done * XP.lesson;
       if (c.complete) xp += XP.course;
-    } else if (c.complete) xp += XP.article;
+    } else if (c.complete && isArticle(item)) xp += XP.article;
   }
   return xp;
 }

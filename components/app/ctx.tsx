@@ -36,7 +36,7 @@ export interface AppCtx {
   openLesson: (item: LibraryItem, lesson: Lesson) => void;
   admin: boolean;
   reload: () => Promise<void>; // перечитать материалы после правок в админке
-  completeLesson: (item: LibraryItem, lesson: Lesson) => void;
+  completeLesson: (item: LibraryItem, lesson: Lesson, patch?: Partial<LessonState>) => void;
   resetLesson: (lesson: Lesson) => void;
   touchLesson: (lesson: Lesson, patch: Partial<LessonState>, sync?: boolean) => void;
   setArticleDone: (item: LibraryItem, done: boolean) => void;

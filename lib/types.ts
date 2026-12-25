@@ -12,6 +12,7 @@ export interface Lesson {
   kind: "video" | "document" | "text" | "stub";
   lessonId: number | null; // id в таблице lessons, если урок загружен
   playable: boolean;       // можно смотреть прямо в приложении
+  external: boolean;       // видео по ссылке: просмотр не отследить, отмечают вручную
   tgLink: string | null;
 }
 

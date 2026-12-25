@@ -61,7 +61,7 @@ export function Me() {
           <button className={m("item")} onClick={() => push({ type: "rating" })}>
             <span><b>Рейтинг активности</b><small>{own ? `${points(own.points)} за месяц${own.place ? `, ${own.place} место` : ""}` : "Баллы за уроки и заметки, подарки месяца"}</small></span><Ico n="next" size={20} />
           </button>
-          <button className={m("item")} onClick={() => push({ type: "sprint" })}><span><b>Спринт</b><small>Цель утром, отчёт вечером, отдельный рейтинг</small></span><Ico n="next" size={20} /></button>
+          <button className={m("item")} onClick={() => push({ type: "sprint" })}><span><b>Спринт</b><small>План утром, отчёт вечером, отдельный рейтинг</small></span><Ico n="next" size={20} /></button>
           {admin && <button className={m("item")} onClick={() => push({ type: "admin" })}><span><b>Админка</b><small>Загрузить видео, добавить материал, поменять тему</small></span><Ico n="next" size={20} /></button>}
         </section>
         {level > 0 && <StatusCard level={level} />}

@@ -39,7 +39,7 @@ export function ItemView({ id }: { id: number }) {
 }
 
 function CourseView({ item }: { item: LibraryItem }) {
-  const { progress, openLesson, setArticleDone } = useApp();
+  const { progress, openLesson } = useApp();
   const [aboutOpen, setAboutOpen] = useState(false);
   const p = courseProgress(item, progress);
   const next = nextLesson(item, progress);
@@ -77,11 +77,6 @@ function CourseView({ item }: { item: LibraryItem }) {
         ) : (
           <div className="panel" style={{ padding: 16, marginTop: 22 }}>
             <p className="t-body" style={{ fontSize: 14 }}>{u.list} скоро появятся здесь.</p>
-            <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
-              <button className={`btn btn-block ${p.complete ? "btn-ghost" : "btn-inverse"}`} onClick={() => setArticleDone(item, !p.complete)}>
-                {p.complete ? "Отменить отметку" : isCourse ? "Отметить курс пройденным" : "Отметить изученным"}
-              </button>
-            </div>
           </div>
         )}
 

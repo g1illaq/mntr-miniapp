@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { userFromRequest } from "@/lib/auth";
-import { NOTE_MIN } from "@/lib/gamification";
+import { canPass, NOTE_MIN } from "@/lib/gamification";
+import { loadLibrary } from "@/lib/library";
 import type { LessonState } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -56,15 +57,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: !res.error });
     }
     const s = body.state;
-    const old = await db.from("lesson_progress").select("completed_at, note_at").eq("user_id", user.id).eq("lesson_key", body.key).maybeSingle();
+    const old = await db.from("lesson_progress").select("status, completed_at, note_at").eq("user_id", user.id).eq("lesson_key", body.key).maybeSingle();
     if (old.error) return NextResponse.json({ ok: false }, { status: 503 });
     const now = new Date().toISOString(), note = typeof s.note === "string" ? s.note.trim().slice(0, 4000) || null : null;
+    const passed = old.data?.status === "completed"; // снять отметку можно только кнопкой «Отменить», не опоздавшим сохранением
+    if (s.status === "completed" && !passed) {
+      const lesson = (await loadLibrary()).flatMap((i) => i.lessons).find((l) => l.key === body.key);
+      if (!lesson || !canPass(lesson, { positionSec: s.positionSec, note })) return NextResponse.json({ ok: false, error: "watch" }, { status: 400 });
+    }
     const res = await db.from("lesson_progress").upsert(
       {
         user_id: user.id,
         lesson_key: body.key,
         post_message_id: body.postMessageId,
-        status: s.status,
+        status: passed ? "completed" : s.status,
         position_sec: Math.round(s.positionSec || 0),
         note,
         // Даты, по которым считается рейтинг, ставит сервер

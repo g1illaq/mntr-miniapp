@@ -9,6 +9,7 @@ create table if not exists sprint_goals (
   user_id bigint not null references members(user_id) on delete cascade,
   sprint text not null,
   goal text not null,
+  plan text not null,                    -- план на 21 день, пишут в первый день
   outcome text,                          -- итог трех недель: done, part, none
   created_at timestamptz not null default now(),
   primary key (user_id, sprint)
@@ -18,7 +19,7 @@ create table if not exists sprint_days (
   sprint text not null,
   day date not null,
   plan text not null,
-  in_time boolean not null default false, -- цель записана утром
+  in_time boolean not null default false, -- план на день прислан вовремя
   report text,
   outcome text,                          -- done, part, none
   created_at timestamptz not null default now(),

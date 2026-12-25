@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
-import { formatDate, formatDuration, NOTE_MIN, points, XP } from "@/lib/gamification";
+import { canPass, formatDate, formatDuration, NOTE_MIN, points, XP } from "@/lib/gamification";
 import { api, openLink } from "@/lib/client";
 import type { Lesson } from "@/lib/types";
 import { useApp } from "./ctx";
@@ -22,6 +22,8 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
 
   const video = useRef<HTMLVideoElement>(null);
   const lastSync = useRef(0);
+  const watched = useRef(state?.positionSec || 0); // докуда видео просмотрено без пропусков
+  const [skipped, setSkipped] = useState(false);
   const [speed, setSpeed] = useState(1);
   const [source, setSource] = useState<{ src?: string; embed?: string } | null>(null);
   const [problem, setProblem] = useState("");
@@ -49,18 +51,28 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const done = state?.status === "completed";
   const isVideo = lesson.kind === "video" || lesson.kind === "stub";
   const inApp = lesson.kind === "video" && !!source?.src; // свой плеер: скорость и автозачёт
+  // Отметить руками можно видео по ссылке, текст и файл. Видео в приложении засчитывается само
+  const byHand = lesson.external || (!isVideo && !pendingLesson(lesson));
   const single = item.lessons.length === 1;
   const ownThumb = !!lesson.thumb && lesson.thumb !== item.cover;
 
   const onTime = (e: SyntheticEvent) => {
     const v = video.current;
-    if (!v || !v.duration) return;
-    // Досмотрели 90% — засчитываем урок сами
-    if (!done && v.currentTime / v.duration >= 0.9) completeLesson(item, lesson);
+    if (!v || !v.duration || v.seeking) return;
+    watched.current = done ? v.currentTime : Math.max(watched.current, v.currentTime);
+    if (!done && watched.current >= v.duration - 1) return completeLesson(item, lesson, { positionSec: watched.current });
     if (e.timeStamp - lastSync.current > 15000) {
       lastSync.current = e.timeStamp;
-      touchLesson(lesson, { positionSec: v.currentTime });
+      savePosition();
     }
+  };
+  const savePosition = () => { if (watched.current > 1) touchLesson(lesson, { positionSec: watched.current }); };
+  // Вперёд можно только туда, где уже были: урок засчитывается за просмотр
+  const onSeeking = () => {
+    const v = video.current;
+    if (!v || done || v.currentTime <= watched.current + 1) return;
+    v.currentTime = watched.current;
+    setSkipped(true);
   };
   const onMeta = () => {
     const v = video.current;
@@ -73,6 +85,15 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
     touchLesson(lesson, { note: note.trim() || null });
     setNoteSaved(true);
     setTimeout(() => setNoteSaved(false), 1800);
+  };
+
+  // Отменили отметку: смотреть заново с начала, иначе урок сразу засчитался бы ещё раз
+  const reset = () => {
+    const v = video.current;
+    watched.current = 0;
+    if (v) { v.pause(); v.currentTime = 0; }
+    setNote("");
+    resetLesson(lesson);
   };
 
   const goNext = () => {
@@ -98,6 +119,8 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
               playsInline
               preload="metadata"
               onTimeUpdate={onTime}
+              onSeeking={onSeeking}
+              onPause={savePosition}
               onLoadedMetadata={onMeta}
               onError={() => { setSource(null); setProblem("Видео не открылось. Проверьте интернет и попробуйте ещё раз."); }}
               style={{ width: "100%", height: "100%", display: "block", objectFit: "contain" }}
@@ -145,14 +168,18 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
                 <span style={{ display: "block", fontWeight: 600 }}>Урок пройден</span>
                 <span className="t-meta">{state?.completedAt ? formatDate(state.completedAt, true) : ""}</span>
               </span>
-              <button className="t-meta" onClick={() => resetLesson(lesson)}>Отменить</button>
+              <button className="t-meta" onClick={reset}>Отменить</button>
             </div>
           ) : (
-            <button className="btn btn-inverse btn-block" onClick={() => completeLesson(item, lesson)}>
-              Отметить пройденным
-            </button>
+            byHand && (
+              <button className="btn btn-inverse btn-block" disabled={!canPass(lesson, { note })} onClick={() => completeLesson(item, lesson, { note: note.trim() || null })}>
+                Отметить пройденным
+              </button>
+            )
           )}
-          {state && !done && <p className="t-meta" style={{ marginTop: 8, textAlign: "center" }}>Начат {formatDate(state.startedAt, true)}{inApp ? ". Засчитается сам, когда досмотрите до конца" : ""}</p>}
+          {!done && byHand && !lesson.external && !canPass(lesson, { note }) && <p className="t-meta" style={{ marginTop: 8, textAlign: "center" }}>Чтобы отметить, запишите ниже главную мысль, от {NOTE_MIN} знаков</p>}
+          {state && !done && <p className="t-meta" style={{ marginTop: 8, textAlign: "center" }}>Начат {formatDate(state.startedAt, true)}</p>}
+          {inApp && !done && <p className="t-meta" role="status" style={{ marginTop: 4, textAlign: "center" }}>{skipped ? "Вперёд перемотать нельзя: урок засчитается, когда посмотрите его целиком" : "Урок засчитается сам, когда досмотрите до конца"}</p>}
         </div>
 
         <section className="panel" style={{ padding: 16, marginTop: 22 }}>

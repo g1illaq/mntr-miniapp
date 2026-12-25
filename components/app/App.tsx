@@ -184,9 +184,9 @@ export default function App() {
   /* ── Действия ───────────────────────────────────────────────────── */
   const touchLesson = useCallback((lesson: Lesson, patch: Partial<LessonState>) => setLesson(lesson.key, patch), [setLesson]);
 
-  const completeLesson = useCallback((item: LibraryItem, lesson: Lesson) => {
+  const completeLesson = useCallback((item: LibraryItem, lesson: Lesson, patch?: Partial<LessonState>) => {
     if (progress.lessons[lesson.key]?.status === "completed") return;
-    setLesson(lesson.key, { status: "completed", completedAt: new Date().toISOString() });
+    setLesson(lesson.key, { ...patch, status: "completed", completedAt: new Date().toISOString() });
     haptic("success");
     const weekAfter = stats.week + 1;
     const courseDone = item.lessons.every((l) => l.key === lesson.key || progress.lessons[l.key]?.status === "completed");

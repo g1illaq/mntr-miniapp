@@ -174,6 +174,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     kind: !row ? "stub" : row.kind === "document" || row.kind === "text" ? row.kind : "video",
     lessonId: row?.id ?? null,
     playable: !!row && isPlayable(row),
+    external: !!row?.video_url,
     tgLink: lessonLink(post.message_id, row),
   }));
 

@@ -175,7 +175,10 @@
 .m-days i { font-style: normal; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; background: rgba(255,255,255,.1); color: var(--soft); }
 .m-days .m-half { background: rgba(255,255,255,.34); color: #fff; }
 .m-days .m-full { background: #fff; color: var(--ink); }
+.m-days .m-miss { background: none; border: 1.5px dashed #ffd9a8; color: #ffd9a8; }
 .m-days .m-now { box-shadow: inset 0 0 0 2px var(--azure); }
+
+.btn:disabled { opacity: .45; cursor: default; }
 
 @media (max-width: 350px) {
   .m-big { font-size: 32px; }

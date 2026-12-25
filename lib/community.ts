@@ -65,7 +65,7 @@ export const CONTENT_EVENTS: CommunityEvent[] = [
   event("2027-01-19", "Урок", "Урок о мышлении", "Появится в материалах"),
   event("2027-01-22", "Урок", "Разбор книги", "Книга уточняется"),
   event("2027-01-28", "Эфир", "Созвон комьюнити", "Итоги месяца и вопросы"),
-  event("2027-02-01", "Спринт", "Старт спринта", "21 день: утром цель, вечером отчёт"),
+  event("2027-02-01", "Спринт", "Старт спринта", "21 день: план до 9:00, отчёт до 21:00"),
   event("2027-02-20", "Эфир", "Созвон комьюнити", "Советы и вопросы участников"),
   event("2027-02-21", "Спринт", "Финал спринта", "Подводим итоги трёх недель"),
 ];
@@ -95,18 +95,27 @@ export const SPRINTS: Sprint[] = [
   { id: "2027-02", title: "Спринт февраля", start: "2027-02-01", end: "2027-02-21" },
 ];
 export const SPRINT_GIFT = { places: 3, title: "Книга в подарок", note: "Трём самым активным и продуктивным" };
-export const PLAN_UNTIL_HOUR = 14, REPORT_FROM_HOUR = 17; // по Москве
-export const SPRINT_XP = { plan: 5, report: 5, done: 10, part: 5, none: 0, goal: 30 };
+// Время московское. В первый день план на день принимаем до вечера, штрафов за утро нет
+export const PLAN_UNTIL_HOUR = 9, REPORT_FROM_HOUR = 15, REPORT_UNTIL_HOUR = 21;
+export const SPRINT_XP = { plan: 5, report: 5, done: 10, part: 5, none: 0, goal: 30, miss: -5, streak: 10 };
+export const STREAK_DAYS = 3;   // столько дней подряд вовремя дают бонус
+export const JOIN_DAYS = 3;     // записаться можно в первые дни спринта
 export const SPRINT_TEXT = { min: 10, max: 1000 };
 export type Outcome = "done" | "part" | "none";
 export const OUTCOMES: { key: Outcome; label: string }[] = [{ key: "done", label: "Сделано" }, { key: "part", label: "Частично" }, { key: "none", label: "Не вышло" }];
 
-export interface SprintDay { day: string; plan: string; inTime: boolean; report: string | null; outcome: Outcome | null; points: number }
+export interface SprintDay {
+  day: string; plan: string | null; inTime: boolean; report: string | null; outcome: Outcome | null;
+  points: number;                              // со штрафом и бонусом
+  state: "full" | "half" | "miss" | "open";    // open — день ещё идёт, ничего не пропущено
+  bonus: boolean;
+}
 export type SprintState = { sprint: null } | {
   sprint: { id: string; title: string; start: string; end: string; team: boolean; length: number };
-  day: string; morning: boolean; evening: boolean;
-  joinFrom: string; canJoin: boolean; running: boolean; canFinish: boolean;
-  goal: { text: string; outcome: Outcome | null } | null;
+  day: string; planInTime: boolean; planOpen: boolean; reportOpen: boolean;
+  joinFrom: string; canJoin: boolean; canEditGoal: boolean; running: boolean; canFinish: boolean;
+  goal: { text: string; plan: string; outcome: Outcome | null } | null;
+  streak: number;
   days: SprintDay[];
   list: { id: number; name: string; photo: string; mine: boolean; team: boolean; place: number | null; points: number; days: number }[];
 };
