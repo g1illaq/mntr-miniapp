@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { courseProgress, dayCounts, dayKey, formatDate, LEVELS, plural, startOfWeek, XP } from "@/lib/gamification";
+import { courseProgress, dayCounts, dayKey, formatDate, LEVELS, plural, startOfWeek, WEEK_GOAL, XP } from "@/lib/gamification";
 import { useApp } from "./ctx";
 import { IconCheck } from "./icons";
+import { WeekRing } from "./Ring";
 
 const WEEKS = 16;
 const MONTHS_SHORT = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
@@ -69,7 +70,7 @@ function BadgeMark({ value, target }: { value: number; target: number }) {
 }
 
 export function PathScreen() {
-  const { items, progress, acts, stats, badges, push, setTab, setLibraryFilter } = useApp();
+  const { items, progress, acts, stats, badges, push, setLibraryFilter } = useApp();
   const [showAll, setShowAll] = useState(false);
   const lv = stats.level;
 
@@ -94,19 +95,22 @@ export function PathScreen() {
 
   return (
     <main className="screen">
-      <header style={{ marginTop: 16, marginBottom: 20 }}>
-        <h1 className="t-h1">Путь</h1>
-        <p className="t-meta" style={{ marginTop: 4 }}>Все, что вы посмотрели и прочитали, и когда</p>
+      <header style={{ marginBottom: 20, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+        <div>
+          <h1 className="t-display">Мои уроки</h1>
+          <p className="t-meta" style={{ marginTop: 6 }}>Всё, что вы посмотрели и прочитали, и когда</p>
+        </div>
+        <WeekRing count={stats.week} size={92}><span className="t-num" style={{ fontSize: 20, fontWeight: 600 }}>{Math.min(stats.week, WEEK_GOAL)}/{WEEK_GOAL}</span></WeekRing>
       </header>
 
       <section className="panel" style={{ padding: 20 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 12 }}>
           <div>
-            <div className="t-meta">Уровень {lv.index + 1} из {LEVELS.length}</div>
+            <div className="t-meta">Уровень в обучении: {lv.index + 1} из {LEVELS.length}</div>
             <div className="t-h1" style={{ marginTop: 4 }}>{lv.name}</div>
           </div>
           <div style={{ textAlign: "right" }}>
-            <div className="t-num" style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.04em", lineHeight: 1 }}>{lv.xp}</div>
+            <div className="t-num" style={{ fontSize: 30, fontWeight: 300, letterSpacing: "-0.04em", lineHeight: 1 }}>{lv.xp}</div>
             <div className="t-meta">XP</div>
           </div>
         </div>
@@ -140,7 +144,7 @@ export function PathScreen() {
             return (
               <div key={b.id} className="badge panel" data-locked={!done} title={b.hint}>
                 <BadgeMark value={b.value} target={b.target} />
-                <div style={{ fontSize: 13, fontWeight: 650, lineHeight: 1.2, color: done ? "var(--text)" : "var(--muted)" }}>{b.title}</div>
+                <div style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.2, color: done ? "var(--text)" : "var(--muted)" }}>{b.title}</div>
                 <div className="t-meta" style={{ fontSize: 11, lineHeight: 1.3 }}>{done ? "получено" : b.target > 1 ? `${b.value} из ${b.target}` : b.hint}</div>
               </div>
             );
@@ -150,13 +154,13 @@ export function PathScreen() {
 
       <section className="section">
         <div className="section-head"><h2 className="t-h2">Еще впереди</h2></div>
-        <button className="panel" onClick={() => { setLibraryFilter({ status: "new", kind: "all", query: "" }); setTab("library"); }} style={{ width: "100%", padding: 16, textAlign: "left", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <button className="panel" onClick={() => { setLibraryFilter({ status: "new", kind: "all", query: "" }); push({ type: "library" }); }} style={{ width: "100%", padding: 16, textAlign: "left", display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
           <div>
-            <div className="t-num" style={{ fontSize: 26, fontWeight: 800 }}>{lessonsLeft}</div>
+            <div className="t-num" style={{ fontSize: 26, fontWeight: 300 }}>{lessonsLeft}</div>
             <div className="t-meta">{plural(lessonsLeft, "урок не пройден", "урока не пройдено", "уроков не пройдено")}</div>
           </div>
           <div>
-            <div className="t-num" style={{ fontSize: 26, fontWeight: 800 }}>{untouched.length}</div>
+            <div className="t-num" style={{ fontSize: 26, fontWeight: 300 }}>{untouched.length}</div>
             <div className="t-meta">{plural(untouched.length, "материал не открыт", "материала не открыто", "материалов не открыто")}</div>
           </div>
         </button>
@@ -168,7 +172,7 @@ export function PathScreen() {
           <div className="panel" style={{ padding: 20 }}>
             <div className="t-h3">Здесь появится ваш путь</div>
             <p className="t-body" style={{ marginTop: 6 }}>Отметьте первый урок, и он встанет сюда с датой и временем.</p>
-            <button className="btn btn-primary btn-sm" style={{ marginTop: 14 }} onClick={() => setTab("library")}>Выбрать урок</button>
+            <button className="btn btn-primary btn-sm" style={{ marginTop: 14 }} onClick={() => push({ type: "library" })}>Выбрать урок</button>
           </div>
         ) : (
           <div style={{ display: "grid", gap: 18 }}>

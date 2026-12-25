@@ -4,12 +4,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
 import { useProgress, tgApp, initData, haptic, openLink, storageGet, storageSet } from "@/lib/client";
 import { achievements, activities, bestStreak, levelOf, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
-import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab, type ThemeMode } from "./ctx";
+import { currentMonth, lightOf } from "@/lib/community";
+import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
+import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
+import { Backdrop, BackButton, Layer, m, monthScene, type Scene } from "./dawn";
 import { TabBar } from "./TabBar";
-import { Today } from "./Today";
+import { Home } from "./Home";
+import { Calendar } from "./Calendar";
+import { DirectionView, Materials } from "./Materials";
+import { People, PersonView } from "./People";
+import { Me, MineView, RemoveView } from "./Me";
+import { Survey, Welcome } from "./Survey";
 import { Library } from "./Library";
 import { PathScreen } from "./Path";
-import { Profile } from "./Profile";
 import { ItemView } from "./ItemView";
 import { LessonView } from "./LessonView";
 import { NotesView } from "./NotesView";
@@ -25,25 +32,29 @@ export default function App() {
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [tab, setTabState] = useState<Tab>("today");
+  const [tab, setTabState] = useState<Tab>("home");
   const [stack, setStack] = useState<Route[]>([]);
   const [toast, setToast] = useState<Toast | null>(null);
   const [pending, setPending] = useState<PendingWatch | null>(null);
   const [askWatched, setAskWatched] = useState<PendingWatch | null>(null);
-  const [theme, setThemeState] = useState<ThemeMode>("auto");
+  const [calendarDay, setCalendarDay] = useState<string>();
+  // Анкета: null — закрыта, 0–3 — шаги, "hello" — приветствие после первой
+  const [survey, setSurvey] = useState<number | "hello" | null>(null);
   const [lastVisit, setLastVisit] = useState<number>(0);
   const [libraryFilter, setLibraryFilterState] = useState<LibraryFilter>({ kind: "all", status: "all", query: "" });
 
   const { progress, setLesson, setPostDone, toggleSaved: toggleSavedRaw } = useProgress(user.id);
 
-  /* ── Telegram, тема, доступ ─────────────────────────────────────── */
+  const community = useCommunity(access === "ok");
+
+  /* ── Telegram, доступ ─────────────────────────────────────── */
   useEffect(() => {
     const tg = tgApp();
     try { tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.(); } catch {}
-    // Настройки из хранилища браузера читаем после монтирования, чтобы не ломать гидрацию
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setThemeState(storageGet<ThemeMode>("mntr_theme", "auto"));
+    try { tg?.setHeaderColor?.("#0b1430"); tg?.setBackgroundColor?.("#0b1430"); tg?.setBottomBarColor?.("#0b1430"); } catch {}
+    // Хранилище браузера читаем после монтирования, чтобы не ломать гидрацию
     const prev = storageGet<number>("mntr_last_visit", 0);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLastVisit(prev || Date.now() - 7 * 86400000);
     storageSet("mntr_last_visit", Date.now());
 
@@ -64,20 +75,6 @@ export default function App() {
       .catch(() => setAccess("ok"));
   }, []);
 
-  useEffect(() => {
-    const apply = () => {
-      const tg = tgApp();
-      const resolved = theme === "auto" ? (tg?.colorScheme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark")) : theme;
-      document.documentElement.dataset.theme = resolved;
-      const bg = resolved === "light" ? "#f2f3f5" : "#0e0e11";
-      try { tg?.setHeaderColor?.(bg); tg?.setBackgroundColor?.(bg); tg?.setBottomBarColor?.(bg); } catch {}
-    };
-    apply();
-    const tg = tgApp();
-    tg?.onEvent?.("themeChanged", apply);
-    return () => tg?.offEvent?.("themeChanged", apply);
-  }, [theme]);
-
   const loadItems = useCallback(() => {
     setLoading(true);
     fetch("/api/library")
@@ -90,17 +87,57 @@ export default function App() {
   useEffect(() => { if (access === "ok") loadItems(); }, [access, loadItems]);
 
   /* ── Навигация + системная кнопка «Назад» ───────────────────────── */
-  const push = useCallback((r: Route) => { haptic("light"); setStack((s) => [...s, r]); window.scrollTo(0, 0); }, []);
+  const push = useCallback((r: Route) => { haptic("light"); setStack((s) => [...s, r]); }, []);
   const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
-  const setTab = useCallback((t: Tab) => { haptic("select"); setStack([]); setTabState(t); window.scrollTo(0, 0); }, []);
+  const setTab = useCallback((t: Tab) => { haptic("select"); setStack([]); setCalendarDay(undefined); setTabState(t); window.scrollTo(0, 0); }, []);
 
+  /* ── Анкета ─────────────────────────────────────────────────────── */
+  const { status, state: person } = community;
+  const { mark, saveProfile, removeProfile: remove } = community;
+  const hasProfile = !!person.profile;
+  // Без анкеты приложение открывается с нее; если сервер анкет недоступен, не мешаем пользоваться остальным
+  const step = survey ?? (status === "ready" && !hasProfile ? 0 : null);
+
+  const closeSurvey = useCallback(() => { setSurvey(null); window.scrollTo(0, 0); }, []);
+  const surveyBack = useCallback(() => {
+    if (typeof step === "number" && step > 0) setSurvey(step - 1);
+    else closeSurvey();
+  }, [step, closeSurvey]);
+  const editProfile = useCallback(() => { setStack([]); setTabState("me"); setSurvey(0); window.scrollTo(0, 0); }, []);
+
+  const submitSurvey = useCallback(async (form: ProfileForm) => {
+    const first = !hasProfile;
+    try {
+      if (!(await saveProfile(form))) return;
+      haptic("success");
+      if (first) { setTabState("home"); setSurvey("hello"); window.scrollTo(0, 0); }
+      else { closeSurvey(); setToast({ title: "Карточка обновлена" }); }
+    } catch (e) { setToast({ title: errorText(e) }); }
+  }, [hasProfile, saveProfile, closeSurvey]);
+
+  const removeProfile = useCallback(async () => {
+    try {
+      if (await remove()) { setStack([]); setTabState("home"); setSurvey(null); window.scrollTo(0, 0); }
+    } catch (e) { setToast({ title: errorText(e) }); }
+  }, [remove]);
+
+  const markPractice = useCallback(async (month: string, week: number, done: boolean) => {
+    try {
+      if ((await mark(month, week, done)) && done) haptic("success");
+    } catch (e) { setToast({ title: errorText(e) }); }
+  }, [mark]);
+
+  const openCalendar = useCallback((day?: string) => { setTab("calendar"); setCalendarDay(day); }, [setTab]);
+
+  const canGoBack = step !== null ? typeof step === "number" && (step > 0 || hasProfile) : stack.length > 0;
+  const goBack = step !== null ? surveyBack : pop;
   useEffect(() => {
     const bb = tgApp()?.BackButton;
     if (!bb) return;
-    if (stack.length) bb.show(); else bb.hide();
-    bb.onClick(pop);
-    return () => bb.offClick(pop);
-  }, [stack.length, pop]);
+    if (canGoBack) bb.show(); else bb.hide();
+    bb.onClick(goBack);
+    return () => bb.offClick(goBack);
+  }, [canGoBack, goBack]);
 
   /* ── Геймификация ───────────────────────────────────────────────── */
   const acts = useMemo(() => activities(items, progress), [items, progress]);
@@ -190,39 +227,73 @@ export default function App() {
     setToast({ title: was ? "Убрано из избранного" : "Сохранено в избранное" });
   }, [progress.saved, toggleSavedRaw]);
 
-  const setTheme = useCallback((t: ThemeMode) => { setThemeState(t); storageSet("mntr_theme", t); }, []);
   const setLibraryFilter = useCallback((f: Partial<LibraryFilter>) => setLibraryFilterState((cur) => ({ ...cur, ...f })), []);
 
   const ctx: AppCtx = {
     user, items, loading, error, progress, acts, stats, badges, newIds, tab, setTab, libraryFilter, setLibraryFilter,
-    push, pop, depth: stack.length, openLesson, watchInTelegram, completeLesson, resetLesson, touchLesson,
-    setArticleDone, toggleSaved, theme, setTheme,
+    push, pop, depth: stack.filter((r) => r.type === "item" || r.type === "lesson").length, openLesson, watchInTelegram, completeLesson, resetLesson, touchLesson,
+    setArticleDone, toggleSaved, community, markPractice, editProfile, removeProfile, openCalendar,
   };
 
-  if (access === "loading") return <div className="app" />;
-  if (access !== "ok") return <Gate reason={access} />;
+  if (access === "denied" || access === "outside") return <Gate reason={access} />;
+  const month = currentMonth(person.today);
+  if (access === "loading" || status === "loading") {
+    return <div className="app"><Backdrop {...monthScene(month.id, 0)} /><main className={m("view bare")}><p className={m("center")}>Загружаем…</p></main></div>;
+  }
 
   const top = stack[stack.length - 1];
   const askItem = askWatched && items.find((i) => i.id === askWatched.itemId);
   const askLesson = askItem?.lessons.find((l) => l.key === askWatched?.key);
 
+  const scene: Scene =
+    typeof step === "number" ? monthScene(month.id, step)
+    : step === "hello" ? monthScene(month.id, 4)
+    : { home: monthScene(month.id, lightOf(person.done, month)), calendar: { src: "bg-dune" }, people: { src: "bg-hill" }, materials: { src: "bg-sea" }, me: { src: "bg-sea" } }[tab];
+  const deep = top && ["item", "lesson", "notes"].includes(top.type); // на этих экранах навигация не нужна
+
   return (
     <Ctx.Provider value={ctx}>
       <div className="app">
-        <div style={{ display: top ? "none" : "block" }}>
-          {tab === "today" && <Today />}
-          {tab === "library" && <Library />}
-          {tab === "path" && <PathScreen />}
-          {tab === "profile" && <Profile />}
-        </div>
-        {top?.type === "item" && <ItemView key={`i${top.id}`} id={top.id} />}
-        {top?.type === "lesson" && <LessonView key={`l${top.key}`} id={top.id} lessonKey={top.key} />}
-        {top?.type === "notes" && <NotesView />}
-        {!top && <TabBar />}
+        <Backdrop {...scene} />
+        {typeof step === "number" && (
+          <Survey profile={person.profile} firstName={user.firstName} username={person.username} step={step} setStep={setSurvey} onBack={surveyBack} onSave={submitSurvey} />
+        )}
+        {step === "hello" && <Welcome onOpen={closeSurvey} />}
+        {step === null && (
+          <>
+            <div style={top ? { visibility: "hidden" } : undefined}>
+              {tab === "home" && <Home />}
+              {tab === "calendar" && <Calendar key={calendarDay || "now"} start={calendarDay} />}
+              {tab === "materials" && <Materials />}
+              {tab === "people" && <People />}
+              {tab === "me" && <Me />}
+            </div>
+            {stack.map((r, i) => {
+              const hidden = r !== top;
+              if (r.type === "library" || r.type === "path") {
+                return (
+                  <Layer key={i} hidden={hidden}>
+                    <div className="topbar"><BackButton onClick={pop} /></div>
+                    {r.type === "library" ? <Library /> : <PathScreen />}
+                  </Layer>
+                );
+              }
+              if (r.type === "direction") return <Layer key={i} hidden={hidden}><DirectionView dir={r.key} /></Layer>;
+              if (r.type === "person") return <Layer key={i} hidden={hidden}><PersonView id={r.id} /></Layer>;
+              if (r.type === "mine") return <Layer key={i} hidden={hidden}><MineView /></Layer>;
+              if (r.type === "remove") return <Layer key={i} hidden={hidden}><RemoveView /></Layer>;
+              return null;
+            })}
+            {top?.type === "item" && <ItemView key={`i${top.id}`} id={top.id} />}
+            {top?.type === "lesson" && <LessonView key={`l${top.key}`} id={top.id} lessonKey={top.key} />}
+            {top?.type === "notes" && <NotesView />}
+            {!deep && <TabBar />}
+          </>
+        )}
 
         {toast && (
           <div className="toast" role="status">
-            {toast.ring !== undefined ? <WeekRing count={toast.ring} size={34} /> : <span style={{ width: 8 }} />}
+            {toast.ring !== undefined ? <WeekRing count={toast.ring} size={34} /> : null}
             <div>
               <div>{toast.title}</div>
               {toast.sub && <div style={{ fontSize: 12, fontWeight: 500, opacity: 0.6 }}>{toast.sub}</div>}

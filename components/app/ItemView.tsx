@@ -3,24 +3,22 @@
 import { Fragment, useState } from "react";
 import type { LibraryItem } from "@/lib/types";
 import { courseProgress, formatDate, formatDuration, nextLesson, plural } from "@/lib/gamification";
-import { tgApp, openLink } from "@/lib/client";
+import { openLink } from "@/lib/client";
 import { useApp, KIND_LABEL, unit } from "./ctx";
 import { Cover } from "./Cover";
+import { BackButton } from "./dawn";
 import { Prose } from "./Prose";
-import { IconBack, IconBookmark, IconCheck, IconFile, IconTelegram } from "./icons";
+import { IconBookmark, IconCheck, IconFile, IconTelegram } from "./icons";
 import { LessonView } from "./LessonView";
 
 export function TopBar({ item }: { item?: LibraryItem }) {
   const { pop, progress, toggleSaved } = useApp();
-  const inTelegram = !!tgApp()?.initData;
   const saved = item && progress.saved.includes(String(item.id));
   return (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", height: 48, padding: "0 12px", position: "sticky", top: 0, zIndex: 5, background: "var(--bg)" }}>
-      {!inTelegram ? (
-        <button onClick={pop} className="pill pill-plain" style={{ height: 34, paddingLeft: 6 }}><IconBack size={18} /> Назад</button>
-      ) : <span />}
+    <div className="topbar">
+      <BackButton onClick={pop} />
       {item && (
-        <button onClick={() => toggleSaved(item.id)} aria-label={saved ? "Убрать из избранного" : "В избранное"} style={{ padding: 8, color: saved ? "var(--blue-text)" : "var(--muted)" }}>
+        <button onClick={() => toggleSaved(item.id)} aria-label={saved ? "Убрать из избранного" : "В избранное"}>
           <IconBookmark size={22} filled={!!saved} />
         </button>
       )}
@@ -51,7 +49,7 @@ function CourseView({ item }: { item: LibraryItem }) {
   return (
     <div className="push">
       <TopBar item={item} />
-      <div style={{ padding: "0 20px 48px" }}>
+      <div style={{ padding: "0 16px 48px" }}>
         <Cover src={item.cover} title={item.title} radius={24} />
         <div className="t-meta" style={{ marginTop: 18 }}>{KIND_LABEL[item.kind]}, {formatDate(item.publishedAt)}</div>
         <h1 className="t-h1" style={{ marginTop: 6 }}>{item.title}</h1>
@@ -60,7 +58,7 @@ function CourseView({ item }: { item: LibraryItem }) {
         {item.lessons.length > 0 ? (
           <div className="panel" style={{ padding: 16, marginTop: 22 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
-              <span style={{ fontWeight: 650 }}>{p.complete ? (isCourse ? "Курс пройден" : "Все изучено") : `Пройдено ${p.done} из ${p.total}`}</span>
+              <span style={{ fontWeight: 600 }}>{p.complete ? (isCourse ? "Курс пройден" : "Все изучено") : `Пройдено ${p.done} из ${p.total}`}</span>
               <span className="t-meta">{item.totalDuration ? formatDuration(item.totalDuration) : `${p.total} ${plural(p.total, u.one, u.few, u.many)}`}</span>
             </div>
             <div className="bar" style={{ margin: "12px 0 16px" }}><i style={{ width: `${p.ratio * 100}%` }} /></div>
@@ -157,7 +155,7 @@ function ArticleView({ item }: { item: LibraryItem }) {
   return (
     <div className="push">
       <TopBar item={item} />
-      <article style={{ padding: "0 20px 48px" }}>
+      <article style={{ padding: "0 16px 48px" }}>
         <Cover src={item.cover} title={item.title} radius={24} />
         <div className="t-meta" style={{ marginTop: 18 }}>{KIND_LABEL[item.kind]}, {formatDate(item.publishedAt)}</div>
         <h1 className="t-h1" style={{ marginTop: 6, marginBottom: 18 }}>{item.title}</h1>
@@ -168,7 +166,7 @@ function ArticleView({ item }: { item: LibraryItem }) {
             <div className="panel" style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
               <span className="node" data-s="completed"><IconCheck size={12} /></span>
               <span style={{ flex: 1 }}>
-                <span style={{ display: "block", fontWeight: 650 }}>Прочитано</span>
+                <span style={{ display: "block", fontWeight: 600 }}>Прочитано</span>
                 <span className="t-meta">{formatDate(doneAt, true)}</span>
               </span>
               <button className="t-meta" onClick={() => setArticleDone(item, false)}>Отменить</button>

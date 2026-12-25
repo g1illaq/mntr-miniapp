@@ -1,9 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import Script from "next/script";
-import { Onest } from "next/font/google";
+import { Montserrat } from "next/font/google";
 import "./globals.css";
 
-const onest = Onest({ subsets: ["latin", "cyrillic"], weight: ["400", "500", "600", "700", "800"], variable: "--font-onest" });
+const montserrat = Montserrat({ subsets: ["latin", "cyrillic"], variable: "--font-main" });
 
 export const metadata: Metadata = {
   title: "MNTR Community",
@@ -16,11 +16,12 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
+  themeColor: "#0b1430",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru" data-theme="dark" className={onest.variable} suppressHydrationWarning>
+    <html lang="ru" className={montserrat.variable} suppressHydrationWarning>
       <head>
         <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
       </head>

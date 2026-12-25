@@ -15,7 +15,7 @@ export function Cover({ src, title, ratio = "16 / 9", radius = 18, compact = fal
         <div className="cover-gen">
           <Mark size={compact ? 18 : 26} color="#f4f5f7" />
           {!compact && (
-            <div className="clamp-3" style={{ fontSize: 19, fontWeight: 750, lineHeight: 1.1, letterSpacing: "-0.02em", maxWidth: "85%" }}>
+            <div className="clamp-3" style={{ fontSize: 19, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.02em", maxWidth: "85%" }}>
               {title}
             </div>
           )}

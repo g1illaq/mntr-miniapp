@@ -76,7 +76,7 @@ export function ItemRow({ item }: { item: LibraryItem }) {
           {newIds.has(item.id) && <span style={{ width: 6, height: 6, borderRadius: 3, background: "var(--blue)" }} />}
           {KIND_LABEL[item.kind]}
         </div>
-        <div className="clamp-2" style={{ fontWeight: 650, fontSize: 15.5, lineHeight: 1.3, margin: "2px 0 3px" }}>{item.title}</div>
+        <div className="clamp-2" style={{ fontWeight: 600, fontSize: 15.5, lineHeight: 1.3, margin: "2px 0 3px" }}>{item.title}</div>
         <div className="t-meta">{p.started && p.total && !p.complete ? `${p.done} из ${p.total} пройдено` : itemMeta(item)}</div>
       </div>
     </button>
@@ -90,9 +90,9 @@ export function MiniCard({ item }: { item: LibraryItem }) {
     <button onClick={() => push({ type: "item", id: item.id })} style={{ width: 236, flexShrink: 0, textAlign: "left" }}>
       <div style={{ position: "relative" }}>
         <Cover src={item.cover} title={item.title} radius={18} />
-        {newIds.has(item.id) && <span style={{ position: "absolute", top: 10, right: 10, width: 10, height: 10, borderRadius: 5, background: "var(--blue)", boxShadow: "0 0 0 3px rgba(14,14,17,.6)" }} />}
+        {newIds.has(item.id) && <span style={{ position: "absolute", top: 10, right: 10, width: 10, height: 10, borderRadius: 5, background: "var(--blue)", boxShadow: "0 0 0 3px rgba(11,20,48,.6)" }} />}
       </div>
-      <div className="clamp-2" style={{ fontWeight: 650, fontSize: 15, lineHeight: 1.3, marginTop: 10 }}>{item.title}</div>
+      <div className="clamp-2" style={{ fontWeight: 600, fontSize: 15, lineHeight: 1.3, marginTop: 10 }}>{item.title}</div>
       <div className="t-meta" style={{ marginTop: 3 }}>{KIND_LABEL[item.kind]}, {itemMeta(item).toLowerCase()}</div>
     </button>
   );
@@ -108,14 +108,14 @@ export function ContinueCard({ item }: { item: LibraryItem }) {
       <button onClick={() => (lesson ? openLesson(item, lesson) : push({ type: "item", id: item.id }))} style={{ width: 112, flexShrink: 0, position: "relative" }} aria-label="Смотреть">
         <Cover src={lesson?.thumb || item.cover} title={item.title} radius={14} compact />
         <span style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center" }}>
-          <span style={{ width: 38, height: 38, borderRadius: 19, background: "rgba(244,245,247,.94)", color: "#0e0e11", display: "grid", placeItems: "center" }}>
+          <span style={{ width: 38, height: 38, borderRadius: 19, background: "rgba(244,245,247,.94)", color: "#0b1430", display: "grid", placeItems: "center" }}>
             <IconPlay size={18} />
           </span>
         </span>
       </button>
       <button onClick={() => push({ type: "item", id: item.id })} style={{ minWidth: 0, flex: 1, textAlign: "left" }}>
         <div className="t-meta clamp-2">{item.title}</div>
-        <div className="clamp-2" style={{ fontWeight: 650, fontSize: 15.5, lineHeight: 1.3, margin: "3px 0 8px" }}>
+        <div className="clamp-2" style={{ fontWeight: 600, fontSize: 15.5, lineHeight: 1.3, margin: "3px 0 8px" }}>
           {lesson ? `${unit(item.kind).Title} ${lesson.position}. ${lesson.title}` : "Все пройдено"}
         </div>
         <div className="bar"><i style={{ width: `${Math.max(p.ratio * 100, 4)}%` }} /></div>

@@ -3,10 +3,16 @@
 import { createContext, useContext } from "react";
 import type { Lesson, LibraryItem, LessonState, ProgressState } from "@/lib/types";
 import type { Achievement, Activity } from "@/lib/gamification";
+import type { Direction } from "@/lib/community";
+import type { Community } from "@/lib/community-client";
 
-export type Tab = "today" | "library" | "path" | "profile";
-export type Route = { type: "item"; id: number } | { type: "lesson"; id: number; key: string } | { type: "notes" };
-export type ThemeMode = "auto" | "light" | "dark";
+export type Tab = "home" | "calendar" | "materials" | "people" | "me";
+export type Route =
+  | { type: "item"; id: number }
+  | { type: "lesson"; id: number; key: string }
+  | { type: "notes" | "library" | "path" | "mine" | "remove" }
+  | { type: "direction"; key: Direction }
+  | { type: "person"; id: number };
 export interface LibraryFilter { kind: string; status: string; query: string }
 
 export interface AppCtx {
@@ -25,7 +31,7 @@ export interface AppCtx {
   setLibraryFilter: (f: Partial<LibraryFilter>) => void;
   push: (r: Route) => void;
   pop: () => void;
-  depth: number;
+  depth: number; // сколько экранов курса и урока открыто друг над другом
   openLesson: (item: LibraryItem, lesson: Lesson) => void;
   watchInTelegram: (item: LibraryItem, lesson: Lesson) => void;
   completeLesson: (item: LibraryItem, lesson: Lesson) => void;
@@ -33,8 +39,11 @@ export interface AppCtx {
   touchLesson: (lesson: Lesson, patch: Partial<LessonState>, sync?: boolean) => void;
   setArticleDone: (item: LibraryItem, done: boolean) => void;
   toggleSaved: (id: number) => void;
-  theme: ThemeMode;
-  setTheme: (t: ThemeMode) => void;
+  community: Community;
+  markPractice: (month: string, week: number, done: boolean) => void;
+  editProfile: () => void;
+  removeProfile: () => void;
+  openCalendar: (day?: string) => void;
 }
 
 export const Ctx = createContext<AppCtx | null>(null);

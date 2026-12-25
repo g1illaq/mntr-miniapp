@@ -1,0 +1,68 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api, initData } from "@/lib/client";
+import { moscowToday, type CommunityState, type MemberCard, type MemberProfile } from "@/lib/community";
+
+export type ProfileForm = MemberProfile & { consent: boolean };
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  if (process.env.NODE_ENV === "development" && !initData()) return (await import("@/lib/community-demo")).demo(method, path, body);
+  const r = await api(`/api/community/${path}`, { method, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "server");
+  return j as T;
+}
+
+export const errorText = (e: unknown) =>
+  ({
+    early: "Эта практика ещё не открылась",
+    auth: "Закройте приложение и откройте его из бота заново",
+    member: "Приложение доступно только участникам MNTR",
+    profile: "Сначала заполните анкету",
+  })[(e as Error)?.message] || "Не получилось сохранить. Проверьте интернет и повторите.";
+
+// loading → ready; off — сервер анкет недоступен: уроки и календарь при этом работают
+export type CommunityStatus = "loading" | "ready" | "off";
+
+export function useCommunity(enabled: boolean) {
+  const [status, setStatus] = useState<CommunityStatus>("loading");
+  const [state, setState] = useState<CommunityState>(() => ({ today: moscowToday(), username: "", profile: null, done: {}, level: 0 }));
+  const [people, setPeople] = useState<MemberCard[] | null>(null);
+  const [peopleFailed, setPeopleFailed] = useState(false);
+  const busy = useRef(false);
+
+  const loadPeople = useCallback(() => {
+    setPeopleFailed(false);
+    call<{ members: MemberCard[] }>("GET", "members").then((r) => setPeople(r.members)).catch(() => setPeopleFailed(true));
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    call<CommunityState>("GET", "state")
+      .then((s) => { setState(s); setStatus("ready"); loadPeople(); })
+      .catch(() => { setStatus("off"); setPeopleFailed(true); });
+  }, [enabled, loadPeople]);
+
+  // Одно сохранение за раз; null — уже идет предыдущее
+  const change = useCallback(async (method: string, path: string, body?: unknown) => {
+    if (busy.current) return null;
+    busy.current = true;
+    try {
+      const s = await call<CommunityState>(method, path, body);
+      setState(s);
+      loadPeople();
+      return s;
+    } finally {
+      busy.current = false;
+    }
+  }, [loadPeople]);
+
+  return {
+    status, state, people, peopleFailed, loadPeople,
+    mark: useCallback((month: string, week: number, done: boolean) => change("POST", "practice", { month, week, done }), [change]),
+    saveProfile: useCallback((form: ProfileForm) => change("PUT", "profile", form), [change]),
+    removeProfile: useCallback(() => change("DELETE", "profile"), [change]),
+  };
+}
+export type Community = ReturnType<typeof useCommunity>;

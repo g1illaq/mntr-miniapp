@@ -64,7 +64,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   return (
     <div className="push">
       <TopBar item={single ? item : undefined} />
-      <div style={{ padding: "0 20px 48px" }}>
+      <div style={{ padding: "0 16px 48px" }}>
         <div style={{ borderRadius: 22, overflow: "hidden", background: "#000", aspectRatio: "16 / 9", position: "relative" }}>
           {inApp ? (
             <video
@@ -89,12 +89,12 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
               ) : (
                 // Своей превьюшки нет — фирменный постер урока
                 <span className="cover-gen" style={{ textAlign: "left", padding: "18px 20px 44px" }}>
-                  <span style={{ fontSize: 13, fontWeight: 600, color: "rgba(244,245,247,.55)" }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, paddingRight: 64, color: "rgba(244,245,247,.8)" }}>
                     {lesson.module || item.title}
                   </span>
                   <span style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 16 }}>
                     <span style={{ minWidth: 0 }}>
-                      <span className="t-num" style={{ display: "block", fontSize: 44, fontWeight: 800, letterSpacing: "-0.05em", lineHeight: 1, color: "#4f8bff" }}>
+                      <span className="t-num" style={{ display: "block", fontSize: 44, fontWeight: 300, letterSpacing: "-0.05em", lineHeight: 1, color: "#fff" }}>
                         {String(lesson.position).padStart(2, "0")}
                       </span>
                       <span style={{ display: "block", fontSize: 14, fontWeight: 600, marginTop: 6, color: "rgba(244,245,247,.7)" }}>урок из {item.lessons.length}</span>
@@ -103,7 +103,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
                 </span>
               )}
               <span style={{ position: "absolute", right: 16, top: 16 }}>
-                <span style={{ width: 52, height: 52, borderRadius: 26, background: "rgba(244,245,247,.95)", color: "#0e0e11", display: "grid", placeItems: "center" }}>
+                <span style={{ width: 52, height: 52, borderRadius: 26, background: "rgba(244,245,247,.95)", color: "#0b1430", display: "grid", placeItems: "center" }}>
                   {lesson.kind === "document" ? <IconFile size={22} /> : <IconPlay size={24} />}
                 </span>
               </span>
@@ -136,7 +136,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
             <div className="panel" style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
               <span className="node" data-s="completed"><IconCheck size={12} /></span>
               <span style={{ flex: 1 }}>
-                <span style={{ display: "block", fontWeight: 650 }}>Урок пройден</span>
+                <span style={{ display: "block", fontWeight: 600 }}>Урок пройден</span>
                 <span className="t-meta">{state?.completedAt ? formatDate(state.completedAt, true) : ""}</span>
               </span>
               <button className="t-meta" onClick={() => resetLesson(lesson)}>Отменить</button>
@@ -151,7 +151,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
 
         <section className="panel" style={{ padding: 16, marginTop: 22 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
-            <label htmlFor="note" style={{ fontWeight: 650 }}>Главная мысль урока</label>
+            <label htmlFor="note" style={{ fontWeight: 600 }}>Главная мысль урока</label>
             <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : `+${XP.note} XP`}</span>
           </div>
           <textarea
@@ -168,7 +168,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
           <button className="panel" onClick={goNext} style={{ width: "100%", marginTop: 14, padding: 16, display: "flex", alignItems: "center", gap: 14, textAlign: "left" }}>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="t-meta">Дальше: урок {next.position}</span>
-              <span className="clamp-2" style={{ display: "block", fontWeight: 650, marginTop: 2 }}>{next.title}</span>
+              <span className="clamp-2" style={{ display: "block", fontWeight: 600, marginTop: 2 }}>{next.title}</span>
             </span>
             <IconChevron size={20} style={{ color: "var(--faint)" }} />
           </button>

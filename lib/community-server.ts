@@ -1,0 +1,78 @@
+import { NextResponse } from "next/server";
+import { OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
+import { getServiceClient } from "@/lib/supabase";
+import { checkChannelMembership } from "@/lib/telegram";
+import {
+  LIMITS, NOW, SEEK, SHOW, SPHERES, WAYS, levelFor, moscowToday,
+  type CommunityState, type MemberCard, type MemberProfile,
+} from "@/lib/community";
+
+export interface MemberRow {
+  id: number; user_id: number; username: string | null; photo: string | null;
+  profile: MemberProfile; done: Record<string, number[]>; expert: boolean;
+}
+
+export const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+// Подробности пишем в лог, наружу отдаем только код
+export function dbFail(where: string, e: { message: string }) {
+  console.error(`community/${where}:`, e.message);
+  return fail("server", 503);
+}
+
+const checked = new Map<number, number>();
+const MEMBER_TTL = 10 * 60 * 1000;
+
+// Анкеты — личные данные: нужна проверенная подпись Telegram и участие в канале
+export async function requireMember(req: Request): Promise<TgUser | NextResponse> {
+  const user = userFromRequest(req);
+  if (!user?.verified) return fail("auth", 401);
+  if (OWNER_IDS.includes(user.id) || Date.now() - (checked.get(user.id) || 0) < MEMBER_TTL) return user;
+  try {
+    if (!(await checkChannelMembership(user.id))) return fail("member", 403);
+  } catch {
+    return fail("server", 503);
+  }
+  checked.set(user.id, Date.now());
+  return user;
+}
+
+export const findMember = (userId: number) =>
+  getServiceClient().from("members").select("*").eq("user_id", userId).maybeSingle<MemberRow>();
+
+export function stateOf(user: TgUser, row: MemberRow | null): CommunityState {
+  return {
+    today: moscowToday(),
+    username: user.username || "",
+    profile: row?.profile ?? null,
+    done: row?.done ?? {},
+    level: row ? levelFor(row.done, row.expert) : 0,
+  };
+}
+
+const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const pick = (v: unknown, allowed: string[]) => (Array.isArray(v) ? allowed.filter((a) => v.includes(a)) : []);
+
+export function parseProfile(b: Record<string, unknown>): MemberProfile | null {
+  const p: MemberProfile = {
+    name: text(b.name, LIMITS.name), city: text(b.city, LIMITS.city), job: text(b.job, LIMITS.job), project: text(b.project, LIMITS.project),
+    question: text(b.question, LIMITS.question), help: text(b.help, LIMITS.help), exp: text(b.exp, LIMITS.exp), goal: text(b.goal, LIMITS.goal),
+    now: NOW.includes(b.now as string) ? (b.now as string) : "",
+    spheres: pick(b.spheres, SPHERES), ways: pick(b.ways, WAYS), seek: pick(b.seek, SEEK), show: pick(b.show, SHOW),
+  };
+  return b.consent === true && p.name && p.city && p.job && p.question && p.help ? p : null;
+}
+
+// Что видят другие: цель не показываем никому, остальное — по выбору участника
+export function cardOf(row: MemberRow, viewer: number): MemberCard {
+  const { goal: _goal, show, ...p } = row.profile;
+  void _goal;
+  const on = (k: string) => show.includes(k);
+  return {
+    ...p,
+    city: on("Город") ? p.city : "",
+    project: on("Проект") ? p.project : "",
+    username: on("Telegram") ? row.username || "" : "",
+    photo: on("Фото") ? row.photo || "" : "",
+    id: row.id, level: levelFor(row.done, row.expert), mine: row.user_id === viewer,
+  };
+}
