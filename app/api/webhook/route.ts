@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
-import { channelPostIdOfReply, saveLesson } from "@/lib/ingest";
+import { channelPostIdOfReply, saveLesson, saveTextLesson } from "@/lib/ingest";
 import { ADMIN_IDS } from "@/lib/auth";
 import { CHANNEL_ID } from "@/lib/library";
 
@@ -198,48 +198,12 @@ export async function POST(req: NextRequest) {
     if (msg.chat?.id === DISCUSSION_GROUP_ID) {
       // Видео и файлы команды под постом — уроки новой версии
       const lessonPost = channelPostIdOfReply(msg);
-      if (lessonPost && (msg.video || msg.document || msg.audio) && (ADMIN_IDS.includes(msg.from?.id) || msg.sender_chat)) {
-        await saveLesson(lessonPost, DISCUSSION_GROUP_ID, msg);
+      // Уроки добавляет только команда: админы, сам чат или канал. Комментарии участников материалы не меняют
+      const fromTeam = msg.sender_chat ? [DISCUSSION_GROUP_ID, CHANNEL_ID].includes(msg.sender_chat.id) : ADMIN_IDS.includes(msg.from?.id);
+      if (lessonPost && fromTeam) {
+        if (msg.video || msg.document || msg.audio) await saveLesson(lessonPost, DISCUSSION_GROUP_ID, msg);
+        else if ((msg.text || "").trim().length > 60) await saveTextLesson(lessonPost, DISCUSSION_GROUP_ID, msg);
       }
-
-      const commentText = msg.text || msg.caption || "";
-      if (!commentText.trim()) return NextResponse.json({ ok: true });
-
-      const replyTo = msg.reply_to_message;
-      const channelPostId =
-        replyTo?.forward_from_message_id ||
-        replyTo?.reply_to_message?.forward_from_message_id ||
-        null;
-
-      // Нужна привязка к посту канала
-      if (!channelPostId) return NextResponse.json({ ok: true });
-
-      const isOwner = msg.from?.id === OWNER_ID;
-      const isForwarded = !!msg.forward_from_chat || !!msg.forward_from; // пересланный урок
-      const isLesson = /урок\s*\d+|→\s*урок|блок\s*\d+/i.test(commentText);
-
-      // Захватываем: твои сообщения ИЛИ пересланные уроки из другого чата
-      if (!isOwner && !isForwarded && !isLesson) return NextResponse.json({ ok: true });
-
-      const { data: existing } = await supabase
-        .from("posts")
-        .select("body, hashtags")
-        .eq("message_id", channelPostId)
-        .single();
-
-      const newBody = existing?.body
-        ? existing.body + "\n\n" + commentText
-        : commentText;
-
-      const newTags = extractHashtags(commentText);
-      const mergedTags = Array.from(
-        new Set([...(existing?.hashtags || []), ...newTags])
-      );
-
-      await supabase
-        .from("posts")
-        .update({ body: newBody, hashtags: mergedTags })
-        .eq("message_id", channelPostId);
     }
 
     return NextResponse.json({ ok: true });

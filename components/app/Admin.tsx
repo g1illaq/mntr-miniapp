@@ -66,7 +66,7 @@ export function AdminView({ post, topic }: { post?: number; topic?: Topic }) {
   return (
     <main className={m("view")}>
       <BackButton onClick={pop} />
-      {item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : <><Create topic={topic} /><Import /><Hidden /></>}
+      {item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : <><Create topic={topic} /><Hidden /></>}
     </main>
   );
 }
@@ -177,50 +177,6 @@ function LessonForm({ item, lesson, onDone, run }: { item: LibraryItem; lesson?:
         </>
       )}
     </div>
-  );
-}
-
-const STEP = 20;
-const STOP_AFTER_EMPTY = 300; // столько номеров подряд без сообщений — история закончилась
-
-// Бот пересылает каждое сообщение чата обсуждений админу без звука и сразу удаляет: так он видит уроки
-function Import() {
-  const { reload } = useApp();
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [log, setLog] = useState("");
-  const stop = useRef(false);
-  useEffect(() => () => { stop.current = true; }, []);
-
-  const run = async () => {
-    setBusy(true); setError(""); setLog("Начинаем…"); stop.current = false;
-    let from = 1, empty = 0, currentPost: number | null = null, posts = 0, lessons = 0;
-    try {
-      while (!stop.current && empty < STOP_AFTER_EMPTY) {
-        const r = await api("/api/admin/import", { method: "POST", body: JSON.stringify({ from, to: from + STEP - 1, currentPost }) });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error);
-        currentPost = d.currentPost; posts += d.posts; lessons += d.lessons;
-        empty = d.found ? 0 : empty + STEP;
-        from += STEP;
-        setLog(`Проверено сообщений: ${from - 1}. Уроков: ${lessons}, новых постов: ${posts}`);
-        if (d.errors?.length) setError(d.errors[0]);
-      }
-      const big = await api("/api/community/admin").then((r) => r.json()).then((d) => d.big as number).catch(() => 0);
-      setLog((x) => `${x}. ${stop.current ? "Остановлено" : "Готово"}${big ? `. Видео больше 20 МБ: ${big}, для них нужен файл или ссылка` : ""}`);
-      await reload();
-    } catch (e) { setError(say(e)); }
-    setBusy(false);
-  };
-
-  return (
-    <section className={m("panel")}>
-      <h2>Уроки из канала</h2>
-      <p style={{ fontSize: 14, color: "var(--soft)", margin: "6px 0 14px" }}>
-        Бот пройдёт по комментариям под постами и заберёт видео, файлы и тексты команды. Для этого @mntrapp_bot должен быть администратором чата обсуждений.
-      </p>
-      {log && <p role="status" style={{ fontSize: 14, marginBottom: 12 }}>{log}</p>}
-      {error && <small className={m("err")} role="alert" style={{ marginBottom: 12 }}>{error}</small>}
-      <button className={m("main")} onClick={busy ? () => { stop.current = true; } : run}>{busy ? "Остановить" : "Забрать уроки"}</button>
-    </section>
   );
 }
 

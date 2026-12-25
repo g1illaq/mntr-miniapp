@@ -117,7 +117,7 @@ function CourseView({ item }: { item: LibraryItem }) {
                     <span style={{ minWidth: 0, flex: 1 }}>
                       <span className="t-meta" style={{ display: "block" }}>
                         {u.Title} {l.position}
-                        {l.kind === "document" && <><IconFile size={13} style={{ verticalAlign: -2, marginLeft: 6 }} /> файл</>}
+                        {l.kind === "document" && <span style={{ whiteSpace: "nowrap" }}><IconFile size={13} style={{ display: "inline", verticalAlign: -2, marginLeft: 6 }} /> файл</span>}
                         {l.duration ? `, ${formatDuration(l.duration)}` : ""}
                       </span>
                       <span style={{ display: "block", fontWeight: 600, fontSize: 15.5, lineHeight: 1.3, marginTop: 2 }}>{l.title}</span>

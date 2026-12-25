@@ -79,18 +79,17 @@ export default function App() {
 
   const loadItems = useCallback(() => {
     setLoading(true);
-    fetch("/api/library")
-      .then((r) => r.json())
-      .then((d) => { setItems(d.items || []); setError(d.error || null); })
+    api("/api/library")
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => { setItems(d.items || []); setError(null); })
       .catch(() => setError("Нет соединения. Проверьте интернет и откройте приложение снова."))
       .finally(() => setLoading(false));
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (access === "ok") loadItems(); }, [access, loadItems]);
 
-  // Мимо кеша, чтобы правка из админки была видна сразу
   const reload = useCallback(async () => {
-    const d = await fetch(`/api/library?t=${Date.now()}`).then((r) => r.json()).catch(() => null);
+    const d = await api("/api/library").then((r) => r.json()).catch(() => null);
     if (d && !d.error) setItems(d.items || []);
   }, []);
 

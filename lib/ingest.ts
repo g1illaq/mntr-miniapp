@@ -1,5 +1,4 @@
 import { getServiceClient } from "@/lib/supabase";
-import { CHANNEL_ID } from "@/lib/library";
 import { stripEmoji } from "@/lib/text";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -90,36 +89,6 @@ async function upsertLesson(postMessageId: number, chatId: number, msgId: number
     : await db.from("lessons").insert({ ...row, post_message_id: postMessageId, source_chat_id: chatId, source_msg_id: msgId });
   if (error) console.error("saveLesson:", error.message);
   return !error;
-}
-
-// Пост канала (или его копия, пересланная владельцем боту)
-export async function saveChannelPost(msg: TgMessage, messageId = msg.message_id, date = msg.date) {
-  const content: string = msg.text || msg.caption || "";
-  const media = mediaOf(msg);
-  if (!content.trim() && !media) return;
-
-  let photoUrl: string | null = null;
-  if (msg.photo?.length) photoUrl = await storeImage(msg.photo[msg.photo.length - 1].file_id, String(messageId));
-  else if (media?.thumb) photoUrl = await storeImage(media.thumb.file_id, String(messageId));
-
-  const row: Record<string, unknown> = {
-    message_id: messageId,
-    caption: content || "Видео",
-    hashtags: extractHashtags(content),
-    published_at: new Date(date * 1000).toISOString(),
-  };
-  if (photoUrl) row.photo_url = photoUrl;
-  await getServiceClient().from("posts").upsert(row, { onConflict: "message_id" });
-
-  // Видео прямо в посте — это материал из одного урока
-  if (media && messageId < 1_000_000) await saveLesson(messageId, CHANNEL_ID, { ...msg, message_id: messageId });
-}
-
-// Копия поста канала в чате обсуждений: запоминаем связку, чтобы привязывать комментарии
-export async function linkDiscussion(msg: TgMessage) {
-  const channelMsgId = msg.forward_origin?.message_id ?? msg.forward_from_message_id;
-  if (!channelMsgId) return;
-  await getServiceClient().from("posts").update({ discussion_msg_id: msg.message_id }).eq("message_id", channelMsgId);
 }
 
 export function channelPostIdOfReply(msg: TgMessage): number | null {
