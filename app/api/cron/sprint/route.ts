@@ -12,13 +12,13 @@ const APP_URL = "https://mntr-miniapp.vercel.app/next?sprint=1";
 const MORNING = PLAN_UNTIL_HOUR - 1, EVENING = REPORT_UNTIL_HOUR - 1; // за час до конца приема
 const BATCH = 20; // Telegram принимает до 30 сообщений в секунду
 
-// Ключ выводится из токена бота, отдельная настройка не нужна. Его знает только расписание в базе
-function allowed(req: Request): boolean {
-  const token = process.env.BOT_TOKEN;
-  if (!token) return false;
-  const want = Buffer.from(crypto.createHmac("sha256", token).update("cron:sprint").digest("hex"));
+// Ключ база создает сама (v7_reminders.sql) и прикладывает к вызову по расписанию. Снаружи таблица закрыта
+async function allowed(req: Request): Promise<boolean> {
   const got = Buffer.from(req.headers.get("x-cron-key") || "");
-  return got.length === want.length && crypto.timingSafeEqual(got, want);
+  if (!got.length) return false;
+  const { data } = await getServiceClient().from("app_keys").select("key").eq("name", "sprint_cron").maybeSingle<{ key: string }>();
+  const want = Buffer.from(data?.key || "");
+  return want.length > 0 && got.length === want.length && crypto.timingSafeEqual(got, want);
 }
 
 async function send(chat: number, text: string): Promise<boolean> {
@@ -34,7 +34,7 @@ async function send(chat: number, text: string): Promise<boolean> {
 
 // Вызывает расписание базы в 8:00 и 20:00 по Москве (supabase/migrations/v7_reminders.sql)
 export async function POST(req: Request) {
-  if (!allowed(req)) return fail("auth", 401);
+  if (!(await allowed(req))) return fail("auth", 401);
   const { day, hour } = sprintClock();
   if (hour !== MORNING && hour !== EVENING) return NextResponse.json({ sent: 0, skipped: "hour" });
   const db = getServiceClient();
