@@ -2,6 +2,10 @@
 export const PART_BYTES = 32 * 1024 * 1024;
 export const SINGLE_BYTES = 50 * 1024 * 1024;
 export const MAX_BYTES = 64 * 1024 ** 3;
+export const PDF_BYTES = 512 * 1024 ** 2;
+export function canSplit(type: string, size: number) {
+  return type === "application/pdf" ? size <= PDF_BYTES : /^video\/[a-z0-9.+-]+$/i.test(type) && size <= MAX_BYTES;
+}
 export const partName = (n: number) => String(n).padStart(5, "0") + ".bin";
 export const countParts = (size: number) => Math.ceil(size / PART_BYTES);
 export const partSize = (size: number, n: number) => Math.min(PART_BYTES, size - n * PART_BYTES);

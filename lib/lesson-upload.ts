@@ -1,5 +1,5 @@
 import { api } from "./client";
-import { countParts, MAX_BYTES, PART_BYTES, partSize, SINGLE_BYTES } from "./parts";
+import { canSplit, countParts, PART_BYTES, partSize, SINGLE_BYTES } from "./parts";
 
 export async function adminCall<T = unknown>(
   action: string,
@@ -30,10 +30,17 @@ function put(url: string, body: Blob, signal: AbortSignal, progress: (bytes: num
   });
 }
 
+export const uploadType = (file: File) =>
+  (!file.type || file.type === "application/octet-stream") && /\.pdf$/i.test(file.name) ? "application/pdf" : file.type;
+
+export function fitsUpload(file: File) {
+  return file.size > 0 && (file.size <= SINGLE_BYTES || canSplit(uploadType(file), file.size));
+}
+
 // Read one part at a time. A reselected file must match every part, not just its name and size.
 export async function uploadLesson(file: File, signal: AbortSignal, report: (label: string, percent: number) => void) {
   const size = file.size;
-  if (!size || size > MAX_BYTES || (size > SINGLE_BYTES && !file.type.startsWith("video/"))) throw new Error("size");
+  if (!fitsUpload(file)) throw new Error("size");
   const progress = (bytes: number) => report("Загрузка", Math.min(99, Math.floor((100 * bytes) / size)));
   if (size <= SINGLE_BYTES) {
     const { path, url } = await adminCall<{ path: string; url: string }>(

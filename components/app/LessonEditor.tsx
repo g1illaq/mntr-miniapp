@@ -3,15 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import type { Lesson, LibraryItem } from "@/lib/types";
 import { splitChapters, embedAt } from "@/lib/watch";
 import { api } from "@/lib/client";
-import { adminCall, uploadLesson } from "@/lib/lesson-upload";
+import { adminCall, fitsUpload, uploadLesson, uploadType } from "@/lib/lesson-upload";
 import { useApp } from "./ctx";
 import { Ico, m } from "./dawn";
 import { Prose } from "./Prose";
 
 const messages: Record<string, string> = {
-  size: "Выберите видео до 64 ГБ или документ до 50 МБ. Проверьте, что файл не пустой.",
+  size: "Видео до 64 ГБ, PDF до 512 МБ, остальные файлы до 50 МБ. Проверьте, что файл не пустой.",
   storage:
-    "Хранилище не приняло файл. Проверьте свободное место и соединение. Большую запись можно загрузить повторно с места остановки.",
+    "Хранилище не приняло файл. Проверьте свободное место и соединение. Загрузку большого файла можно продолжить с места остановки.",
   incomplete: "Загружены не все части. Выберите этот же файл и продолжите.",
   link: "Проверьте ссылку на YouTube, VK Видео, Rutube или Kinescope.",
   auth: "Войдите в админку заново.",
@@ -51,12 +51,16 @@ export function LessonEditor({ item, lesson, onDone }: Props) {
   const chapters = splitChapters(description);
   const current = lesson?.playable && !file && !url.trim() && (mode === "link" || mode === "file");
   const source = mode === "file" ? file : null;
+  const isDocument = source ? !source.type.startsWith("video/") : current && lesson?.kind === "document";
   const external = mode === "link" ? url.trim() : "";
   const canSave =
     title.trim() && (mode === "text" ? description.trim() : mode === "plan" || current || source || external);
   useEffect(() => {
     const abort = new AbortController();
-    const blob = source?.type.startsWith("video/") ? URL.createObjectURL(source) : "";
+    const blob =
+      source && (source.type.startsWith("video/") || uploadType(source) === "application/pdf")
+        ? URL.createObjectURL(source)
+        : "";
     if (current) {
       api("/api/community/video?id=" + lesson!.lessonId, { signal: abort.signal })
         .then((r) => (r.ok ? r.json() : Promise.reject()))
@@ -88,6 +92,12 @@ export function LessonEditor({ item, lesson, onDone }: Props) {
   }, [busy]);
   const choose = (f?: File) => {
     if (!f) return;
+    if (!fitsUpload(f)) {
+      setError(messages.size);
+      setFile(null);
+      setMedia({});
+      return;
+    }
     setError("");
     setMedia({});
     setFile(f);
@@ -138,7 +148,7 @@ export function LessonEditor({ item, lesson, onDone }: Props) {
           ...target,
           path,
           size: source.size,
-          type: source.type,
+          type: uploadType(source),
           name: source.name,
           duration: length && Number.isFinite(length) ? Math.round(length) : target.duration,
         });
@@ -183,7 +193,7 @@ export function LessonEditor({ item, lesson, onDone }: Props) {
       <fieldset disabled={!!busy} className={m("stack")}>
         <section className={m("panel stack")}>
           <label className={m("f")}>
-            Название урока
+            {isDocument ? "Название материала" : "Название урока"}
             <input
               maxLength={120}
               value={title}
@@ -222,7 +232,11 @@ export function LessonEditor({ item, lesson, onDone }: Props) {
             >
               <Ico n="add" />
               <b>{file ? file.name : current ? "Выбрать замену" : "Выбрать или перетащить файл"}</b>
-              <small>{file ? (file.size / 1048576).toFixed(1) + " МБ" : "Видео до 64 ГБ · документы до 50 МБ"}</small>
+              <small>
+                {file
+                  ? (file.size / 1048576).toFixed(1) + " МБ"
+                  : "Видео до 64 ГБ · PDF до 512 МБ · другие файлы до 50 МБ"}
+              </small>
               <input
                 type="file"
                 aria-label="Выбрать файл"
@@ -255,8 +269,8 @@ export function LessonEditor({ item, lesson, onDone }: Props) {
             </label>
           )}
           {mode === "text" && <small>Участники сразу увидят текст без видеоплеера.</small>}
-          {current && <small>Запись уже добавлена. При сохранении без замены она останется на месте.</small>}
-          {mode !== "text" && (
+          {current && <small>Материал уже добавлен. При сохранении без замены он останется на месте.</small>}
+          {mode !== "text" && !isDocument && (
             <label className={m("f")}>
               Длительность, мин
               <input
@@ -273,23 +287,27 @@ export function LessonEditor({ item, lesson, onDone }: Props) {
         </section>
         <section className={m("panel stack")}>
           <label className={m("f")}>
-            {mode === "text" ? "Текст урока" : "Что будет в уроке и таймкоды"}
+            {mode === "text" ? "Текст урока" : isDocument ? "Описание материала" : "Что будет в уроке и таймкоды"}
             <textarea
               rows={7}
               value={description}
               maxLength={8000}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder={"Коротко о содержании урока\n\n00:00 Вступление\n02:05 История денег"}
+              placeholder={
+                isDocument
+                  ? "Что внутри и как пользоваться материалом"
+                  : "Коротко о содержании урока\n\n00:00 Вступление\n02:05 История денег"
+              }
             />
           </label>
           <small>
-            {description.length} / 8000 · Таймкодов найдено {chapters.chapters.length}
+            {description.length} / 8000{!isDocument && ` · Таймкодов найдено ${chapters.chapters.length}`}
           </small>
         </section>
         <section className={m("panel stack")}>
           <h2>Предпросмотр</h2>
           <b>{title || "Название урока"}</b>
-          {media.src && (current ? lesson?.kind === "document" : false) ? (
+          {media.src && isDocument ? (
             <a href={media.src} target="_blank" rel="noreferrer">
               Открыть файл
             </a>
@@ -310,18 +328,19 @@ export function LessonEditor({ item, lesson, onDone }: Props) {
           ) : external ? (
             <small>Плеер по ссылке станет доступен после сохранения.</small>
           ) : null}
-          <Prose text={chapters.text} />
-          {chapters.chapters.map((c, i) => (
-            <button
-              key={i}
-              className={m("item")}
-              disabled={!media.embed && (!media.src || (current && lesson?.kind === "document"))}
-              onClick={() => seek(c.at)}
-            >
-              <b>{c.label}</b>
-              <span style={{ flex: 1 }}>{c.title}</span>
-            </button>
-          ))}
+          <Prose text={isDocument ? description : chapters.text} />
+          {!isDocument &&
+            chapters.chapters.map((c, i) => (
+              <button
+                key={i}
+                className={m("item")}
+                disabled={!media.embed && (!media.src || isDocument)}
+                onClick={() => seek(c.at)}
+              >
+                <b>{c.label}</b>
+                <span style={{ flex: 1 }}>{c.title}</span>
+              </button>
+            ))}
         </section>
         {lesson?.lessonId && (
           <details className={m("panel")}>

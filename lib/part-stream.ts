@@ -7,14 +7,16 @@ export async function playParts(req: Request, root: string, mime: string) {
   if (!size || !span) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
   const { start } = span;
   // Bound open-ended requests so a long lesson doesn't keep a single function alive.
-  const end = range?.trim().endsWith("-") ? Math.min(span.end, start + 4 * 1024 ** 2 - 1) : span.end;
+  const pdf = mime === "application/pdf";
+  const end = !pdf && range?.trim().endsWith("-") ? Math.min(span.end, start + 4 * 1024 ** 2 - 1) : span.end;
   const headers = new Headers({
-    "Content-Type": /^video\/[a-z0-9.+-]+$/i.test(mime) ? mime : "video/mp4",
+    "Content-Type": pdf ? "application/pdf" : /^video\/[a-z0-9.+-]+$/i.test(mime) ? mime : "video/mp4",
     "Content-Length": String(end - start + 1),
     "Accept-Ranges": "bytes",
     "Cache-Control": "private, no-store, no-transform",
     "X-Content-Type-Options": "nosniff",
   });
+  if (pdf) headers.set("Content-Disposition", 'inline; filename="MNTR.pdf"');
   if (range) headers.set("Content-Range", `bytes ${start}-${end}/${size}`);
   const options = { status: range ? 206 : 200, headers };
   if (req.method === "HEAD") return new Response(null, options);

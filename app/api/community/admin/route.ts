@@ -3,7 +3,7 @@ import { isTopic } from "@/lib/community";
 import { dbFail, fail, requireAdmin } from "@/lib/community-server";
 import { isPlayable, MAX_BOT_BYTES, UPLOADED } from "@/lib/library";
 import { getServiceClient } from "@/lib/supabase";
-import { countParts, partName, partsRoot, SINGLE_BYTES, splitSize } from "@/lib/parts";
+import { canSplit, countParts, partName, partsRoot, SINGLE_BYTES, splitSize } from "@/lib/parts";
 import { storedParts } from "@/lib/part-storage";
 import { embedOf } from "@/lib/video";
 
@@ -90,7 +90,7 @@ export async function POST(req: Request) {
       if (url && !embed) return fail("link", 400);
       const size = splitSize(path);
       if (size) {
-        if (embed || size !== b.size || !/^video\/[a-z0-9.+-]+$/i.test(text(b.type, 80))) return fail("fields", 400);
+        if (embed || size !== b.size || !canSplit(text(b.type, 80), size)) return fail("fields", 400);
         try {
           if ((await storedParts(path)).length !== countParts(size)) return fail("incomplete", 409);
         } catch { return fail("storage", 503); }

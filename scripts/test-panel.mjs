@@ -45,7 +45,7 @@ const mock = async (path, opts) => {
     body.index == null ? { path: root, done: await storedParts(root) } : { url: String(body.index) },
   );
 };
-const { uploadLesson } = unit("lesson-upload", { "./parts": parts, "./client": { api: mock } });
+const { uploadLesson, fitsUpload } = unit("lesson-upload", { "./parts": parts, "./client": { api: mock } });
 global.XMLHttpRequest = class {
   upload = {};
   open(method, url) {
@@ -77,6 +77,10 @@ const file = {
   }),
 };
 (async () => {
+  assert.ok(fitsUpload({ name: "book.pdf", type: "", size: 225788448 }));
+  assert.ok(fitsUpload({ type: "application/pdf", size: parts.PDF_BYTES }));
+  assert.ok(!fitsUpload({ type: "application/pdf", size: parts.PDF_BYTES + 1 }));
+  assert.ok(!fitsUpload({ type: "application/zip", size: 225788448 }));
   assert.equal(count, 15);
   await assert.rejects(
     uploadLesson(file, controller.signal, () => {}),
@@ -105,6 +109,14 @@ const file = {
   };
   const play = (range, method = "GET") =>
     playParts(new Request("http://localhost", { method, headers: range ? { range } : {} }), root, "video/mp4");
+  const pdf = await playParts(
+    new Request("http://localhost", { headers: { range: "bytes=" + (B - 2) + "-" + (B + 1) } }),
+    root,
+    "application/pdf",
+  );
+  assert.equal(pdf.status, 206);
+  assert.equal(pdf.headers.get("content-type"), "application/pdf");
+  assert.deepEqual([...new Uint8Array(await pdf.arrayBuffer())], [0, 0, 1, 1]);
   const head = await play(null, "HEAD");
   assert.equal(head.headers.get("content-length"), String(size));
   assert.equal((await play("bytes=" + size + "-")).status, 416);
@@ -122,8 +134,11 @@ const file = {
     total += chunk.length;
   }
   assert.equal(total, size);
+  objects.clear();
+  const pdfRoot = await uploadLesson({ ...file, type: "application/pdf" }, new AbortController().signal, () => {});
+  assert.equal((await storedParts(pdfRoot)).length, count);
   console.log(
-    "OK",
+    "OK video and PDF",
     size,
     "bytes,",
     count,
