@@ -1,3 +1,4 @@
+import { splitSize } from "@/lib/parts";
 import { NextResponse } from "next/server";
 import { dbFail, fail, requireMember } from "@/lib/community-server";
 import { isPlayable, type LessonRow } from "@/lib/library";
@@ -18,6 +19,7 @@ export async function GET(req: Request) {
 
   if (data.video_url) return NextResponse.json({ embed: data.video_url });
   if (data.storage_path) {
+    if (splitSize(data.storage_path)) return NextResponse.json({ src: mediaLink(data.id) });
     const link = await db.storage.from("lessons").createSignedUrl(data.storage_path, LINK_TTL);
     return link.error ? dbFail("video", link.error) : NextResponse.json({ src: link.data.signedUrl });
   }

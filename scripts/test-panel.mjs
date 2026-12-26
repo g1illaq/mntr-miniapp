@@ -1,0 +1,135 @@
+// Run from the project root: node scripts/test-panel.mjs. All bytes and requests stay in memory.
+import assert from "node:assert/strict";
+import ts from "typescript";
+import fs from "node:fs";
+function unit(name, deps = {}) {
+  const js = ts.transpileModule(fs.readFileSync("lib/" + name + ".ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const exports = {};
+  new Function("exports", "require", js)(exports, (k) => {
+    assert.ok(deps[k], k);
+    return deps[k];
+  });
+  return exports;
+}
+const parts = unit("parts"),
+  { PART_BYTES: B, partName, partSize, countParts, partsRoot, requestedBytes } = parts;
+const { playParts } = unit("part-stream", { "./parts": parts });
+const size = 482771359,
+  count = countParts(size);
+const objects = new Map();
+const { storedParts } = unit("part-storage", {
+  "./parts": parts,
+  "./supabase": {
+    getServiceClient: () => ({
+      storage: {
+        from: () => ({
+          list: async () => ({
+            data: [...objects].map(([n, len]) => ({ name: partName(n), metadata: { size: len } })),
+          }),
+        }),
+      },
+    }),
+  },
+});
+let pause = true,
+  uploads = 0;
+const controller = new AbortController();
+const mock = async (path, opts) => {
+  const body = JSON.parse(opts.body);
+  assert.equal(body.action, "lesson.parts");
+  const root = partsRoot(body.hash, body.size);
+  assert.ok(root);
+  return Response.json(
+    body.index == null ? { path: root, done: await storedParts(root) } : { url: String(body.index) },
+  );
+};
+const { uploadLesson } = unit("lesson-upload", { "./parts": parts, "./client": { api: mock } });
+global.XMLHttpRequest = class {
+  upload = {};
+  open(method, url) {
+    assert.equal(method, "PUT");
+    this.n = Number(url);
+  }
+  setRequestHeader() {}
+  abort() {
+    this.onabort();
+  }
+  send(body) {
+    assert.equal(body.size, partSize(size, this.n));
+    assert.ok(!objects.has(this.n));
+    this.upload.onprogress({ loaded: body.size });
+    objects.set(this.n, body.size);
+    uploads++;
+    this.status = 200;
+    this.onload();
+    this.onloadend();
+    if (pause && this.n === 1) controller.abort();
+  }
+};
+const file = {
+  size,
+  type: "video/mp4",
+  slice: (start, end) => ({
+    size: Math.min(end, size) - start,
+    arrayBuffer: async () => new ArrayBuffer(Math.min(end, size) - start),
+  }),
+};
+(async () => {
+  assert.equal(count, 15);
+  await assert.rejects(
+    uploadLesson(file, controller.signal, () => {}),
+    { name: "AbortError" },
+  );
+  assert.equal(uploads, 2);
+  pause = false;
+  const root = await uploadLesson(file, new AbortController().signal, () => {});
+  assert.equal(uploads, 15);
+  assert.equal((await storedParts(root)).length, 15);
+  objects.set(14, 101);
+  assert.equal((await storedParts(root)).length, 14);
+  assert.equal(parts.splitSize(root), size);
+  assert.equal(parts.splitSize(root + "/other"), 0);
+  assert.equal(requestedBytes("bytes=12-2", size), null);
+  assert.equal(requestedBytes("bytes=-0", size), null);
+  assert.equal(requestedBytes("bytes=0-1,4-5", size), null);
+  global.fetch = async (url, { headers }) => {
+    const n = Number(url.split("/").pop().split(".")[0]);
+    const length = partSize(size, n);
+    const { start, end } = requestedBytes(headers.Range, length);
+    return new Response(new Uint8Array(end - start + 1).fill(n), {
+      status: 206,
+      headers: { "Content-Range": `bytes ${start}-${end}/${length}` },
+    });
+  };
+  const play = (range, method = "GET") =>
+    playParts(new Request("http://localhost", { method, headers: range ? { range } : {} }), root, "video/mp4");
+  const head = await play(null, "HEAD");
+  assert.equal(head.headers.get("content-length"), String(size));
+  assert.equal((await play("bytes=" + size + "-")).status, 416);
+  const bytes = async (r) => Array.from(new Uint8Array(await (await play(r)).arrayBuffer()));
+  assert.deepEqual(await bytes("bytes=0-1"), [0, 0]);
+  assert.deepEqual(await bytes("bytes=-3"), [14, 14, 14]);
+  assert.deepEqual(await bytes(`bytes=${B - 2}-${B + 1}`), [0, 0, 1, 1]);
+  const open = await play("bytes=30-");
+  assert.equal(open.status, 206);
+  assert.equal(open.headers.get("content-range"), "bytes 30-4194333/" + size);
+  await open.body.cancel();
+  let total = 0;
+  for await (const chunk of (await play(null)).body) {
+    assert.equal(chunk[0], Math.floor(total / B));
+    total += chunk.length;
+  }
+  assert.equal(total, size);
+  console.log(
+    "OK",
+    size,
+    "bytes,",
+    count,
+    "parts, pause/resume, completeness, full stream, HEAD, seek across boundary, suffix, invalid range, cancellation",
+  );
+})().catch((err) => {
+  console.error(err);
+  process.exitCode = 1;
+});

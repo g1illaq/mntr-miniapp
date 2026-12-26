@@ -3,10 +3,11 @@ import { isTopic } from "@/lib/community";
 import { dbFail, fail, requireAdmin } from "@/lib/community-server";
 import { isPlayable, MAX_BOT_BYTES, UPLOADED } from "@/lib/library";
 import { getServiceClient } from "@/lib/supabase";
+import { countParts, partName, partsRoot, SINGLE_BYTES, splitSize } from "@/lib/parts";
+import { storedParts } from "@/lib/part-storage";
 import { embedOf } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
-const MAX_UPLOAD = 50 * 1024 * 1024; // предел бесплатного тарифа Supabase
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
@@ -16,6 +17,7 @@ function details(b: Record<string, unknown>) {
   if (text(b.title, 120)) patch.title = text(b.title, 120);
   if (typeof b.description === "string") patch.description = text(b.description, 8000) || null;
   if (typeof b.release === "string") patch.release_on = /^20\d\d-\d\d-\d\d$/.test(b.release) ? b.release : null;
+  if (b.duration !== undefined) patch.duration = Number(b.duration) > 0 ? Math.min(86400, Math.round(Number(b.duration))) : null;
   return patch;
 }
 
@@ -44,8 +46,8 @@ export async function POST(req: Request) {
       const title = text(b.title, 110);
       if (!title || !isTopic(b.topic)) return fail("fields", 400);
       const { data, error } = await db.from("posts").insert({
-        message_id: Date.now(), caption: title, body: text(b.text, 20000) || null, hashtags: [],
-        topic: b.topic, from_chat: b.chat === true, next_only: true, published_at: new Date().toISOString(),
+        message_id: Date.now(), caption: title, title_own: title, body_own: text(b.text, 20000), summary: text(b.summary, 400), hashtags: [],
+        study_min: Number(b.minutes)>0 ? Math.min(60000,Math.round(Number(b.minutes))) : null, topic: b.topic, from_chat: b.chat === true, next_only: true, published_at: new Date().toISOString(),
       }).select("id").single();
       return error ? dbFail("post.create", error) : NextResponse.json({ id: data.id });
     }
@@ -63,36 +65,56 @@ export async function POST(req: Request) {
       return error ? dbFail("post.update", error) : NextResponse.json({ ok: true });
     }
     // Браузер загружает файл прямо в хранилище по одноразовой ссылке, минуя наш сервер
+    case "lesson.parts": {
+      const root = partsRoot(text(b.hash, 65), Number(b.size));
+      if (!root) return fail("size", 413);
+      if (b.index === undefined) {
+        try { return NextResponse.json({ path: root, done: await storedParts(root) }); }
+        catch { return fail("storage", 503); }
+      }
+      const n = Number(b.index);
+      if (!Number.isInteger(n) || n < 0 || n >= countParts(Number(b.size))) return fail("fields", 400);
+      const { data, error } = await db.storage.from("lessons").createSignedUploadUrl(root + "/" + partName(n));
+      return error ? dbFail("lesson.parts", error) : NextResponse.json({ url: data.signedUrl });
+    }
     case "lesson.upload": {
       const size = Number(b.size);
       if (!(size > 0)) return fail("fields", 400);
-      if (size > MAX_UPLOAD) return fail("size", 413);
+      if (size > SINGLE_BYTES) return fail("size", 413);
       const ext = text(b.name, 200).match(/\.([a-z0-9]{1,5})$/i)?.[1].toLowerCase() || "bin";
       const { data, error } = await db.storage.from("lessons").createSignedUploadUrl(`${crypto.randomUUID()}.${ext}`);
       return error ? dbFail("lesson.upload", error) : NextResponse.json({ path: data.path, url: data.signedUrl });
     }
     case "lesson.save": {
-      const url = text(b.url, 1500), embed = url ? embedOf(url) : null, path = text(b.path, 80);
+      const url = text(b.url, 1500), embed = url ? embedOf(url) : null, path = text(b.path, 100);
       if (url && !embed) return fail("link", 400);
-      if (!embed && !/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
+      const size = splitSize(path);
+      if (size) {
+        if (embed || size !== b.size || !/^video\/[a-z0-9.+-]+$/i.test(text(b.type, 80))) return fail("fields", 400);
+        try {
+          if ((await storedParts(path)).length !== countParts(size)) return fail("incomplete", 409);
+        } catch { return fail("storage", 503); }
+      }
+      if (!size && !embed && !/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
       const type = text(b.type, 80), own = details(b);
       const source = {
+        file_size: embed ? null : Number(b.size) || null,
         kind: embed || type.startsWith("video/") ? "video" : "document",
         video_url: embed, storage_path: embed ? null : path, mime_type: embed ? null : type || null, file_name: embed ? null : text(b.name, 200) || null,
-        ...(Number(b.duration) > 0 ? { duration: Math.round(Number(b.duration)) } : {}),
       };
       if (Number(b.id)) {
-        const { data: old } = await db.from("lessons").select("storage_path, video_url, file_id, file_size").eq("id", Number(b.id)).maybeSingle();
+        const { data: old, error: previousError } = await db.from("lessons").select("storage_path, video_url, file_id, file_size").eq("id", Number(b.id)).maybeSingle();
+        if (previousError || !old) return fail("lesson", 404);
         const first = old && !isPlayable(old) ? { published_at: new Date().toISOString() } : {}; // урок ждал видео и вышел сейчас
         const { error } = await db.from("lessons").update({ ...source, ...own, ...first }).eq("id", Number(b.id));
         if (error) return dbFail("lesson.save", error);
-        if (old?.storage_path && old.storage_path !== source.storage_path) await db.storage.from("lessons").remove([old.storage_path]);
+        if (old?.storage_path && !splitSize(old.storage_path) && old.storage_path !== source.storage_path) await db.storage.from("lessons").remove([old.storage_path]);
         return NextResponse.json({ ok: true });
       }
       if (!Number(b.post) || !(Number(b.position) > 0)) return fail("fields", 400);
       const { error } = await db.from("lessons").insert({
         ...source, ...own, post_message_id: Number(b.post), position: Math.floor(Number(b.position)),
-        source_chat_id: UPLOADED, source_msg_id: Date.now(), file_size: Number(b.size) || null,
+        source_chat_id: UPLOADED, source_msg_id: Date.now(),
       });
       return error ? dbFail("lesson.save", error) : NextResponse.json({ ok: true });
     }
@@ -108,6 +130,10 @@ export async function POST(req: Request) {
     }
     case "lesson.update": {
       const patch = details(b);
+      if (b.kind === "text") {
+        if (!patch.description) return fail("lesson", 400);
+        patch.kind = "text";
+      }
       if (b.hidden === true) patch.hidden = true;
       if (Number(b.post)) Object.assign(patch, { post_message_id: Number(b.post), position: null });
       if (!Object.keys(patch).length) return fail("fields", 400);

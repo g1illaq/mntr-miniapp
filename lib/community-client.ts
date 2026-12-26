@@ -8,7 +8,7 @@ import { moscowToday, type CommunityEvent, type CommunityState, type GoalPlan, t
 export type ProfileForm = MemberProfile & { consent: boolean };
 
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
-  if (process.env.NODE_ENV === "development" && !initData()) return (await import("@/lib/community-demo")).demo(method, path, body);
+  if (process.env.NODE_ENV === "development" && !initData() && location.pathname === "/next") return (await import("@/lib/community-demo")).demo(method, path, body);
   const r = await api(`/api/community/${path}`, { method, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "server");

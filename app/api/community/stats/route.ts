@@ -92,12 +92,28 @@ export async function GET(req: Request) {
 
     const list = members.map(stat), ids = new Set(members.map((x) => x.user_id));
     const live = progress.filter((r) => ids.has(r.user_id) && byKey.has(r.lesson_key));
-    const since = (n: number) => list.filter((x) => x.last && now - Date.parse(x.last) < n * DAY).length;
+    const midnight = Date.parse(moscowToday()+"T00:00:00+03:00");
+    const daysAgo = (at: string) => -Math.floor((Date.parse(at) - midnight) / DAY);
+    const since = (n: number) => list.filter((x) => x.last && daysAgo(x.last) < n).length;
     const passed = [...live.filter((r) => r.status === "completed" && r.completed_at).map((r) => r.completed_at!), ...reads.filter((r) => ids.has(r.user_id)).map((r) => r.completed_at)];
     const stuck = new Map<string, number>();
     for (const r of live) if (r.status !== "completed") stuck.set(r.lesson_key, (stuck.get(r.lesson_key) || 0) + 1);
     const sprint = pickSprint(clock.day, true), joined = goals.filter((g) => g.sprint === sprint?.id && ids.has(g.user_id)), today = days.filter((d) => d.sprint === sprint?.id && d.day === clock.day);
+    const completions: Record<string,number> = {};
+    for (const row of live) if (row.status === "completed") completions[row.lesson_key] = (completions[row.lesson_key] || 0) + 1;
     const state: StatsState = {
+      completions,
+      windows: [7,30,90].map(days => {
+        const bars = Array<number>(days).fill(0);
+        let previous = 0;
+        for (const at of passed) {
+          const ago = daysAgo(at);
+          if (ago >= 0 && ago < days) bars[days-1-ago]++;
+          else if (ago >= days && ago < days*2) previous++;
+        }
+        return { days, bars, previous, active: since(days), passed: bars.reduce((a,b)=>a+b,0),
+          joined: list.filter(x=>x.joined && daysAgo(x.joined) < days).length };
+      }),
       members: list, active7: since(7), active30: since(30),
       lessons: passed.length, notes: live.filter((r) => r.note?.trim()).length, questions: questions.length, goals: list.filter((x) => x.goal).length,
       // Последний столбик это текущие семь дней

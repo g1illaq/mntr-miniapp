@@ -382,3 +382,16 @@
 .m-view .m-aim small { color: #44506e; font-weight: 600; }
 .m-aim h2 { font-size: 21px; line-height: 1.25; font-weight: 600; margin-top: 2px; }
 .m-view .m-aim button { grid-column: 1 / -1; margin-top: 12px; min-height: 54px; border-radius: 27px; background: var(--azure); color: #fff; font-weight: 600; text-align: center; }
+
+.lesson-editor { min-width: 0; overflow-wrap: anywhere; }
+.lesson-editor video, .lesson-editor iframe { display:block; width:100%; aspect-ratio:16/9; border-radius:12px; background:#0b1430; }
+.lesson-editor .mn-upload { position:relative; border:1px dashed currentColor; border-radius:14px; padding:24px 12px; display:grid; justify-items:center; text-align:center; gap:5px; }
+.lesson-editor .mn-upload input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.lesson-editor .mn-upload:focus-within { outline:2px solid currentColor; }
+.lesson-editor .mn-save { position:sticky; bottom:0; padding:12px 0 calc(12px + var(--bottom)); background:var(--ink); z-index:2; display:grid; gap:10px; }
+.lesson-editor progress { flex:1; accent-color:var(--blue); }
+.lesson-editor summary { cursor:pointer; }
+.lesson-editor .m-panel.m-stack { margin:0; }
+.m-view:not(.mn-office) .lesson-editor .m-panel.m-stack { padding:0; border:none; background:none; backdrop-filter:none; }
+.lesson-editor .mn-save .m-btns { flex-wrap:wrap; }
+.lesson-editor .mn-save .m-main { flex:1 1 155px; white-space:normal; }

@@ -166,6 +166,8 @@ export interface MemberDetails extends MemberStat {
   sprints: { title: string; goal: string; weeks: string[]; outcome: Outcome | null; points: number; days: SprintDay[] }[];
 }
 export interface StatsState {
+  windows?: { days: number; active: number; joined: number; passed: number; previous: number; bars: number[] }[];
+  completions?: Record<string,number>;
   members: MemberStat[]; active7: number; active30: number;
   lessons: number; notes: number; questions: number; goals: number;
   weeks: number[];

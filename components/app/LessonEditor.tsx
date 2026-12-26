@@ -1,0 +1,394 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import type { Lesson, LibraryItem } from "@/lib/types";
+import { splitChapters, embedAt } from "@/lib/watch";
+import { api } from "@/lib/client";
+import { adminCall, uploadLesson } from "@/lib/lesson-upload";
+import { useApp } from "./ctx";
+import { Ico, m } from "./dawn";
+import { Prose } from "./Prose";
+
+const messages: Record<string, string> = {
+  size: "Выберите видео до 64 ГБ или документ до 50 МБ. Проверьте, что файл не пустой.",
+  storage:
+    "Хранилище не приняло файл. Проверьте свободное место и соединение. Большую запись можно загрузить повторно с места остановки.",
+  incomplete: "Загружены не все части. Выберите этот же файл и продолжите.",
+  link: "Проверьте ссылку на YouTube, VK Видео, Rutube или Kinescope.",
+  auth: "Войдите в админку заново.",
+  admin: "Доступно только редактору.",
+  lesson: "Проверьте название и содержание урока.",
+};
+const readyForPreview = (lesson: Lesson) => lesson.playable || lesson.kind === "text";
+type Mode = "file" | "link" | "text" | "plan";
+type Props = { item: LibraryItem; lesson?: Lesson; onDone: () => void };
+type Media = { src?: string; embed?: string };
+
+export function LessonEditor({ item, lesson, onDone }: Props) {
+  const { items, reload } = useApp();
+  const [title, setTitle] = useState(lesson?.title || "");
+  const [description, setDescription] = useState(lesson?.description || "");
+  const [date, setDate] = useState(lesson?.releaseOn || "");
+  const [mode, setMode] = useState<Mode>(
+    lesson?.releaseOn && !readyForPreview(lesson)
+      ? "plan"
+      : lesson?.kind === "text"
+        ? "text"
+        : lesson?.external
+          ? "link"
+          : "file",
+  );
+  const [url, setUrl] = useState(""),
+    [file, setFile] = useState<File | null>(null);
+  const [media, setMedia] = useState<Media>({}),
+    [error, setError] = useState("");
+  const [transfer, setTransfer] = useState(""),
+    [busy, setBusy] = useState(""),
+    [percent, setPercent] = useState(0);
+  const [minutes, setMinutes] = useState(lesson?.duration ? String(Math.ceil(lesson.duration / 60)) : "");
+  const player = useRef<HTMLVideoElement>(null),
+    controller = useRef<AbortController | null>(null);
+  const ready = !!lesson && (lesson.playable || lesson.kind === "text");
+  const chapters = splitChapters(description);
+  const current = lesson?.playable && !file && !url.trim() && (mode === "link" || mode === "file");
+  const source = mode === "file" ? file : null;
+  const external = mode === "link" ? url.trim() : "";
+  const canSave =
+    title.trim() && (mode === "text" ? description.trim() : mode === "plan" || current || source || external);
+  useEffect(() => {
+    const abort = new AbortController();
+    const blob = source?.type.startsWith("video/") ? URL.createObjectURL(source) : "";
+    if (current) {
+      api("/api/community/video?id=" + lesson!.lessonId, { signal: abort.signal })
+        .then((r) => (r.ok ? r.json() : Promise.reject()))
+        .then((d) => {
+          if (!abort.signal.aborted) setMedia(d);
+        })
+        .catch(() => {
+          if (!abort.signal.aborted) setError("Не удалось открыть предпросмотр.");
+        });
+    } else if (blob) {
+      queueMicrotask(() => {
+        if (!abort.signal.aborted) setMedia({ src: blob });
+      });
+    }
+    return () => {
+      abort.abort();
+      if (blob) URL.revokeObjectURL(blob);
+    };
+  }, [source, current, lesson]);
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    if (!busy) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [busy]);
+  const choose = (f?: File) => {
+    if (!f) return;
+    setError("");
+    setMedia({});
+    setFile(f);
+    setMinutes("");
+    if (!title.trim()) setTitle(f.name.replace(/\.\w+$/, "").slice(0, 120));
+  };
+  const submit = async (operation: "save" | "hide" | "move") => {
+    if (busy) return;
+    if (operation === "hide" && !confirm("Скрыть урок из программы?")) return;
+    if (operation === "move" && !confirm("Перенести урок в конец выбранного блока? Сначала сохраните изменения урока."))
+      return;
+    const abort = new AbortController();
+    controller.current = abort;
+    setBusy("Сохранение");
+    setError("");
+    setPercent(0);
+    try {
+      const target = {
+        id: lesson?.lessonId,
+        post: item.messageId,
+        position: lesson?.position ?? item.lessons.length + 1,
+        title,
+        description,
+        release: mode === "plan" || (!ready && !source && !external && mode !== "text") ? date : "",
+        duration:
+          mode === "text"
+            ? null
+            : minutes
+              ? Number(minutes) === Math.ceil((lesson?.duration || 0) / 60) && !source
+                ? lesson?.duration
+                : Number(minutes) * 60
+              : null,
+      };
+      if (operation !== "save")
+        await adminCall("lesson.update", {
+          id: lesson?.lessonId,
+          ...(operation === "move" ? { post: Number(transfer) } : { hidden: true }),
+        });
+      else if (source) {
+        const path = await uploadLesson(source, abort.signal, (label, pct) => {
+          setBusy(label);
+          setPercent(pct);
+        });
+        abort.signal.throwIfAborted();
+        setBusy("Сохранение");
+        const length = player.current?.duration;
+        await adminCall("lesson.save", {
+          ...target,
+          path,
+          size: source.size,
+          type: source.type,
+          name: source.name,
+          duration: length && Number.isFinite(length) ? Math.round(length) : target.duration,
+        });
+      } else if (external) {
+        const url = /^[\w-]{8,40}$/.test(external) ? "https://kinescope.io/" + external : external;
+        await adminCall("lesson.save", { ...target, url });
+      } else {
+        const { post, position, ...details } = target;
+        const data = lesson?.lessonId ? details : { ...details, post, position };
+        await adminCall(lesson?.lessonId ? "lesson.update" : "lesson.plan", {
+          ...data,
+          ...(mode === "text" ? { kind: "text" } : {}),
+        });
+      }
+      await reload();
+      onDone();
+    } catch (e) {
+      setError(
+        abort.signal.aborted
+          ? "Загрузка на паузе. Нажмите «Продолжить» или выберите этот же файл позже."
+          : messages[(e as Error).message] || "Не удалось сохранить. Проверьте соединение и повторите.",
+      );
+    } finally {
+      setBusy("");
+    }
+  };
+  const seek = (at: number) => {
+    if (media.embed) setMedia({ embed: embedAt(media.embed, at) });
+    if (player.current) {
+      player.current.currentTime = at;
+      void player.current.play().catch(() => {});
+    }
+  };
+  const options: [Mode, string][] = [
+    ["file", "Файл"],
+    ["link", "Ссылка"],
+  ];
+  if (!lesson?.playable) options.push(["text", "Текст"]);
+  if (!ready) options.push(["plan", "План"]);
+  return (
+    <div className="lesson-editor">
+      <fieldset disabled={!!busy} className={m("stack")}>
+        <section className={m("panel stack")}>
+          <label className={m("f")}>
+            Название урока
+            <input
+              maxLength={120}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Например, Первые шаги"
+            />
+          </label>
+          <div className={m("chips")}>
+            {options.map(([k, label]) => (
+              <button
+                type="button"
+                className={m("pill")}
+                key={k}
+                aria-pressed={mode === k}
+                onClick={() => {
+                  if (mode === k) return;
+                  setMode(k);
+                  if (!current) setMedia({});
+                  setError("");
+                  setFile(null);
+                  setUrl("");
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {mode === "file" && (
+            <label
+              className="mn-upload"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (!busy) choose(e.dataTransfer.files[0]);
+              }}
+            >
+              <Ico n="add" />
+              <b>{file ? file.name : current ? "Выбрать замену" : "Выбрать или перетащить файл"}</b>
+              <small>{file ? (file.size / 1048576).toFixed(1) + " МБ" : "Видео до 64 ГБ · документы до 50 МБ"}</small>
+              <input
+                type="file"
+                aria-label="Выбрать файл"
+                onChange={(e) => {
+                  choose(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
+          {mode === "link" && (
+            <label className={m("f")}>
+              Ссылка на запись или ID Kinescope
+              <input
+                value={url}
+                onChange={(e) => {
+                  setMedia({});
+                  setUrl(e.target.value);
+                }}
+                placeholder="https://…"
+              />
+              <small>YouTube, VK Видео, Rutube, Kinescope</small>
+            </label>
+          )}
+          {mode === "plan" && (
+            <label className={m("f")}>
+              Планируемая дата выхода
+              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <small>Дата появится в календаре. Сам урок откроется после добавления записи или текста.</small>
+            </label>
+          )}
+          {mode === "text" && <small>Участники сразу увидят текст без видеоплеера.</small>}
+          {current && <small>Запись уже добавлена. При сохранении без замены она останется на месте.</small>}
+          {mode !== "text" && (
+            <label className={m("f")}>
+              Длительность, мин
+              <input
+                type="number"
+                min={0}
+                max={1440}
+                inputMode="numeric"
+                value={minutes}
+                onChange={(e) => setMinutes(e.target.value)}
+                placeholder="Определится по видео"
+              />
+            </label>
+          )}
+        </section>
+        <section className={m("panel stack")}>
+          <label className={m("f")}>
+            {mode === "text" ? "Текст урока" : "Что будет в уроке и таймкоды"}
+            <textarea
+              rows={7}
+              value={description}
+              maxLength={8000}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={"Коротко о содержании урока\n\n00:00 Вступление\n02:05 История денег"}
+            />
+          </label>
+          <small>
+            {description.length} / 8000 · Таймкодов найдено {chapters.chapters.length}
+          </small>
+        </section>
+        <section className={m("panel stack")}>
+          <h2>Предпросмотр</h2>
+          <b>{title || "Название урока"}</b>
+          {media.src && (current ? lesson?.kind === "document" : false) ? (
+            <a href={media.src} target="_blank" rel="noreferrer">
+              Открыть файл
+            </a>
+          ) : media.src ? (
+            <video
+              ref={player}
+              src={media.src}
+              controls
+              playsInline
+              preload="metadata"
+              onLoadedMetadata={(e) => {
+                const s = e.currentTarget.duration;
+                if (source && Number.isFinite(s)) setMinutes(String(Math.ceil(s / 60)));
+              }}
+            />
+          ) : media.embed ? (
+            <iframe title="Запись" src={media.embed} allowFullScreen />
+          ) : external ? (
+            <small>Плеер по ссылке станет доступен после сохранения.</small>
+          ) : null}
+          <Prose text={chapters.text} />
+          {chapters.chapters.map((c, i) => (
+            <button
+              key={i}
+              className={m("item")}
+              disabled={!media.embed && (!media.src || (current && lesson?.kind === "document"))}
+              onClick={() => seek(c.at)}
+            >
+              <b>{c.label}</b>
+              <span style={{ flex: 1 }}>{c.title}</span>
+            </button>
+          ))}
+        </section>
+        {lesson?.lessonId && (
+          <details className={m("panel")}>
+            <summary>Перенос и видимость</summary>
+            <label className={m("f")}>
+              Перенести в другой блок
+              <select value={transfer} onChange={(e) => setTransfer(e.target.value)}>
+                <option value="">Выберите блок</option>
+                {items
+                  .filter((i) => i.id !== item.id)
+                  .map((i) => (
+                    <option key={i.id} value={i.messageId}>
+                      {i.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            {transfer && (
+              <button className={m("pill")} onClick={() => submit("move")}>
+                Перенести
+              </button>
+            )}
+            <button className={m("link")} onClick={() => submit("hide")}>
+              Скрыть урок
+            </button>
+          </details>
+        )}
+      </fieldset>
+      <div className="mn-save">
+        {error && (
+          <small className={m("err")} role="alert">
+            {error}
+          </small>
+        )}
+        {busy && busy !== "Сохранение" && (
+          <div className={m("bar")}>
+            <progress value={percent} max={100} />
+            <button className={m("pill")} onClick={() => controller.current?.abort()}>
+              Пауза
+            </button>
+          </div>
+        )}
+        <div className={m("btns")}>
+          <button
+            className={m("pill")}
+            disabled={!!busy}
+            onClick={() => {
+              if (confirm("Закрыть без сохранения?")) onDone();
+            }}
+          >
+            Назад
+          </button>
+          <button className={m("main")} disabled={!!busy || !canSave} onClick={() => submit("save")}>
+            {busy
+              ? busy === "Сохранение"
+                ? "Сохраняем…"
+                : busy + " " + percent + "%"
+              : error && source
+                ? "Продолжить"
+                : source
+                  ? "Загрузить и сохранить"
+                  : mode === "plan"
+                    ? "Запланировать"
+                    : "Сохранить"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -7,6 +7,12 @@ import { MONTHS, monthNo, STATUS, type Month } from "@/lib/community";
 export const m = (names: string) => names.split(" ").filter(Boolean).map((n) => `m-${n}`).join(" ");
 
 const ICONS = {
+  chart: <path d="M5 19v-7m7 7V4m7 15V9"/>,
+  rank: <path d="M3 17 10 10l4 4 7-9m-7 0h7v7"/>,
+  play: <><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></>,
+  archive: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>,
+  refresh: <path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/>,
+
   home: <path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" />,
   calendar: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M8 3v4M16 3v4" /></>,
   materials: <path d="M5 4h4v16H5zM10 4h4v16h-4zM15 5l3.5-1 3 15-3.5 1z" />,

@@ -30,7 +30,8 @@ function Review({ n, i, busy, act }: { n: NewsPost; i: number; busy: boolean; ac
   );
 }
 
-export function News() {
+export function News({ panel = false }: { panel?: boolean }) {
+  const Container = panel ? "section" : "main";
   const { community, editProfile } = useApp();
   const { data, failed, load, send } = useCommunityData<NewsState>("news");
   const [open, setOpen] = useState(false), [text, setText] = useState(""), [asked, setAsked] = useState(0);
@@ -45,10 +46,11 @@ export function News() {
   const feed = list.filter((n) => n.status === "published");
 
   return (
-    <main className={`${m("view")} read`}>
-      <h1 className={m("big")} style={{ fontSize: 36 }}>Новости<b>комьюнити</b></h1>
+    <Container className={panel ? "mn-news" : `${m("view")} read`}>
+      {!panel && <h1 className={m("big")} style={{ fontSize: 36 }}>Новости<b>комьюнити</b></h1>}
       {!data && (failed ? <LoadFailed onRetry={load} /> : <p className={m("panel")}>Загружаем…</p>)}
-      {data && !open && (
+      {panel && !community.state.profile && <small>Чтобы публиковать новости, заполните анкету в миниаппе.</small>}
+      {data && !open && (!panel || community.state.profile) && (
         <button className={m("main")} style={{ gap: 9 }} onClick={() => { if (!community.state.profile) return editProfile(); setSent(false); setOpen(true); }}>
           <Ico n="add" size={20} />{admin ? "Опубликовать новость" : "Предложить новость"}
         </button>
@@ -96,6 +98,6 @@ export function News() {
           )}
         </article>
       ))}
-    </main>
+    </Container>
   );
 }

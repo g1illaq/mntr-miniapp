@@ -1,3 +1,4 @@
+import "./panel.css";
 import type { Metadata } from "next";
 import { Panel } from "@/components/app/Panel";
 

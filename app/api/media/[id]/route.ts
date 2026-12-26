@@ -1,3 +1,5 @@
+import { splitSize } from "@/lib/parts";
+import { playParts } from "@/lib/part-stream";
 import { getServiceClient } from "@/lib/supabase";
 import { mediaAllowed } from "@/lib/video";
 
@@ -10,9 +12,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!mediaAllowed(Number(id), new URL(req.url).searchParams)) return new Response("Ссылка устарела", { status: 403 });
   const { data: lesson } = await getServiceClient()
     .from("lessons")
-    .select("file_id, mime_type")
+    .select("file_id, mime_type, storage_path, hidden")
     .eq("id", Number(id))
     .single();
+  if (lesson?.hidden) return new Response(null, { status: 404 });
+  if (lesson?.storage_path && splitSize(lesson.storage_path)) return playParts(req, lesson.storage_path, lesson.mime_type);
   if (!lesson?.file_id) return new Response("Урок не найден", { status: 404 });
 
   const token = process.env.BOT_TOKEN!;

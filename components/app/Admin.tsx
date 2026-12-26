@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
 import { TOPICS, type Topic } from "@/lib/community";
-import type { Lesson, LibraryItem } from "@/lib/types";
-import { splitChapters } from "@/lib/watch";
+import type { LibraryItem } from "@/lib/types";
+import { LessonEditor } from "./LessonEditor";
+import { adminCall as call } from "@/lib/lesson-upload";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
 import { pendingLesson } from "./LessonView";
@@ -14,43 +15,12 @@ import { EventsAdmin } from "./EventsAdmin";
 const ERRORS: Record<string, string> = {
   auth: "Откройте приложение из бота заново",
   admin: "Управлять материалами может только команда",
-  size: "Файл больше 50 МБ. Загрузите видео на YouTube, VK Видео, Rutube или Kinescope и вставьте ссылку",
+
   link: "Эту ссылку не узнаём. Подойдут YouTube, VK Видео, Rutube и Kinescope",
   fields: "Заполните название и тему",
   lesson: "Напишите название урока, а для текстового урока ещё и текст",
 };
 const say = (e: unknown) => (e instanceof Error && ERRORS[e.message]) || (e instanceof Error && /[а-я]/i.test(e.message) ? e.message : "Не получилось сохранить. Попробуйте ещё раз");
-
-async function call<T = unknown>(action: string, data: Record<string, unknown>): Promise<T> {
-  const r = await api("/api/community/admin", { method: "POST", body: JSON.stringify({ action, ...data }) });
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.error);
-  return d;
-}
-
-const duration = (file: File) =>
-  new Promise<number>((done) => {
-    if (!file.type.startsWith("video/")) return done(0);
-    const v = document.createElement("video"), url = URL.createObjectURL(file);
-    const end = (n: number) => { URL.revokeObjectURL(url); done(n); };
-    v.preload = "metadata";
-    v.onloadedmetadata = () => end(Number.isFinite(v.duration) ? v.duration : 0);
-    v.onerror = () => end(0);
-    setTimeout(() => end(0), 5000);
-    v.src = url;
-  });
-
-// Через XMLHttpRequest, потому что fetch не показывает ход отправки
-const put = (url: string, file: File, onStep: (p: number) => void) =>
-  new Promise<void>((ok, bad) => {
-    const x = new XMLHttpRequest();
-    x.open("PUT", url);
-    x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-    x.upload.onprogress = (e) => e.lengthComputable && onStep(Math.round((e.loaded / e.total) * 100));
-    x.onload = () => (x.status < 300 ? ok() : bad(new Error("Файл не загрузился. Попробуйте ещё раз")));
-    x.onerror = () => bad(new Error("Связь прервалась. Попробуйте ещё раз"));
-    x.send(file);
-  });
 
 function TopicSelect({ value, onChange }: { value: string; onChange: (t: string) => void }) {
   return (
@@ -197,10 +167,10 @@ function Manage({ item }: { item: LibraryItem }) {
               <span><b>{l.position}. {l.title}</b><small>{l.kind === "text" ? "Текст" : pendingLesson(l) ? (l.kind === "document" ? "Нет файла" : "Нет видео") : l.kind === "document" ? "Файл загружен" : "Видео в приложении"}</small></span>
               <Ico n={pendingLesson(l) ? "next" : "ok"} size={20} />
             </button>
-            {open === l.key && <LessonForm item={item} lesson={l} onDone={() => setOpen(null)} run={run} />}
+            {open === l.key && <LessonEditor item={item} lesson={l} onDone={() => setOpen(null)} />}
           </div>
         ))}
-        {open === "new" ? <LessonForm item={item} onDone={() => setOpen(null)} run={run} /> : <button className={m("main")} style={{ marginTop: 14 }} onClick={() => setOpen("new")}>Добавить урок</button>}
+        {open === "new" ? <LessonEditor item={item} onDone={() => setOpen(null)} /> : <button className={m("main")} style={{ marginTop: 14 }} onClick={() => setOpen("new")}>Добавить урок</button>}
       </section>
       <button className={m("link")} onClick={async () => { if (await run(() => call("post.update", { id: item.id, hidden: true }))) pop(); }}>Скрыть материал</button>
     </>
@@ -235,70 +205,25 @@ function BlockForm({ item, run }: { item: LibraryItem; run: (fn: () => Promise<u
   );
 }
 
-function LessonForm({ item, lesson, onDone, run }: { item: LibraryItem; lesson?: Lesson; onDone: () => void; run: (fn: () => Promise<unknown>) => Promise<boolean> }) {
-  const { items } = useApp();
-  const [title, setTitle] = useState(lesson?.title || ""), [url, setUrl] = useState("");
-  const [description, setDescription] = useState(lesson?.description || ""), [release, setRelease] = useState(lesson?.releaseOn || "");
-  const [state, setState] = useState(""), [error, setError] = useState("");
-  const file = useRef<HTMLInputElement>(null);
-  const target = { id: lesson?.lessonId, post: item.messageId, position: lesson?.position ?? item.lessons.length + 1, title, description, release };
-  const ready = !!lesson && (lesson.playable || lesson.kind === "text"); // урок уже можно открыть
-  const codes = splitChapters(description).chapters.length;
-  const changed = !lesson || title.trim() !== lesson.title || description.trim() !== (lesson.description || "").trim() || release !== (lesson.releaseOn || "");
-  const saveText = (kind?: "text") => act("Сохраняем…", () => call(lesson?.lessonId ? "lesson.update" : "lesson.plan", lesson?.lessonId ? { id: lesson.lessonId, title, description, release } : { ...target, kind }));
-
-  const act = async (label: string, fn: () => Promise<unknown>) => {
-    setError(""); setState(label);
-    try { await fn(); await run(async () => {}); onDone(); } catch (e) { setError(say(e)); } finally { setState(""); }
-  };
-  const upload = (f: File) => act("Готовим файл…", async () => {
-    const { path, url: to } = await call<{ path: string; url: string }>("lesson.upload", { name: f.name, size: f.size });
-    const sec = await duration(f);
-    await put(to, f, (p) => setState(p < 100 ? `Загружаем: ${p}%` : "Сохраняем…"));
-    await call("lesson.save", { ...target, title: title || f.name.replace(/\.\w+$/, ""), path, type: f.type, name: f.name, size: f.size, duration: sec });
-  });
-
-  return (
-    <div className={m("form")} style={{ display: "flex", flexDirection: "column", gap: 12, padding: "14px 0" }}>
-      <label className={m("f")}>Название урока<input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
-      <label className={m("f")}>Описание и тайм-коды<textarea value={description} maxLength={8000} style={{ minHeight: 150 }} placeholder={"О чём урок\n\n00:00 Вступление\n02:05 История денег"} onChange={(e) => setDescription(e.target.value)} />
-        <small>{codes ? `Нашли тайм-коды: ${codes}. Участник нажмёт и попадёт на это место в видео` : "Тайм-код это строка, которая начинается со времени: 02:05 История денег"}</small>
-      </label>
-      {!ready && <label className={m("f")}>Когда выйдет<input type="date" value={release} onChange={(e) => setRelease(e.target.value)} /><small>Дата появится у урока и в календаре. Пусто: будет «скоро»</small></label>}
-      {changed && <button className={m("pill")} disabled={!!state || !title.trim()} onClick={() => saveText()}>{lesson ? "Сохранить изменения" : "Запланировать без файла"}</button>}
-      {!lesson && description.trim() && <button className={m("pill")} disabled={!!state || !title.trim()} onClick={() => saveText("text")}>Добавить как текстовый урок</button>}
-      <input ref={file} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
-      <button className={m("main")} disabled={!!state} onClick={() => file.current?.click()}>{state || "Загрузить файл до 50 МБ"}</button>
-      <label className={m("f")}>Или ссылка на видео любой длины<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="YouTube, VK Видео, Rutube, Kinescope" /></label>
-      {url.trim() && <button className={m("pill")} disabled={!!state} onClick={() => act("Сохраняем…", () => call("lesson.save", { ...target, url }))}>Сохранить ссылку</button>}
-      {error && <small className={m("err")} role="alert">{error}</small>}
-      {lesson?.lessonId && (
-        <>
-          <label className={m("f")}>
-            Перенести в другой материал
-            <select value="" disabled={!!state} onChange={(e) => { const to = Number(e.target.value); act("Переносим…", () => call("lesson.update", { id: lesson.lessonId, post: to })); }}>
-              <option value="" disabled>Выберите материал</option>
-              {items.filter((i) => i.id !== item.id).map((i) => <option key={i.id} value={i.messageId}>{i.title}</option>)}
-            </select>
-          </label>
-          <button className={m("link")} disabled={!!state} onClick={() => act("Скрываем…", () => call("lesson.update", { id: lesson.lessonId, hidden: true }))}>Скрыть урок</button>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Hidden() {
+export function Hidden({ empty = false }: { empty?: boolean }) {
   const { reload } = useApp();
-  const [list, setList] = useState<{ id: number; title: string }[]>([]);
-  const load = useCallback(() => api("/api/community/admin").then((r) => (r.ok ? r.json() : { hidden: [] })).then((d) => setList(d.hidden)).catch(() => {}), []);
-  useEffect(() => { load(); }, [load]);
-  if (!list.length) return null;
+  const [list, setList] = useState<{ id: number; title: string }[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const r = await api("/api/community/admin");
+      if (!r.ok) throw new Error();
+      setList((await r.json()).hidden); setFailed(false);
+    } catch { setFailed(true); }
+  }, []);
+  useEffect(() => { const task = setTimeout(load, 0); return () => clearTimeout(task); }, [load]);
+  if (failed) return <button className={m("pill")} onClick={load}>Не удалось загрузить архив. Повторить</button>;
+  if (!list || !list.length) return empty ? <section className={m("panel")}>{list ? "Скрытых блоков нет" : "Загружаем…"}</section> : null;
   return (
     <section className={m("panel")}>
       <h2>Скрытые</h2>
       {list.map((p) => (
-        <button key={p.id} className={m("item")} onClick={() => call("post.update", { id: p.id, hidden: false }).then(() => Promise.all([load(), reload()])).catch(() => {})}>
+        <button key={p.id} className={m("item")} onClick={() => { if (confirm("Вернуть блок в программу?")) void call("post.update", { id: p.id, hidden: false }).then(() => Promise.all([load(), reload()])).catch(() => setFailed(true)); }}>
           <span><b>{p.title}</b><small>Нажмите, чтобы вернуть</small></span>
         </button>
       ))}

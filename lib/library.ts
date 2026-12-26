@@ -20,6 +20,7 @@ interface PostRow {
   hashtags: string[] | null;
   published_at: string;
   hidden?: boolean | null;
+  next_only?: boolean;
   topic?: string | null;
   from_chat?: boolean | null;
   title_own?: string | null;
@@ -214,6 +215,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
 
 // Служебные посты (закреп с кнопкой приложения и т.п.) в библиотеку не попадают
 function isService(p: PostRow): boolean {
+  if (p.next_only) return !!p.hidden;
   const c = p.caption || "";
   return !!p.hidden || c.trim().length < 12 || /mntrcomm_bot\/mntr|мини-?прил/i.test(c);
 }
