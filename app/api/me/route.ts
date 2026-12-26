@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { userFromRequest } from "@/lib/auth";
 import { canPass, NOTE_MIN } from "@/lib/gamification";
+import { cleanRanges, joinRanges } from "@/lib/watch";
 import { loadLibrary } from "@/lib/library";
 import type { LessonState } from "@/lib/types";
 
@@ -25,6 +26,7 @@ export async function GET(req: Request) {
       completedAt: r.completed_at,
       positionSec: r.position_sec || 0,
       note: r.note,
+      watched: r.watched ?? undefined,
     };
   }
   const posts: Record<string, string> = {};
@@ -53,17 +55,18 @@ export async function POST(req: Request) {
   if (body.type === "lesson") {
     if (!body.state) {
       // Дату первого прохождения оставляем: иначе урок можно отменить и получить баллы заново в другом месяце
-      const res = await db.from("lesson_progress").update({ status: "started", note: null, position_sec: 0 }).eq("user_id", user.id).eq("lesson_key", body.key);
+      const res = await db.from("lesson_progress").update({ status: "started", note: null, position_sec: 0, watched: [] }).eq("user_id", user.id).eq("lesson_key", body.key);
       return NextResponse.json({ ok: !res.error });
     }
     const s = body.state;
-    const old = await db.from("lesson_progress").select("status, completed_at, note_at").eq("user_id", user.id).eq("lesson_key", body.key).maybeSingle();
+    const old = await db.from("lesson_progress").select("status, completed_at, note_at, watched").eq("user_id", user.id).eq("lesson_key", body.key).maybeSingle();
     if (old.error) return NextResponse.json({ ok: false }, { status: 503 });
     const now = new Date().toISOString(), note = typeof s.note === "string" ? s.note.trim().slice(0, 4000) || null : null;
+    const watched = joinRanges(old.data?.watched, cleanRanges(s.watched));
     const passed = old.data?.status === "completed"; // снять отметку можно только кнопкой «Отменить», не опоздавшим сохранением
     if (s.status === "completed" && !passed) {
       const lesson = (await loadLibrary()).flatMap((i) => i.lessons).find((l) => l.key === body.key);
-      if (!lesson || !canPass(lesson, { positionSec: s.positionSec, note })) return NextResponse.json({ ok: false, error: "watch" }, { status: 400 });
+      if (!lesson || !canPass(lesson, { watched, note })) return NextResponse.json({ ok: false, error: "watch" }, { status: 400 });
     }
     const res = await db.from("lesson_progress").upsert(
       {
@@ -72,6 +75,7 @@ export async function POST(req: Request) {
         post_message_id: body.postMessageId,
         status: passed ? "completed" : s.status,
         position_sec: Math.round(s.positionSec || 0),
+        watched,
         note,
         // Даты, по которым считается рейтинг, ставит сервер
         note_at: old.data?.note_at ?? ((note?.length ?? 0) >= NOTE_MIN ? now : null),

@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import type { Lesson, LibraryItem, LessonState, ProgressState } from "@/lib/types";
 import type { Achievement, Activity } from "@/lib/gamification";
-import type { Topic } from "@/lib/community";
+import type { GoalPlan, Topic } from "@/lib/community";
 import type { Community } from "@/lib/community-client";
 
 export type Tab = "home" | "calendar" | "materials" | "people" | "me";
@@ -11,8 +11,9 @@ export type Route =
   | { type: "item"; id: number }
   | { type: "lesson"; id: number; key: string }
   | { type: "notes" | "library" | "path" | "mine" | "remove" | "rating" | "sprint" | "about" }
+  | { type: "goal"; step?: number }
   | { type: "topic"; key: Topic }
-  | { type: "admin"; post?: number; topic?: Topic }
+  | { type: "admin"; post?: number; topic?: Topic; member?: number }
   | { type: "person"; id: number };
 export interface LibraryFilter { kind: string; status: string; query: string }
 
@@ -43,7 +44,7 @@ export interface AppCtx {
   toggleSaved: (id: number) => void;
   community: Community;
   markPractice: (month: string, week: number, done: boolean) => void;
-  setGoal: (month: string, text: string) => Promise<boolean>; // false: не сохранилось
+  setGoal: (month: string, text: string, plan?: GoalPlan) => Promise<boolean>; // false: не сохранилось
   editProfile: () => void;
   removeProfile: () => void;
   openCalendar: (day?: string) => void;

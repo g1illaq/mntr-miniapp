@@ -1,7 +1,7 @@
 // Общее для сервера и экранов: содержание года, анкета и правила статусов
 
 export interface Month { id: string; theme: string; practices: string[] }
-export interface CommunityEvent { date: string; time: string; type: string; title: string; note: string; url: string; call: boolean } // call: общий созвон, в календаре красный
+export interface CommunityEvent { id: number; date: string; time: string; type: string; title: string; note: string; url: string; call: boolean } // call: общий созвон, в календаре красный
 
 export interface MemberProfile {
   name: string; city: string; job: string; project: string;
@@ -17,6 +17,7 @@ export interface CommunityState {
   profile: MemberProfile | null;
   done: Record<string, number[]>;   // месяц → номера закрытых недель
   goals: Record<string, string>;    // месяц → личная цель
+  plans: Record<string, GoalPlan>;  // месяц → разбор цели на задачи
   level: number;                    // 0 — анкеты нет, дальше по STATUS
 }
 
@@ -49,7 +50,7 @@ const TAG_TOPIC: [string, Topic][] = [
 export const topicOf = (saved: string | null | undefined, tags: string[]): Topic | null =>
   isTopic(saved) ? saved : TAG_TOPIC.find(([tag]) => tags.includes(tag))?.[1] ?? null;
 
-/* ── Содержание года: темы, практики и события правятся здесь ────── */
+/* ── Содержание года: темы и практики правятся здесь ────── */
 const JANUARY = ["Запишите одну цель на месяц", "Уберите одно лишнее дело", "Держите режим семь дней", "Расскажите о результате в чате"];
 
 export const CONTENT_MONTHS: Month[] = Array.from({ length: 12 }, (_, i) => ({
@@ -59,17 +60,8 @@ export const CONTENT_MONTHS: Month[] = Array.from({ length: 12 }, (_, i) => ({
 }));
 
 export const CALL = "Общий созвон";
-const event = (date: string, type: string, title: string, note: string, time = "", url = ""): CommunityEvent => ({ date, time, type, title, note, url, call: type === CALL });
-export const CONTENT_EVENTS: CommunityEvent[] = [
-  event("2027-01-07", "Анонс", "Открытие месяца", "Тема и практика января"),
-  event("2027-01-14", "Эфир", "Разбор кейсов", "Спикер уточняется"),
-  event("2027-01-19", "Урок", "Урок о мышлении", "Появится в материалах"),
-  event("2027-01-22", "Урок", "Разбор книги", "Книга уточняется"),
-  event("2027-01-28", CALL, "Созвон комьюнити", "Итоги месяца и вопросы"),
-  event("2027-02-01", "Спринт", "Старт спринта", "21 день: план с 9:00 до 10:00, отчёт с 21:00 до 22:00"),
-  event("2027-02-20", CALL, "Созвон комьюнити", "Советы и вопросы участников"),
-  event("2027-02-21", "Спринт", "Финал спринта", "Подводим итоги трёх недель"),
-];
+// События живут в базе, их правят в админке. Дни выхода уроков календарь добавляет сам
+export const EVENT_TYPES = [CALL, "Эфир", "Урок", "Анонс", "Спринт"] as const;
 
 // Обложка раздела «Материалы». Кнопка открывает курс из библиотеки, в названии которого есть слово course
 export const FEATURED = { label: "Курс по криптовалюте, 10 уроков", title: "Механика работы биткоина на пальцах", course: "криптовалют" };
@@ -135,6 +127,34 @@ export const CHATS = [
 ] as const;
 export type ChatLinks = Record<string, string>;
 export const GOAL_MAX = 160;
+// Цель раскладывают по шагам: результат, как проверить и к какому числу, задачи по неделям
+export interface GoalTask { text: string; week: number; done: boolean } // week: 0–3
+export interface GoalPlan { measure: string; by: string; tasks: GoalTask[] }
+export const GOAL_TASKS = { max: 20, length: 120 };
+
+/* ── Аналитика в админке ─────────────────────────────────────────── */
+export interface LessonPlace { title: string; item: string; position: number; share: number; at: string } // share: просмотрено, %
+export interface MemberStat {
+  id: number; name: string; photo: string; job: string; username: string; team: boolean; level: number; joined: string;
+  last: string | null; lessons: number; notes: number; points: number; month: number;
+  stopped: LessonPlace | null; goal: string; tasks: [number, number]; // где остановился, цель на этот месяц и сколько задач сделано из всех
+}
+export interface MemberDetails extends MemberStat {
+  profile: MemberProfile; goals: Record<string, string>; plans: Record<string, GoalPlan>; practices: Record<string, number[]>;
+  months: { month: string; points: number }[];
+  courses: { title: string; done: number; total: number }[];
+  open: LessonPlace[]; done: LessonPlace[]; written: (LessonPlace & { text: string })[];
+  questions: { date: string; text: string }[];
+  sprints: { title: string; goal: string; weeks: string[]; outcome: Outcome | null; points: number; days: SprintDay[] }[];
+}
+export interface StatsState {
+  members: MemberStat[]; active7: number; active30: number;
+  lessons: number; notes: number; questions: number; goals: number;
+  weeks: number[];
+  courses: { title: string; learners: number; started: number; done: number }[];
+  stuck: { title: string; item: string; people: number }[];
+  sprint: { title: string; start: string; running: boolean; people: number; plans: number; reports: number } | null;
+}
 
 /* ── Варианты ответов анкеты ─────────────────────────────────────── */
 export const SPHERES = ["Бизнес", "Маркетинг", "Финансы", "IT и ИИ", "Здоровье", "Другое"];
@@ -154,6 +174,11 @@ export const monthNo = (id: string) => Number(id.slice(5, 7));
 export const humanDate = (d: string) => `${Number(d.slice(8))} ${MONTHS_OF[monthNo(d) - 1]}`;
 // Неделя практик открывается 1, 8, 15 и 22 числа
 export const opensOn = (month: string, week: number) => `${month}-${String(week * 7 + 1).padStart(2, "0")}`;
+
+export const monthEnd = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), monthNo(month), 0)).toISOString().slice(0, 10);
+// Недели месяца для задач: 1–7, 8–14, 15–21 и всё остальное
+export const goalWeeks = (month: string) => [1, 8, 15, 22].map((d, i) => `${d}–${i < 3 ? d + 6 : Number(monthEnd(month).slice(8))} ${MONTHS_OF[monthNo(month) - 1]}`);
+export const goalWeek = (month: string, today: string) => (today < month ? 0 : Math.min(3, Math.floor((Number(today.slice(8)) - 1) / 7)));
 
 export function currentMonth(today: string): Month {
   const id = today.slice(0, 7), ms = CONTENT_MONTHS;

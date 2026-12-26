@@ -292,7 +292,7 @@ function Body({ s, send }: { s: Live; send: Send }) {
           [`Каждые ${STREAK_DAYS} полных дня подряд`, SPRINT_XP.streak], ["Цель спринта достигнута", SPRINT_XP.goal],
         ] as const).map(([t, v]) => <div key={t} className={m("bar")}><span style={{ fontSize: 15 }}>{t}</span><b style={{ flex: "none" }}>+{points(v)}</b></div>)}
         <small>Время московское. Не заполнили вовремя: блок закрывается и баллов не даёт. Записаться можно в первые {JOIN_DAYS} дня. Бот напомнит, когда откроются план и отчёт.</small>
-        <small>{SPRINT_GIFT.title}: {SPRINT_GIFT.note.toLowerCase()}. Участники видят ваше имя и баллы, цель, планы и отчёты видите только вы.</small>
+        <small>{SPRINT_GIFT.title}: {SPRINT_GIFT.note.toLowerCase()}. Участники видят ваше имя и баллы, а цель, планы и отчёты только команда MNTR.</small>
       </section>
     </>
   );

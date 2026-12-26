@@ -11,7 +11,7 @@ export function NotesView() {
     .filter((g) => g.notes.length);
 
   return (
-    <div className="push">
+    <div className="push read">
       <TopBar />
       <div style={{ padding: "0 20px 48px" }}>
         <h1 className="t-h1" style={{ marginTop: 8 }}>Мои заметки</h1>

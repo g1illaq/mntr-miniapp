@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { haptic } from "@/lib/client";
 import { courseProgress, plural } from "@/lib/gamification";
-import { CONTENT_EVENTS, currentMonth, doneIn, GOAL_MAX, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
+import { useEvents } from "@/lib/community-client";
+import { currentMonth, doneIn, GOAL_MAX, goalWeek, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
 import { useApp } from "./ctx";
+import { GoalBar, GoalTasks } from "./Goal";
 import { SprintCard } from "./Sprint";
 import { Avatar, Gauge, Ico, m } from "./dawn";
 
@@ -41,36 +42,37 @@ function PracticeCard() {
 }
 
 function GoalCard() {
-  const { community, setGoal } = useApp();
-  const { today, goals, profile } = community.state;
-  const month = currentMonth(today), goal = goals[month.id] || "";
-  const [text, setText] = useState<string | null>(null), [busy, setBusy] = useState(false);
+  const { community, setGoal, push } = useApp();
+  const { today, goals, plans, profile } = community.state;
+  const month = currentMonth(today), goal = goals[month.id] || "", plan = plans[month.id];
+  const [text, setText] = useState(""), [busy, setBusy] = useState(false);
   if (!profile) return null;
   const title = `Моя цель на ${MONTHS[monthNo(month.id) - 1].toLowerCase()}`;
   const save = async () => {
     setBusy(true);
-    if (await setGoal(month.id, text || "")) setText(null);
+    if (await setGoal(month.id, text)) push({ type: "goal", step: 1 }); // записали цель, сразу раскладываем
     setBusy(false);
   };
-  if (goal && text === null) {
+  if (goal) {
+    const week = goalWeek(month.id, today), some = plan?.tasks.some((t) => t.week === week);
     return (
       <section className={m("panel goal-card")}>
-        <div className={m("bar")}><small>{title}</small><button onClick={() => { haptic("light"); setText(goal); }}>Изменить</button></div>
-        <h2>{goal}</h2>
+        <button style={{ width: "100%" }} onClick={() => push({ type: "goal" })}>
+          <small>{title}</small>
+          <h2>{goal}</h2>
+          {plan && plan.tasks.length > 0 && <GoalBar plan={plan} />}
+        </button>
+        {some && <div style={{ marginTop: 8 }}><small>Задачи этой недели</small><GoalTasks only={week} /></div>}
+        <button className={m(plan?.tasks.length ? "link" : "main")} style={{ marginTop: plan?.tasks.length ? 4 : 14, marginBottom: plan?.tasks.length ? -8 : 0 }} onClick={() => push({ type: "goal" })}>{plan?.tasks.length ? "Весь план" : "Разложить на задачи"}</button>
       </section>
     );
   }
   return (
     <section className={m("panel")}>
       <label className={m("f")}>{title}
-        <input value={text || ""} maxLength={GOAL_MAX} placeholder="К чему придёте к концу месяца" onChange={(e) => setText(e.target.value)} />
+        <input value={text} maxLength={GOAL_MAX} placeholder="К чему придёте к концу месяца" onChange={(e) => setText(e.target.value)} />
       </label>
-      {(goal || text?.trim()) && (
-        <div className={m("btns")} style={{ marginTop: 12 }}>
-          {goal && <button className={m("pill")} onClick={() => setText(null)}>Отмена</button>}
-          <button className={m("main")} disabled={busy || !text?.trim()} onClick={save}>{busy ? "Сохраняем…" : "Записать цель"}</button>
-        </div>
-      )}
+      {text.trim() && <button className={m("main")} style={{ marginTop: 12 }} disabled={busy} onClick={save}>{busy ? "Сохраняем…" : "Записать и разложить на задачи"}</button>}
     </section>
   );
 }
@@ -102,10 +104,10 @@ function Summary() {
 }
 
 export function Home() {
-  const { community, setTab, openCalendar, push } = useApp();
+  const { community, items, setTab, openCalendar, push } = useApp();
   const { today } = community.state;
   const month = currentMonth(today);
-  const next = CONTENT_EVENTS.filter((e) => e.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const next = useEvents(items).find((e) => e.date >= today);
   const some = (community.people || []).slice(0, 3);
 
   return (
@@ -125,7 +127,7 @@ export function Home() {
           {next ? (
             <>
               <span className={m("num")}>{Number(next.date.slice(8))}<em>{MONTHS_OF[monthNo(next.date) - 1]}</em></span>
-              <span><b>{next.title}</b><small>{[next.type, next.time].filter(Boolean).join(", ")}</small></span>
+              <span><b className="clamp-3">{next.title}</b><small>{[next.type, next.time].filter(Boolean).join(", ")}</small></span>
             </>
           ) : (
             <><span className={m("num")}>0</span><span><b>Событий пока нет</b><small>Календарь</small></span></>

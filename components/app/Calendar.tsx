@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { openLink, haptic } from "@/lib/client";
-import { CONTENT_EVENTS, CONTENT_MONTHS, currentMonth, humanDate, MONTHS } from "@/lib/community";
+import { CONTENT_MONTHS, currentMonth, humanDate, MONTHS } from "@/lib/community";
+import { useEvents } from "@/lib/community-client";
 import { useApp } from "./ctx";
 import { CallCard } from "./Calls";
 import { Ico, m, MonthPic } from "./dawn";
 
 export function Calendar({ start }: { start?: string }) {
-  const { community, push } = useApp();
+  const { community, items, push } = useApp();
+  const all = useEvents(items);
   const { today } = community.state;
   const [id, setId] = useState(() => {
     const wanted = start?.slice(0, 7);
@@ -19,10 +21,10 @@ export function Calendar({ start }: { start?: string }) {
   const k = CONTENT_MONTHS.findIndex((x) => x.id === id), month = CONTENT_MONTHS[k];
   const [year, mo] = id.split("-").map(Number);
   const days = new Date(year, mo, 0).getDate(), pad = (new Date(year, mo - 1, 1).getDay() + 6) % 7;
-  const events = CONTENT_EVENTS.filter((e) => e.date.startsWith(id)).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const events = all.filter((e) => e.date.startsWith(id));
   const day = picked?.startsWith(id) ? picked : events.find((e) => e.date >= today)?.date || events[0]?.date || `${id}-01`;
   const chosen = events.filter((e) => e.date === day);
-  const calls = CONTENT_EVENTS.filter((e) => e.call && e.date >= today && !chosen.includes(e)).sort((a, b) => a.date.localeCompare(b.date));
+  const calls = all.filter((e) => e.call && e.date >= today && !chosen.includes(e));
   const ahead = CONTENT_MONTHS.slice(k + 1, k + 5);
 
   return (
@@ -50,8 +52,8 @@ export function Calendar({ start }: { start?: string }) {
         <p className={m("legend")}><span><i />Контент</span><span><i className={m("call")} />Общий созвон</span></p>
       </section>
 
-      {chosen.map((e) => e.call ? <CallCard key={e.title} call={e} open /> : (
-        <section key={e.title} className={m("event")}>
+      {chosen.map((e) => e.call ? <CallCard key={e.id} call={e} open /> : (
+        <section key={e.id} className={m("event")}>
           <span>{Number(day.slice(8))}</span>
           <div>
             <small className={m("kind")}>{[e.type, e.time].filter(Boolean).join(", ")}</small>
@@ -72,7 +74,7 @@ export function Calendar({ start }: { start?: string }) {
       {calls.length > 0 && (
         <>
           <h2 className={m("sub")}>Общие созвоны</h2>
-          {calls.map((e) => <CallCard key={e.date} call={e} />)}
+          {calls.map((e) => <CallCard key={e.id} call={e} />)}
         </>
       )}
 

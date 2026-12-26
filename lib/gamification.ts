@@ -1,4 +1,5 @@
-import type { Lesson, LibraryItem, ProgressState } from "@/lib/types";
+import type { Lesson, LessonState, LibraryItem, ProgressState } from "@/lib/types";
+import { covered, WATCH_ENOUGH, type Range } from "@/lib/watch";
 
 export const WEEK_GOAL = 3;
 
@@ -20,10 +21,33 @@ export function noteCounts(note: string | null | undefined, seen: Set<string>): 
   return true;
 }
 // Когда урок можно засчитать: видео из приложения досмотрено, у текста и файла записана мысль, по ссылке верим на слово
-export function canPass(l: Lesson, s: { positionSec?: number; note?: string | null }): boolean {
+export function canPass(l: Lesson, s: { watched?: Range[] | null; note?: string | null }): boolean {
   if (l.kind === "text" || (l.kind === "document" && l.playable)) return (s.note || "").trim().length >= NOTE_MIN;
   if (!l.playable) return false;
-  return l.external || !l.duration || (s.positionSec || 0) >= l.duration * 0.9;
+  return l.external || !l.duration || covered(s.watched) >= l.duration * 0.9; // длина файла и запись в базе могут чуть расходиться
+}
+// Раньше хранили только место остановки, и до него видео смотрели подряд
+export const seenOf = (s?: Pick<LessonState, "watched" | "positionSec">): Range[] => s?.watched ?? (s?.positionSec ? [[0, s.positionSec]] : []);
+// Какая часть урока пройдена, от 0 до 1: по ней закрашивается кольцо
+export function lessonShare(l: Lesson, s?: LessonState): number {
+  if (!s) return 0;
+  if (s.status === "completed") return 1;
+  return l.duration ? Math.min(WATCH_ENOUGH, covered(seenOf(s)) / l.duration) : 0;
+}
+export const readMin = (text: string) => Math.max(1, Math.round(text.length / 1100));
+// Сколько займёт материал. more: часть уроков ещё без длительности, поэтому «от»
+export function studyTime(items: LibraryItem[]): { sec: number; more: boolean } {
+  let sec = 0, more = false;
+  for (const i of items) {
+    if (i.studyMin) { sec += i.studyMin * 60; continue; }
+    if (!i.lessons.length) { if (isArticle(i)) sec += readMin(i.body) * 60; else more = true; }
+    for (const l of i.lessons) {
+      if (l.duration) sec += l.duration;
+      else if (l.kind === "text") sec += readMin(l.description || "") * 60;
+      else more = true;
+    }
+  }
+  return { sec, more };
 }
 export const isArticle = (i: LibraryItem) => !i.lessons.length && i.kind !== "course" && i.kind !== "collection";
 export const points = (n: number) => `${n} ${plural(n, "балл", "балла", "баллов")}`;

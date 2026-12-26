@@ -4,9 +4,12 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { api } from "@/lib/client";
 import { TOPICS, type Topic } from "@/lib/community";
 import type { Lesson, LibraryItem } from "@/lib/types";
+import { splitChapters } from "@/lib/watch";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
 import { pendingLesson } from "./LessonView";
+import { MemberStats, Stats } from "./Stats";
+import { EventsAdmin } from "./EventsAdmin";
 
 const ERRORS: Record<string, string> = {
   auth: "Откройте приложение из бота заново",
@@ -14,6 +17,7 @@ const ERRORS: Record<string, string> = {
   size: "Файл больше 50 МБ. Загрузите видео на YouTube, VK Видео, Rutube или Kinescope и вставьте ссылку",
   link: "Эту ссылку не узнаём. Подойдут YouTube, VK Видео, Rutube и Kinescope",
   fields: "Заполните название и тему",
+  lesson: "Напишите название урока, а для текстового урока ещё и текст",
 };
 const say = (e: unknown) => (e instanceof Error && ERRORS[e.message]) || (e instanceof Error && /[а-я]/i.test(e.message) ? e.message : "Не получилось сохранить. Попробуйте ещё раз");
 
@@ -60,18 +64,30 @@ function TopicSelect({ value, onChange }: { value: string; onChange: (t: string)
   );
 }
 
-export function AdminView({ post, topic }: { post?: number; topic?: Topic }) {
+export function AdminView({ post, topic, member }: { post?: number; topic?: Topic; member?: number }) {
   const { items, pop } = useApp();
   const item = items.find((i) => i.id === post);
   return (
-    <main className={m("view")}>
+    <main className={`${m("view")} read`}>
       <BackButton onClick={pop} />
-      {item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : topic ? <Create topic={topic} /> : <Hub />}
+      {member ? <MemberStats id={member} /> : item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : topic ? <Create topic={topic} /> : <Hub />}
     </main>
   );
 }
 
+const PARTS = [["stats", "Аналитика"], ["items", "Материалы"], ["events", "Календарь"]] as const;
 function Hub() {
+  const [part, setPart] = useState<(typeof PARTS)[number][0]>("stats");
+  return (
+    <>
+      <h1 className={m("big")} style={{ fontSize: 34 }}><b>Админка</b></h1>
+      <div className={m("seg")} role="group" aria-label="Раздел">{PARTS.map(([k, t]) => <button key={k} aria-pressed={part === k} onClick={() => setPart(k)}>{t}</button>)}</div>
+      {part === "stats" ? <Stats /> : part === "items" ? <ItemsAdmin /> : <EventsAdmin />}
+    </>
+  );
+}
+
+function ItemsAdmin() {
   const { items, push, loading } = useApp();
   const [adding, setAdding] = useState(false);
   const list = items.map((i) => ({ item: i, missing: i.lessons.filter(pendingLesson).length })).sort((a, b) => b.missing - a.missing);
@@ -79,7 +95,6 @@ function Hub() {
   if (adding) return <Create />;
   return (
     <>
-      <h1 className={m("big")}>Управление<b>материалами</b></h1>
       <button className={m("main")} onClick={() => setAdding(true)}>Новый материал</button>
       <section className={m("panel")}>
         <h2>Все материалы</h2>
@@ -141,6 +156,7 @@ function Manage({ item }: { item: LibraryItem }) {
   return (
     <>
       <h1 style={{ fontSize: 28, lineHeight: 1.2, fontWeight: 600, overflowWrap: "anywhere" }}>{item.title}</h1>
+      <BlockForm item={item} run={run} />
       <section className={m("panel")}>
         <TopicSelect value={item.topic || ""} onChange={(t) => run(() => call("post.update", { id: item.id, topic: t }))} />
       </section>
@@ -165,12 +181,45 @@ function Manage({ item }: { item: LibraryItem }) {
   );
 }
 
+// Название, описание и время блока. Пост в канале при этом не меняется
+function BlockForm({ item, run }: { item: LibraryItem; run: (fn: () => Promise<unknown>) => Promise<boolean> }) {
+  const was = { title: item.title, summary: item.subtitle, text: item.body, minutes: item.studyMin ? String(item.studyMin) : "" };
+  const [open, setOpen] = useState(false), [v, setV] = useState(was), [busy, setBusy] = useState(false);
+  const changed = Object.fromEntries((Object.keys(was) as (keyof typeof was)[]).filter((k) => v[k].trim() !== was[k].trim()).map((k) => [k, v[k].trim()]));
+  if (!open) return <button className={m("pill")} onClick={() => { setV(was); setOpen(true); }}>Изменить название и описание</button>;
+  const save = async () => {
+    setBusy(true);
+    if (await run(() => call("post.update", { id: item.id, ...changed }))) setOpen(false);
+    setBusy(false);
+  };
+  return (
+    <section className={m("panel")}>
+      <h2>О блоке</h2>
+      <div className={m("stack")}>
+        <label className={m("f")}>Название<input value={v.title} maxLength={110} onChange={(e) => setV({ ...v, title: e.target.value })} /></label>
+        <label className={m("f")}>Коротко о блоке<textarea value={v.summary} maxLength={400} onChange={(e) => setV({ ...v, summary: e.target.value })} /></label>
+        <label className={m("f")}>Время на освоение, минут<input value={v.minutes} inputMode="numeric" placeholder="Пусто: считаем по урокам" onChange={(e) => setV({ ...v, minutes: e.target.value.replace(/\D/g, "") })} /></label>
+        <label className={m("f")}>Полный текст<textarea value={v.text} maxLength={20000} style={{ minHeight: 180 }} onChange={(e) => setV({ ...v, text: e.target.value })} /></label>
+        <div className={m("btns")}>
+          <button className={m("pill")} onClick={() => setOpen(false)}>Отмена</button>
+          <button className={m("main")} disabled={busy || !v.title.trim() || !Object.keys(changed).length} onClick={save}>{busy ? "Сохраняем…" : "Сохранить"}</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function LessonForm({ item, lesson, onDone, run }: { item: LibraryItem; lesson?: Lesson; onDone: () => void; run: (fn: () => Promise<unknown>) => Promise<boolean> }) {
   const { items } = useApp();
   const [title, setTitle] = useState(lesson?.title || ""), [url, setUrl] = useState("");
+  const [description, setDescription] = useState(lesson?.description || ""), [release, setRelease] = useState(lesson?.releaseOn || "");
   const [state, setState] = useState(""), [error, setError] = useState("");
   const file = useRef<HTMLInputElement>(null);
-  const target = { id: lesson?.lessonId, post: item.messageId, position: lesson?.position ?? item.lessons.length + 1, title };
+  const target = { id: lesson?.lessonId, post: item.messageId, position: lesson?.position ?? item.lessons.length + 1, title, description, release };
+  const ready = !!lesson && (lesson.playable || lesson.kind === "text"); // урок уже можно открыть
+  const codes = splitChapters(description).chapters.length;
+  const changed = !lesson || title.trim() !== lesson.title || description.trim() !== (lesson.description || "").trim() || release !== (lesson.releaseOn || "");
+  const saveText = (kind?: "text") => act("Сохраняем…", () => call(lesson?.lessonId ? "lesson.update" : "lesson.plan", lesson?.lessonId ? { id: lesson.lessonId, title, description, release } : { ...target, kind }));
 
   const act = async (label: string, fn: () => Promise<unknown>) => {
     setError(""); setState(label);
@@ -186,6 +235,12 @@ function LessonForm({ item, lesson, onDone, run }: { item: LibraryItem; lesson?:
   return (
     <div className={m("form")} style={{ display: "flex", flexDirection: "column", gap: 12, padding: "14px 0" }}>
       <label className={m("f")}>Название урока<input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} /></label>
+      <label className={m("f")}>Описание и тайм-коды<textarea value={description} maxLength={8000} style={{ minHeight: 150 }} placeholder={"О чём урок\n\n00:00 Вступление\n02:05 История денег"} onChange={(e) => setDescription(e.target.value)} />
+        <small>{codes ? `Нашли тайм-коды: ${codes}. Участник нажмёт и попадёт на это место в видео` : "Тайм-код это строка, которая начинается со времени: 02:05 История денег"}</small>
+      </label>
+      {!ready && <label className={m("f")}>Когда выйдет<input type="date" value={release} onChange={(e) => setRelease(e.target.value)} /><small>Дата появится у урока и в календаре. Пусто: будет «скоро»</small></label>}
+      {changed && <button className={m("pill")} disabled={!!state || !title.trim()} onClick={() => saveText()}>{lesson ? "Сохранить изменения" : "Запланировать без файла"}</button>}
+      {!lesson && description.trim() && <button className={m("pill")} disabled={!!state || !title.trim()} onClick={() => saveText("text")}>Добавить как текстовый урок</button>}
       <input ref={file} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
       <button className={m("main")} disabled={!!state} onClick={() => file.current?.click()}>{state || "Загрузить файл до 50 МБ"}</button>
       <label className={m("f")}>Или ссылка на видео любой длины<input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="YouTube, VK Видео, Rutube, Kinescope" /></label>
@@ -193,7 +248,6 @@ function LessonForm({ item, lesson, onDone, run }: { item: LibraryItem; lesson?:
       {error && <small className={m("err")} role="alert">{error}</small>}
       {lesson?.lessonId && (
         <>
-          {title.trim() && title !== lesson.title && <button className={m("pill")} disabled={!!state} onClick={() => act("Сохраняем…", () => call("lesson.update", { id: lesson.lessonId, title }))}>Сохранить название</button>}
           <label className={m("f")}>
             Перенести в другой материал
             <select value="" disabled={!!state} onChange={(e) => { const to = Number(e.target.value); act("Переносим…", () => call("lesson.update", { id: lesson.lessonId, post: to })); }}>

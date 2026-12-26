@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
 import { api, useProgress, tgApp, initData, haptic, storageGet, storageSet } from "@/lib/client";
 import { achievements, activities, bestStreak, levelOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
-import { currentMonth, lightOf } from "@/lib/community";
+import { currentMonth, lightOf, type GoalPlan } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
 import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
 import { Backdrop, BackButton, Layer, m, monthScene, READ_SCENE, TAB_SCENE, type Scene } from "./dawn";
@@ -16,13 +16,14 @@ import { AdminView } from "./Admin";
 import { RatingView } from "./Rating";
 import { SprintView } from "./Sprint";
 import { AboutView } from "./About";
+import { GoalView } from "./Goal";
 import { People, PersonView } from "./People";
 import { Me, MineView, RemoveView } from "./Me";
 import { Survey, Welcome } from "./Survey";
 import { Library } from "./Library";
 import { PathScreen } from "./Path";
 import { ItemView } from "./ItemView";
-import { LessonView } from "./LessonView";
+import { LessonView, pendingLesson } from "./LessonView";
 import { NotesView } from "./NotesView";
 import { Gate } from "./Gate";
 import { WeekRing } from "./Ring";
@@ -141,9 +142,9 @@ export default function App() {
     } catch (e) { setToast({ title: errorText(e) }); }
   }, [mark]);
 
-  const setGoal = useCallback(async (month: string, text: string) => {
+  const setGoal = useCallback(async (month: string, text: string, plan?: GoalPlan) => {
     try {
-      if (!(await saveGoal(month, text))) return false;
+      if (!(await saveGoal(month, text, plan))) return false;
       haptic("success");
       return true;
     } catch (e) { setToast({ title: errorText(e) }); return false; }
@@ -209,7 +210,7 @@ export default function App() {
   const resetLesson = useCallback((lesson: Lesson) => setLesson(lesson.key, null), [setLesson]);
 
   const openLesson = useCallback((item: LibraryItem, lesson: Lesson) => {
-    if (!progress.lessons[lesson.key]) setLesson(lesson.key, { status: "started" });
+    if (!progress.lessons[lesson.key] && !pendingLesson(lesson)) setLesson(lesson.key, { status: "started" });
     push({ type: "lesson", id: item.id, key: lesson.key });
   }, [progress.lessons, push, setLesson]);
 
@@ -244,7 +245,7 @@ export default function App() {
 
   const top = stack[stack.length - 1];
 
-  const deep = top && ["item", "lesson", "notes", "admin"].includes(top.type); // на этих экранах навигация не нужна
+  const deep = top && ["item", "lesson", "notes", "admin", "goal"].includes(top.type); // на этих экранах навигация не нужна
   const scene: Scene =
     typeof step === "number" ? monthScene(month.id, step)
     : step === "hello" ? monthScene(month.id, 4)
@@ -279,11 +280,12 @@ export default function App() {
                 );
               }
               if (r.type === "topic") return <Layer key={i} hidden={hidden}><TopicView topic={r.key} /></Layer>;
-              if (r.type === "admin") return <Layer key={i} hidden={hidden}><AdminView post={r.post} topic={r.topic} /></Layer>;
+              if (r.type === "admin") return <Layer key={i} hidden={hidden}><AdminView post={r.post} topic={r.topic} member={r.member} /></Layer>;
               if (r.type === "person") return <Layer key={i} hidden={hidden}><PersonView id={r.id} /></Layer>;
               if (r.type === "rating") return <Layer key={i} hidden={hidden}><RatingView /></Layer>;
               if (r.type === "sprint") return <Layer key={i} hidden={hidden}><SprintView /></Layer>;
               if (r.type === "about") return <Layer key={i} hidden={hidden}><AboutView /></Layer>;
+              if (r.type === "goal") return <Layer key={i} hidden={hidden}><GoalView start={r.step} /></Layer>;
               if (r.type === "mine") return <Layer key={i} hidden={hidden}><MineView /></Layer>;
               if (r.type === "remove") return <Layer key={i} hidden={hidden}><RemoveView /></Layer>;
               return null;

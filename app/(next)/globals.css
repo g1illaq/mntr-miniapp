@@ -134,6 +134,36 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* Экраны поверх вкладки: фон общий, поэтому сами слои прозрачные */
 .push { position: fixed; inset: 0; z-index: 50; max-width: 520px; margin: 0 auto; overflow-y: auto; animation: slide .32s cubic-bezier(.2,.9,.2,1); }
 
+/* Экраны, где читают: панели почти непрозрачные, текст ярче */
+.read { --surface: rgba(13, 27, 68, .94); --m-glass: rgba(13, 27, 68, .94); --muted: #eef3ff; --soft: #dfe8fc; --faint: #c6d5f7; --line: rgba(255, 255, 255, .16); }
+.read .prose p { font-size: 16px; line-height: 1.6; }
+.read .prose p:last-child { margin-bottom: 0; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.facts span { padding: 9px 15px; border-radius: 16px; background: var(--blue); color: #fff; font-size: 14px; line-height: 1.3; font-weight: 600; }
+.facts span + span { background: rgba(255, 255, 255, .16); }
+.more { min-height: 44px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.more + .prose { margin-top: 6px; }
+.module { padding: 16px 10px 4px; font-size: 14px; font-weight: 700; color: var(--faint); }
+.lesson { display: flex; align-items: flex-start; gap: 13px; width: 100%; padding: 12px 10px; border-radius: 20px; text-align: left; }
+.lesson[data-next="true"] { background: rgba(255, 255, 255, .1); }
+.lesson:active { background: rgba(255, 255, 255, .14); }
+.lesson > span { flex: 1; min-width: 0; }
+.lesson b { display: block; font-size: 16px; line-height: 1.32; font-weight: 600; overflow-wrap: anywhere; }
+.lesson small { display: block; margin-top: 3px; font-size: 13px; color: var(--faint); }
+.lesson .state { color: #fff; font-weight: 600; }
+.lesson[data-soon="true"] b { color: var(--faint); }
+.code { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 10px; border-radius: 18px; text-align: left; font-size: 15px; line-height: 1.35; }
+.code b { flex: none; min-width: 58px; padding: 6px 9px; border-radius: 12px; background: rgba(255, 255, 255, .16); font-size: 14px; font-weight: 600; text-align: center; }
+.code span { min-width: 0; overflow-wrap: anywhere; }
+.code[aria-current="true"] { background: rgba(255, 255, 255, .1); }
+.code[aria-current="true"] b { background: var(--blue); }
+.code:disabled { cursor: default; }
+.next { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; margin-top: 14px; padding: 7px 7px 7px 20px; border-radius: 30px; background: #fff; color: #0b1430; text-align: left; }
+.next > span { flex: 1; min-width: 0; }
+.next small { display: block; font-size: 12px; line-height: 1.3; color: #44506e; }
+.next b { display: block; font-size: 15px; line-height: 1.3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next i { width: 46px; height: 46px; flex: none; border-radius: 23px; background: var(--blue); color: #fff; display: grid; place-items: center; }
+
 /* Тепловая карта активности */
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 4px; }
 .heat i { aspect-ratio: 1; border-radius: 4px; background: var(--ring-dim); display: block; }

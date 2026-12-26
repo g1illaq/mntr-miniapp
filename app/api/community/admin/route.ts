@@ -10,18 +10,27 @@ const MAX_UPLOAD = 50 * 1024 * 1024; // предел бесплатного та
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+// Поля урока, которые пишут руками. Присланное пустым очищает поле, не присланное не трогаем
+function details(b: Record<string, unknown>) {
+  const patch: Record<string, unknown> = {};
+  if (text(b.title, 120)) patch.title = text(b.title, 120);
+  if (typeof b.description === "string") patch.description = text(b.description, 8000) || null;
+  if (typeof b.release === "string") patch.release_on = /^20\d\d-\d\d-\d\d$/.test(b.release) ? b.release : null;
+  return patch;
+}
+
 // Что скрыто и каким видео из Telegram не хватает файла
 export async function GET(req: Request) {
   const user = requireAdmin(req);
   if (user instanceof NextResponse) return user;
   const db = getServiceClient();
   const [hidden, big] = await Promise.all([
-    db.from("posts").select("id, caption").eq("hidden", true),
+    db.from("posts").select("id, caption, title_own").eq("hidden", true),
     db.from("lessons").select("id", { count: "exact", head: true }).gt("file_size", MAX_BOT_BYTES).is("storage_path", null).is("video_url", null).not("hidden", "is", true),
   ]);
   const error = hidden.error || big.error;
   if (error) return dbFail("admin", error);
-  return NextResponse.json({ hidden: (hidden.data || []).map((p) => ({ id: p.id, title: (p.caption || "").split("\n")[0].slice(0, 80) })), big: big.count || 0 });
+  return NextResponse.json({ hidden: (hidden.data || []).map((p) => ({ id: p.id, title: p.title_own || (p.caption || "").split("\n")[0].slice(0, 80) })), big: big.count || 0 });
 }
 
 export async function POST(req: Request) {
@@ -44,6 +53,10 @@ export async function POST(req: Request) {
       const patch: Record<string, unknown> = {};
       if (isTopic(b.topic)) patch.topic = b.topic;
       if (typeof b.hidden === "boolean") patch.hidden = b.hidden;
+      if (text(b.title, 110)) patch.title_own = text(b.title, 110);
+      if (typeof b.summary === "string") patch.summary = text(b.summary, 400);
+      if (typeof b.text === "string") patch.body_own = text(b.text, 20000);
+      if (b.minutes !== undefined) patch.study_min = Number(b.minutes) > 0 ? Math.min(60000, Math.round(Number(b.minutes))) : null;
       if (!Object.keys(patch).length) return fail("fields", 400);
       const { error } = await db.from("posts").update(patch).eq("id", Number(b.id));
       return error ? dbFail("post.update", error) : NextResponse.json({ ok: true });
@@ -61,7 +74,7 @@ export async function POST(req: Request) {
       const url = text(b.url, 1500), embed = url ? embedOf(url) : null, path = text(b.path, 80);
       if (url && !embed) return fail("link", 400);
       if (!embed && !/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
-      const type = text(b.type, 80), title = text(b.title, 120);
+      const type = text(b.type, 80), own = details(b);
       const source = {
         kind: embed || type.startsWith("video/") ? "video" : "document",
         video_url: embed, storage_path: embed ? null : path, mime_type: embed ? null : type || null, file_name: embed ? null : text(b.name, 200) || null,
@@ -69,21 +82,30 @@ export async function POST(req: Request) {
       };
       if (Number(b.id)) {
         const { data: old } = await db.from("lessons").select("storage_path").eq("id", Number(b.id)).maybeSingle();
-        const { error } = await db.from("lessons").update({ ...source, ...(title ? { title } : {}) }).eq("id", Number(b.id));
+        const { error } = await db.from("lessons").update({ ...source, ...own }).eq("id", Number(b.id));
         if (error) return dbFail("lesson.save", error);
         if (old?.storage_path && old.storage_path !== source.storage_path) await db.storage.from("lessons").remove([old.storage_path]);
         return NextResponse.json({ ok: true });
       }
       if (!Number(b.post) || !(Number(b.position) > 0)) return fail("fields", 400);
       const { error } = await db.from("lessons").insert({
-        ...source, title: title || null, post_message_id: Number(b.post), position: Math.floor(Number(b.position)),
+        ...source, ...own, post_message_id: Number(b.post), position: Math.floor(Number(b.position)),
         source_chat_id: UPLOADED, source_msg_id: Date.now(), file_size: Number(b.size) || null,
       });
       return error ? dbFail("lesson.save", error) : NextResponse.json({ ok: true });
     }
+    // Урок без файла: текстовый или запланированный, с описанием и датой выхода
+    case "lesson.plan": {
+      const own = details(b);
+      if (!own.title || !Number(b.post) || !(Number(b.position) > 0) || (b.kind === "text" && !own.description)) return fail("lesson", 400);
+      const { error } = await db.from("lessons").insert({
+        ...own, kind: b.kind === "text" ? "text" : "video", post_message_id: Number(b.post), position: Math.floor(Number(b.position)),
+        source_chat_id: UPLOADED, source_msg_id: Date.now(),
+      });
+      return error ? dbFail("lesson.plan", error) : NextResponse.json({ ok: true });
+    }
     case "lesson.update": {
-      const patch: Record<string, unknown> = {};
-      if (text(b.title, 120)) patch.title = text(b.title, 120);
+      const patch = details(b);
       if (b.hidden === true) patch.hidden = true;
       if (Number(b.post)) Object.assign(patch, { post_message_id: Number(b.post), position: null });
       if (!Object.keys(patch).length) return fail("fields", 400);

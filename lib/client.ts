@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LessonState, ProgressState } from "@/lib/types";
+import { joinRanges } from "@/lib/watch";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function tgApp(): any {
@@ -60,6 +61,8 @@ function merge(local: ProgressState, server: Pick<ProgressState, "lessons" | "po
   for (const [k, s] of Object.entries(server.lessons)) {
     const l = lessons[k];
     if (!l || (s.status === "completed" && l.status !== "completed") || (!l.note && s.note)) lessons[k] = { ...l, ...s, note: s.note ?? l?.note ?? null };
+    // Смотрели на двух устройствах: складываем просмотренное
+    if (l && s.watched?.length) lessons[k] = { ...lessons[k], watched: joinRanges(l.watched, s.watched) };
   }
   return { lessons, posts: { ...server.posts, ...local.posts }, saved: local.saved };
 }

@@ -75,7 +75,7 @@ export function RatingView() {
               ["Урок досмотрен до конца", `+${points(XP.lesson)}`], [`Заметка к пройденному уроку, от ${NOTE_MIN} знаков`, `+${points(XP.note)}`],
               ["Статья прочитана", `+${points(XP.article)}`], ["Курс целиком", `+${points(XP.course)}`],
             ] as const).map(([t, v]) => <div key={t} className={m("bar")}><span style={{ fontSize: 15 }}>{t}</span><b style={{ flex: "none" }}>{v}</b></div>)}
-            <small>Месяц начинается с нуля, общий счёт сохраняется. Участники видят ваше имя и баллы. Текст заметок видите только вы.</small>
+            <small>Месяц начинается с нуля, общий счёт сохраняется. Участники видят ваше имя и баллы. Текст заметок видите вы и команда MNTR.</small>
           </section>
         </>
       )}

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { allRows } from "@/lib/all-rows";
 import { ADMIN_IDS } from "@/lib/auth";
-import { CONTENT_EVENTS, moscowToday, QUESTION, type QuestionsState } from "@/lib/community";
+import { moscowToday, QUESTION, type QuestionsState } from "@/lib/community";
 import { dbFail, fail, findMember, requireMember, type MemberRow } from "@/lib/community-server";
+import { loadEvents } from "@/lib/events";
 import { getServiceClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
       return NextResponse.json(await stateFor(user.id));
     }
     const text = typeof b?.text === "string" ? b.text.trim().slice(0, QUESTION.max) : "";
-    const call = CONTENT_EVENTS.find((e) => e.call && e.date === b?.date);
+    const call = (await loadEvents()).find((e) => e.call && e.date === b?.date);
     if (!call || text.length < QUESTION.min) return fail("fields", 400);
     if (call.date < moscowToday()) return fail("closed", 409);
     const member = await findMember(user.id);

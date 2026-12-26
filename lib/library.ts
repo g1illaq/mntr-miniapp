@@ -21,6 +21,10 @@ interface PostRow {
   published_at: string;
   hidden?: boolean | null;
   topic?: string | null;
+  title_own?: string | null;
+  summary?: string | null;
+  body_own?: string | null;
+  study_min?: number | null;
 }
 
 export interface LessonRow {
@@ -39,6 +43,7 @@ export interface LessonRow {
   thumb_url: string | null;
   position: number | null;
   hidden: boolean | null;
+  release_on?: string | null;
 }
 
 const isHashtagLine = (l: string) => /^(#[\wа-яА-ЯёЁ]+\s*)+$/.test(l.trim());
@@ -66,6 +71,9 @@ function subtitleOf(caption: string, title: string): string {
 // «⭕️ Модуль 1 | Базовые навыки» + «— нарезка видео» → раздел и его уроки;
 // строки-маркеры без подпунктов («👆 Jobs to be done») — сами по себе уроки.
 interface Planned { title: string; module: string | null }
+const MONTH_PREFIX = /^(январь|февраль|март|апрель|май|июнь|июль|август|сентябрь|октябрь|ноябрь|декабрь)\s*(\d{4})?\s*[:|.—–-]\s*/i;
+// «Урок 3.3 | Механика…»: номер экран показывает сам
+const LESSON_PREFIX = /^урок\s*[\d.]+\s*[|:—–-]\s*(?=\S)/i;
 const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function plannedLessons(caption: string): Planned[] {
@@ -157,7 +165,9 @@ function arrange(rows: LessonRow[], planned: Planned[]): { row?: LessonRow; plan
 
 export function buildItem(post: PostRow, rows: LessonRow[], learners: number): LibraryItem {
   const caption = post.caption || "";
-  const title = titleOf(caption);
+  const raw = titleOf(caption);
+  // «Июль: Фундамент…» → «Фундамент…»: месяц остаётся только в календаре
+  const title = post.title_own?.trim() || cap(raw.replace(MONTH_PREFIX, ""));
   const tags = (post.hashtags || []).map((h) => h.replace(/^#/, "").toLowerCase());
 
   const visible = rows.filter((r) => !r.hidden);
@@ -166,7 +176,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     key: `${post.message_id}:${i + 1}`,
     postMessageId: post.message_id,
     position: i + 1,
-    title: (row?.title?.trim() && row.title !== "Урок" ? row.title.trim() : plan?.title) || `Урок ${i + 1}`,
+    title: (row?.title?.trim() && row.title !== "Урок" ? cap(row.title.trim().replace(LESSON_PREFIX, "")) : plan?.title) || `Урок ${i + 1}`,
     module: plan?.module ?? null,
     description: row?.description ?? null,
     duration: row?.duration ?? null,
@@ -176,6 +186,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     playable: !!row && isPlayable(row),
     external: !!row?.video_url,
     tgLink: lessonLink(post.message_id, row),
+    releaseOn: row?.release_on ?? null,
   }));
 
   return {
@@ -183,8 +194,9 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     messageId: post.message_id,
     kind: kindOf(tags, lessons, visible, caption),
     title,
-    subtitle: subtitleOf(caption, title),
-    body: cleanBody(caption, post.body),
+    subtitle: post.summary ?? subtitleOf(caption, raw),
+    body: post.body_own ?? cleanBody(caption, post.body),
+    studyMin: post.study_min ?? null,
     cover: post.photo_url,
     tags,
     topic: topicOf(post.topic, tags),

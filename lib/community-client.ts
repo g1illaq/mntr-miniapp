@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, initData } from "@/lib/client";
-import { moscowToday, type CommunityState, type MemberCard, type MemberProfile } from "@/lib/community";
+import type { LibraryItem } from "@/lib/types";
+import { moscowToday, type CommunityEvent, type CommunityState, type GoalPlan, type MemberCard, type MemberProfile } from "@/lib/community";
 
 export type ProfileForm = MemberProfile & { consent: boolean };
 
@@ -24,6 +25,8 @@ export const errorText = (e: unknown) =>
     closed: "Это время уже прошло или ещё не наступило",
     items: "Запишите хотя бы один пункт",
     many: "К одному созвону можно задать до пяти вопросов",
+    url: "Ссылка должна начинаться с https://",
+    fields: "Заполните название, тип и дату",
     link: "Нужна ссылка вида https://t.me/…",
     stale: "Начался новый день. Откройте экран заново",
   })[(e as Error)?.message] || "Не получилось сохранить. Проверьте интернет и повторите.";
@@ -33,7 +36,7 @@ export type CommunityStatus = "loading" | "ready" | "off";
 
 export function useCommunity(enabled: boolean) {
   const [status, setStatus] = useState<CommunityStatus>("loading");
-  const [state, setState] = useState<CommunityState>(() => ({ today: moscowToday(), username: "", profile: null, done: {}, goals: {}, level: 0 }));
+  const [state, setState] = useState<CommunityState>(() => ({ today: moscowToday(), username: "", profile: null, done: {}, goals: {}, plans: {}, level: 0 }));
   const [people, setPeople] = useState<MemberCard[] | null>(null);
   const [peopleFailed, setPeopleFailed] = useState(false);
   const busy = useRef(false);
@@ -67,7 +70,7 @@ export function useCommunity(enabled: boolean) {
   return {
     status, state, people, peopleFailed, loadPeople,
     mark: useCallback((month: string, week: number, done: boolean) => change("POST", "practice", { month, week, done }), [change]),
-    saveGoal: useCallback((month: string, text: string) => change("POST", "goal", { month, text }), [change]),
+    saveGoal: useCallback((month: string, text: string, plan?: GoalPlan) => change("POST", "goal", { month, text, plan }), [change]),
     saveProfile: useCallback((form: ProfileForm) => change("PUT", "profile", form), [change]),
     removeProfile: useCallback(() => change("DELETE", "profile"), [change]),
   };
@@ -90,5 +93,15 @@ export function useCommunityData<T>(path: string) {
     window.dispatchEvent(new CustomEvent(`mntr:${path}`, { detail: await call<T>("POST", path, body) }));
   }, [path]);
   return { data, failed, load, send };
+}
+// События календаря вместе с днями, когда выйдут запланированные уроки
+export function useEvents(items: LibraryItem[]): CommunityEvent[] {
+  const { data } = useCommunityData<CommunityEvent[]>("events");
+  return useMemo(() => {
+    const lessons = items.flatMap((i) => i.lessons.filter((l) => l.releaseOn && !l.playable && l.kind !== "text").map((l): CommunityEvent => (
+      { id: -(i.id * 1000 + l.position), date: l.releaseOn!, time: "", type: "Урок", title: l.title, note: i.title, url: "", call: false }
+    )));
+    return [...(data || []), ...lessons].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  }, [data, items]);
 }
 export type Community = ReturnType<typeof useCommunity>;

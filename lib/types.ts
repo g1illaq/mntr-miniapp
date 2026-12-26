@@ -14,6 +14,7 @@ export interface Lesson {
   playable: boolean;       // можно смотреть прямо в приложении
   external: boolean;       // видео по ссылке: просмотр не отследить, отмечают вручную
   tgLink: string | null;
+  releaseOn: string | null; // когда выйдет, если урока ещё нет
 }
 
 export interface LibraryItem {
@@ -31,13 +32,15 @@ export interface LibraryItem {
   lessons: Lesson[];
   learners: number;
   totalDuration: number;
+  studyMin: number | null; // время на освоение из админки
 }
 
 export interface LessonState {
   status: "started" | "completed";
   startedAt: string;
   completedAt: string | null;
-  positionSec: number;
+  positionSec: number;     // где остановились
+  watched?: [number, number][]; // какие куски видео посмотрели
   note: string | null;
 }
 

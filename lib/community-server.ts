@@ -4,12 +4,12 @@ import { getServiceClient } from "@/lib/supabase";
 import { checkChannelMembership } from "@/lib/telegram";
 import {
   LIMITS, NOW, SEEK, SHOW, SPHERES, WAYS, levelFor, moscowToday,
-  type CommunityState, type MemberCard, type MemberProfile,
+  type CommunityState, type GoalPlan, type MemberCard, type MemberProfile,
 } from "@/lib/community";
 
 export interface MemberRow {
   id: number; user_id: number; username: string | null; photo: string | null;
-  profile: MemberProfile; done: Record<string, number[]>; goals?: Record<string, string>; expert: boolean;
+  profile: MemberProfile; done: Record<string, number[]>; goals?: Record<string, string>; goal_plans?: Record<string, GoalPlan>; expert: boolean;
 }
 
 export const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -56,6 +56,7 @@ export function stateOf(user: TgUser, row: MemberRow | null): CommunityState {
     profile: row?.profile ?? null,
     done: row?.done ?? {},
     goals: row?.goals ?? {},
+    plans: row?.goal_plans ?? {},
     level: row ? levelFor(row.done, row.expert) : 0,
   };
 }

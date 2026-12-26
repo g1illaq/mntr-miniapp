@@ -7,6 +7,7 @@ import { plural } from "@/lib/gamification";
 import { itemMeta } from "./Cards";
 import { KIND_LABEL, useApp } from "./ctx";
 import { Bonuses } from "./Bonuses";
+import { Facts } from "./ItemView";
 import { BackButton, Ico, m } from "./dawn";
 
 const DIAL = Array.from({ length: 36 }, (_, i) => {
@@ -107,7 +108,7 @@ export function Materials() {
           <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}><Rows list={rest} /></section>
         </>
       )}
-      {admin && <button className={m("main")} onClick={() => push({ type: "admin" })}>Управлять материалами</button>}
+      {admin && <button className={m("main")} onClick={() => push({ type: "admin" })}>Открыть админку</button>}
     </main>
   );
 }
@@ -126,11 +127,15 @@ export function TopicView({ topic }: { topic: Topic }) {
   const { items, admin, push, pop } = useApp();
   const t = TOPICS.find((x) => x.key === topic)!;
   const list = items.filter((i) => i.topic === topic);
+  const lessons = list.reduce((n, i) => n + i.lessons.length, 0);
   return (
-    <main className={m("view")}>
+    <main className={`${m("view")} read`}>
       <BackButton onClick={pop} label="Назад к материалам" />
-      <h1 className={m("big")} style={{ overflowWrap: "break-word", hyphens: "auto" }}><b>{t.title}</b></h1>
-      <p style={{ color: "var(--soft)" }}>{t.note}</p>
+      <section className={m("panel")}>
+        <h1 style={{ fontSize: 28, lineHeight: 1.15, fontWeight: 600, letterSpacing: "-.6px" }}>{t.title}</h1>
+        <p style={{ marginTop: 8, color: "var(--soft)" }}>{t.note}</p>
+        {list.length > 0 && <Facts list={list} count={[`${list.length} ${plural(list.length, "материал", "материала", "материалов")}`, ...(lessons ? [`${lessons} ${plural(lessons, "урок", "урока", "уроков")}`] : [])]} />}
+      </section>
       <section className={m("panel")}>
         <Rows list={list} />
         {!list.length && <><h2>Здесь пока пусто</h2><small>Первые материалы скоро появятся</small></>}
