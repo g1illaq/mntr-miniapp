@@ -33,12 +33,8 @@ export const TOPICS = [
   { key: "marketing", title: "Маркетинг и продажи", note: "Профессии, продвижение и заработок" },
   { key: "values", title: "Духовность и ценности", note: "Коран, намерение, внутренняя опора" },
 ] as const;
-// Раздел вне девяти тем: сюда материалы загружает только тот, кто управляет материалами
-export const CHAT_SECTION = { key: "chat", title: "Материалы из чата", note: "Подборки и записи по следам обсуждений" } as const;
-export const SECTIONS = [...TOPICS, CHAT_SECTION];
-export type MonthTopic = (typeof TOPICS)[number]["key"];
-export type Topic = (typeof SECTIONS)[number]["key"];
-export const isTopic = (v: unknown): v is Topic => SECTIONS.some((t) => t.key === v);
+export type Topic = (typeof TOPICS)[number]["key"];
+export const isTopic = (v: unknown): v is Topic => TOPICS.some((t) => t.key === v);
 
 // Новый пост канала сам попадает в тему по хэштегу; первое совпадение сверху вниз побеждает
 const TAG_TOPIC: [string, Topic][] = [

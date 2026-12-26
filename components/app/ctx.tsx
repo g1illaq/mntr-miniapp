@@ -12,9 +12,9 @@ export type Route =
   | { type: "lesson"; id: number; key: string }
   | { type: "notes" | "library" | "path" | "mine" | "remove" | "rating" | "sprint" | "about" | "tips" }
   | { type: "goal"; step?: number }
-  | { type: "topic"; key: Topic }
+  | { type: "topic"; key: Topic; chat?: boolean }
   | { type: "bonus"; key: string }
-  | { type: "admin"; post?: number; topic?: Topic; member?: number }
+  | { type: "admin"; post?: number; topic?: Topic; chat?: boolean; member?: number }
   | { type: "person"; id: number };
 export interface LibraryFilter { kind: string; status: string; query: string }
 

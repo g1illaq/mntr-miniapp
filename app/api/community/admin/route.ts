@@ -45,13 +45,14 @@ export async function POST(req: Request) {
       if (!title || !isTopic(b.topic)) return fail("fields", 400);
       const { data, error } = await db.from("posts").insert({
         message_id: Date.now(), caption: title, body: text(b.text, 20000) || null, hashtags: [],
-        topic: b.topic, next_only: true, published_at: new Date().toISOString(),
+        topic: b.topic, from_chat: b.chat === true, next_only: true, published_at: new Date().toISOString(),
       }).select("id").single();
       return error ? dbFail("post.create", error) : NextResponse.json({ id: data.id });
     }
     case "post.update": {
       const patch: Record<string, unknown> = {};
       if (isTopic(b.topic)) patch.topic = b.topic;
+      if (typeof b.chat === "boolean") patch.from_chat = b.chat;
       if (typeof b.hidden === "boolean") patch.hidden = b.hidden;
       if (text(b.title, 110)) patch.title_own = text(b.title, 110);
       if (typeof b.summary === "string") patch.summary = text(b.summary, 400);

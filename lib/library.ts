@@ -21,6 +21,7 @@ interface PostRow {
   published_at: string;
   hidden?: boolean | null;
   topic?: string | null;
+  from_chat?: boolean | null;
   title_own?: string | null;
   summary?: string | null;
   body_own?: string | null;
@@ -202,6 +203,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     studyMin: post.study_min ?? null,
     tags,
     topic: topicOf(post.topic, tags),
+    fromChat: !!post.from_chat,
     publishedAt: post.published_at,
     tgLink: postLink(post.message_id),
     lessons,

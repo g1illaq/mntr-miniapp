@@ -27,6 +27,7 @@ export interface LibraryItem {
   body: string;
   tags: string[];
   topic: string | null;    // одна из девяти тем
+  fromChat: boolean;       // лежит в теме в блоке «Материалы из чата»
   publishedAt: string;
   tgLink: string | null;
   lessons: Lesson[];

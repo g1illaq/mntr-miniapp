@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
-import { CHAT_SECTION, TOPICS, type Topic } from "@/lib/community";
+import { TOPICS, type Topic } from "@/lib/community";
 import type { Lesson, LibraryItem } from "@/lib/types";
 import { splitChapters } from "@/lib/watch";
 import { useApp } from "./ctx";
@@ -59,28 +59,38 @@ function TopicSelect({ value, onChange }: { value: string; onChange: (t: string)
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="" disabled>Выберите тему</option>
         {TOPICS.map((t, i) => <option key={t.key} value={t.key}>{i + 1}. {t.title}</option>)}
-        <option value={CHAT_SECTION.key}>{CHAT_SECTION.title}</option>
       </select>
     </label>
   );
 }
 
-export function AdminView({ post, topic, member }: { post?: number; topic?: Topic; member?: number }) {
+// Где материал лежит внутри темы
+function PlaceSelect({ chat, onChange }: { chat: boolean; onChange: (chat: boolean) => void }) {
+  return (
+    <div className={m("f")}>Где в теме
+      <div className={m("seg")} style={{ marginTop: 6 }} role="group" aria-label="Где в теме">
+        {([[false, "Основные"], [true, "Из чата"]] as const).map(([v, t]) => <button key={t} type="button" aria-pressed={chat === v} onClick={() => chat !== v && onChange(v)}>{t}</button>)}
+      </div>
+    </div>
+  );
+}
+
+export function AdminView({ post, topic, chat, member }: { post?: number; topic?: Topic; chat?: boolean; member?: number }) {
   const { pop } = useApp();
   return (
     <main className={`${m("view")} read`}>
       <BackButton onClick={pop} />
-      {member || post || topic ? <AdminBody post={post} topic={topic} member={member} /> : <Hub />}
+      {member || post || topic ? <AdminBody post={post} topic={topic} chat={chat} member={member} /> : <Hub />}
     </main>
   );
 }
 
 // Одна карточка: участник, материал или новый материал
-export function AdminBody({ post, topic, member }: { post?: number; topic?: Topic; member?: number }) {
+export function AdminBody({ post, topic, chat, member }: { post?: number; topic?: Topic; chat?: boolean; member?: number }) {
   const { items } = useApp();
   const item = items.find((i) => i.id === post);
   if (member) return <MemberStats id={member} />;
-  return item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : <Create topic={topic} />;
+  return item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : <Create topic={topic} chat={chat} />;
 }
 
 export const ADMIN_PARTS = [["stats", "Аналитика"], ["members", "Участники"], ["items", "Материалы"], ["events", "Календарь"]] as const;
@@ -124,16 +134,16 @@ function ItemsAdmin() {
   );
 }
 
-function Create({ topic: start, onDone }: { topic?: Topic; onDone?: () => void }) {
+function Create({ topic: start, chat: startChat = false, onDone }: { topic?: Topic; chat?: boolean; onDone?: () => void }) {
   const { reload, push, pop } = useApp();
-  const [title, setTitle] = useState(""), [text, setText] = useState(""), [topic, setTopic] = useState<string>(start || "");
+  const [title, setTitle] = useState(""), [text, setText] = useState(""), [topic, setTopic] = useState<string>(start || ""), [chat, setChat] = useState(startChat);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      const { id } = await call<{ id: number }>("post.create", { title, text, topic });
+      const { id } = await call<{ id: number }>("post.create", { title, text, topic, chat });
       await reload();
       if (onDone) onDone(); else pop();
       push({ type: "admin", post: id });
@@ -146,6 +156,7 @@ function Create({ topic: start, onDone }: { topic?: Topic; onDone?: () => void }
       <form className={m("panel form")} style={{ marginTop: 0 }} onSubmit={submit}>
         <label className={m("f")}>Название<input value={title} maxLength={110} onChange={(e) => setTitle(e.target.value)} placeholder="Например, 100 млн $ офферы" /></label>
         <TopicSelect value={topic} onChange={setTopic} />
+        <PlaceSelect chat={chat} onChange={setChat} />
         <label className={m("f")}>Текст<textarea value={text} maxLength={20000} onChange={(e) => setText(e.target.value)} placeholder="Необязательно. Ссылки в тексте станут нажимаемыми" /></label>
         {error && <small className={m("err")} role="alert">{error}</small>}
         <button className={m("main")} disabled={busy || !title.trim() || !topic}>{busy ? "Сохраняем…" : "Создать и добавить уроки"}</button>
@@ -172,6 +183,8 @@ function Manage({ item }: { item: LibraryItem }) {
       <BlockForm item={item} run={run} />
       <section className={m("panel")}>
         <TopicSelect value={item.topic || ""} onChange={(t) => run(() => call("post.update", { id: item.id, topic: t }))} />
+        <div style={{ height: 14 }} />
+        <PlaceSelect chat={item.fromChat} onChange={(chat) => run(() => call("post.update", { id: item.id, chat }))} />
       </section>
       {error && <small className={m("err")} role="alert">{error}</small>}
       <section className={m("panel")}>

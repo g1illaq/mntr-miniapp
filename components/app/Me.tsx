@@ -89,7 +89,7 @@ export function MineView() {
     ["Вся библиотека", "Поиск и фильтры", () => { setLibraryFilter({ kind: "all", status: "all", query: "" }); push({ type: "library" }); }],
     ["Избранное", progress.saved.length ? `${progress.saved.length} сохранено` : "Курсы и статьи, к которым хотите вернуться", () => { setLibraryFilter({ kind: "saved", status: "all", query: "" }); push({ type: "library" }); }],
     ["Мои заметки", notes ? `${notes} к урокам` : "Главные мысли после уроков", () => push({ type: "notes" })],
-    ["Как здесь всё устроено", "Правила, баллы и чаты", () => push({ type: "about" })],
+    ["FAQ", "Как устроено комьюнити: чаты, правила и баллы", () => push({ type: "about" })],
     ["Канал сообщества", "Обсуждения и анонсы", () => openLink(CHANNEL_LINK)],
   ];
 
@@ -114,7 +114,7 @@ export function RemoveView() {
       <section className={m("panel")}>
         <h2>Удалить карточку?</h2>
         <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>
-          Анкета, отметки практик, записи спринта, вопросы к созвонам и статус удалятся насовсем. Вернуться можно, заполнив анкету заново.
+          Анкета, отметки практик, записи спринта, вопросы к созвонам, записи в «Пользе из чата» и статус удалятся насовсем. Вернуться можно, заполнив анкету заново.
         </p>
         <button className={m("main")} onClick={removeProfile}>Удалить насовсем</button>
         <button className={m("link")} onClick={pop}>Оставить</button>

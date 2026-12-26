@@ -273,8 +273,8 @@ export default function App() {
                   </Layer>
                 );
               }
-              if (r.type === "topic") return <Layer key={i} hidden={hidden}><TopicView topic={r.key} /></Layer>;
-              if (r.type === "admin") return <Layer key={i} hidden={hidden}><AdminView post={r.post} topic={r.topic} member={r.member} /></Layer>;
+              if (r.type === "topic") return <Layer key={i} hidden={hidden}><TopicView topic={r.key} chat={r.chat} /></Layer>;
+              if (r.type === "admin") return <Layer key={i} hidden={hidden}><AdminView post={r.post} topic={r.topic} chat={r.chat} member={r.member} /></Layer>;
               if (r.type === "person") return <Layer key={i} hidden={hidden}><PersonView id={r.id} /></Layer>;
               if (r.type === "rating") return <Layer key={i} hidden={hidden}><RatingView /></Layer>;
               if (r.type === "sprint") return <Layer key={i} hidden={hidden}><SprintView /></Layer>;

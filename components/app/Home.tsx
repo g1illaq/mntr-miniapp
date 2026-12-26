@@ -114,13 +114,8 @@ export function Home() {
     <main className={m("view")}>
       <div className={m("bar")}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>Мы можем больше</span>
-        <button className={m("pill")} onClick={() => setTab("me")}>Мой год</button>
+        <button className={m("pill")} onClick={() => push({ type: "about" })} aria-label="FAQ: как устроено комьюнити">FAQ</button>
       </div>
-      <button className={m("about")} onClick={() => push({ type: "about" })}>
-        <i><Ico n="chat" size={22} /></i>
-        <span><b>Как устроено комьюнити</b><small>Чаты, правила и баллы</small></span>
-        <Ico n="next" size={20} />
-      </button>
       <h1 className={m("big")} style={{ fontSize: 42 }}>{MONTHS[monthNo(month.id) - 1]}<b>{month.theme || "Тема скоро"}</b></h1>
       <div className={m("grow")} />
       <GoalCard />

@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import type { LibraryItem } from "@/lib/types";
-import { currentMonth, FEATURED, monthNo, SECTIONS, TOPICS, type MonthTopic, type Topic } from "@/lib/community";
+import { currentMonth, FEATURED, monthNo, TOPICS, type Topic } from "@/lib/community";
 import { formatDate, plural } from "@/lib/gamification";
 import { itemMeta } from "./Cards";
 import { KIND_LABEL, useApp } from "./ctx";
@@ -24,7 +24,7 @@ const bars = (hs: number[]) => (
 );
 const right = { marginLeft: "auto" };
 
-const ART: Record<MonthTopic, ReactNode> = {
+const ART: Record<Topic, ReactNode> = {
   foundation: (
     <svg width="100%" height="64" viewBox="0 0 158 70" {...LINE}>
       <path d="M0 46C18 46 22 14 42 14S66 58 88 58 112 26 130 26 146 34 158 30" /><circle cx="42" cy="14" r="4" fill="#fff" />
@@ -74,7 +74,6 @@ const TONES = ["mind", "navigation", "thrive", "realization"];
 export function Materials() {
   const { items, news, community, push, openLesson, admin } = useApp();
   const rest = items.filter((i) => !i.topic && i.kind !== "promo");
-  const fromChat = items.filter((i) => i.topic === "chat").length;
   const course = items.find((i) => i.title.toLowerCase().includes(FEATURED.course));
   const n = monthNo(currentMonth(community.state.today).id);
 
@@ -100,10 +99,8 @@ export function Materials() {
           {course ? <button className={m("main")} onClick={() => push({ type: "item", id: course.id })}>Открыть курс</button> : <small>Ссылка скоро появится</small>}
         </div>
       </section>
-      <h2 className={m("sub")}>Из чата</h2>
       <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
         <button className={m("item")} onClick={() => push({ type: "tips" })}><span><b>Польза из чата</b><small>Находки участников. Добавьте свою</small></span><Ico n="next" size={20} /></button>
-        <button className={m("item")} onClick={() => push({ type: "topic", key: "chat" })}><span><b>Материалы из чата</b><small>{fromChat ? `${fromChat} ${plural(fromChat, "материал", "материала", "материалов")}` : "Скоро"}</small></span><Ico n="next" size={20} /></button>
       </section>
       <h2 className={m("sub")}>Девять тем</h2>
       <div className={m("two")}>
@@ -139,24 +136,36 @@ function Rows({ list }: { list: LibraryItem[] }) {
   ));
 }
 
-export function TopicView({ topic }: { topic: Topic }) {
+// Тема, а с chat её блок «Материалы из чата»: он открывается отдельным экраном, как курс
+export function TopicView({ topic, chat = false }: { topic: Topic; chat?: boolean }) {
   const { items, admin, push, pop } = useApp();
-  const t = SECTIONS.find((x) => x.key === topic)!;
-  const list = items.filter((i) => i.topic === topic);
+  const t = TOPICS.find((x) => x.key === topic)!;
+  const all = items.filter((i) => i.topic === topic), list = all.filter((i) => i.fromChat === chat);
+  const inChat = chat ? 0 : all.length - list.length;
   const lessons = list.reduce((n, i) => n + i.lessons.length, 0);
+  const count = (n: number) => `${n} ${plural(n, "материал", "материала", "материалов")}`;
   return (
     <main className={`${m("view")} read`}>
-      <BackButton onClick={pop} label="Назад к материалам" />
+      <BackButton onClick={pop} label={chat ? "Назад к теме" : "Назад к материалам"} />
       <section className={m("panel")}>
-        <h1 style={{ fontSize: 28, lineHeight: 1.15, fontWeight: 600, letterSpacing: "-.6px" }}>{t.title}</h1>
-        <p style={{ marginTop: 8, color: "var(--soft)" }}>{t.note}</p>
-        {list.length > 0 && <Facts list={list} count={[`${list.length} ${plural(list.length, "материал", "материала", "материалов")}`, ...(lessons ? [`${lessons} ${plural(lessons, "урок", "урока", "уроков")}`] : [])]} />}
+        <h1 style={{ fontSize: 28, lineHeight: 1.15, fontWeight: 600, letterSpacing: "-.6px" }}>{chat ? "Материалы из чата" : t.title}</h1>
+        <p style={{ marginTop: 8, color: "var(--soft)" }}>{chat ? `Тема: ${t.title}` : t.note}</p>
+        {list.length > 0 && <Facts list={list} count={[count(list.length), ...(lessons ? [`${lessons} ${plural(lessons, "урок", "урока", "уроков")}`] : [])]} />}
       </section>
-      <section className={m("panel")}>
-        <Rows list={list} />
-        {!list.length && <><h2>Здесь пока пусто</h2><small>Первые материалы скоро появятся</small></>}
-      </section>
-      {admin && <button className={m("main")} onClick={() => push({ type: "admin", topic })}>Добавить материал</button>}
+      {(list.length > 0 || !inChat) && (
+        <section className={m("panel")}>
+          <Rows list={list} />
+          {!list.length && <><h2>Здесь пока пусто</h2><small>Первые материалы скоро появятся</small></>}
+        </section>
+      )}
+      {!chat && (inChat > 0 || admin) && (
+        <section className={m("panel")}>
+          <button className={m("item")} onClick={() => push({ type: "topic", key: topic, chat: true })}>
+            <span><b>Материалы из чата</b><small>{inChat ? count(inChat) : "Пока пусто, участники этот блок не видят"}</small></span><Ico n="next" size={20} />
+          </button>
+        </section>
+      )}
+      {admin && <button className={m("main")} onClick={() => push({ type: "admin", topic, chat })}>{chat ? "Добавить из чата" : "Добавить материал"}</button>}
     </main>
   );
 }
