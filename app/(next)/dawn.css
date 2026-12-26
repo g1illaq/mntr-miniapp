@@ -1,7 +1,7 @@
 /* Визуал «Рассвет»: ночной пейзаж, матовое стекло, белые акценты.
    Классы с префиксом m-, чтобы не пересекаться со стилями уроков и библиотеки. */
 :root {
-  --ink: #0b1430; --soft: #d5e1fb; --azure: #2577ff; --m-glass: rgba(12, 28, 74, .5); --m-line: rgba(255, 255, 255, .2);
+  --ink: #0b1430; --soft: #d5e1fb; --azure: #2577ff; --good: #37d39a; --bad: #ff5a6b; --m-glass: rgba(12, 28, 74, .5); --m-line: rgba(255, 255, 255, .2);
   --top: calc(var(--tg-safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
   --bottom: var(--tg-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
@@ -73,13 +73,12 @@
 
 .m-cal { padding: 14px 10px 8px; display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); text-align: center; }
 .m-view .m-cal small { font-size: 12px; }
-.m-cal button { height: 46px; width: 44px; max-width: 100%; justify-self: center; border-radius: 22px; font-size: 17px; color: var(--soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
-.m-cal button::after { content: ""; width: 5px; height: 5px; border-radius: 3px; }
-.m-cal .m-has { color: #fff; font-weight: 700; }
-.m-cal .m-has::after { background: #fff; }
-.m-cal .m-now { box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.55); }
+.m-cal button { height: 42px; width: 42px; max-width: 100%; margin: 2px 0; justify-self: center; border-radius: 21px; font-size: 17px; color: var(--soft); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.m-cal .m-now { background: rgba(255,255,255,.2); color: #fff; }
+.m-cal .m-has { color: #fff; font-weight: 700; box-shadow: inset 0 0 0 2px #7fb0ff; }
+.m-cal .m-call { box-shadow: inset 0 0 0 2.5px var(--bad); }
 .m-cal [aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 700; }
-.m-cal .m-has[aria-pressed="true"]::after { background: var(--azure); }
+.m-cal .m-has[aria-pressed="true"]:not(.m-call) { box-shadow: inset 0 0 0 2.5px var(--azure); }
 .m-event { border-radius: 32px; background: #fff; color: var(--ink); padding: 16px 20px; display: flex; align-items: center; gap: 16px; min-height: 112px; }
 .m-event > span { font-size: 56px; line-height: 1; font-weight: 300; letter-spacing: -3px; color: var(--azure); min-width: 72px; }
 .m-view .m-event small { color: #44506e; }
@@ -104,6 +103,8 @@
 .m-search:focus-within { box-shadow: 0 0 0 3px var(--azure); }
 .m-search input::placeholder { color: #55617f; }
 .m-person { width: 100%; display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border-radius: 30px; }
+.m-person .m-open { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.m-person .m-pill { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .m-person h2 { overflow-wrap: anywhere; }
 .m-who { display: flex; align-items: center; gap: 12px; width: 100%; }
 .m-who > span:nth-child(2) { flex: 1; min-width: 0; }
@@ -172,11 +173,75 @@
 .m-goal > i { display: block; height: 6px; border-radius: 3px; background: rgba(255,255,255,.22); margin: 7px 0 6px; overflow: hidden; }
 .m-goal > i > i { display: block; height: 100%; border-radius: 3px; background: #fff; }
 .m-days { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 6px; margin-top: 12px; }
-.m-days i { font-style: normal; height: 40px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; background: rgba(255,255,255,.1); color: var(--soft); }
-.m-days .m-half { background: rgba(255,255,255,.34); color: #fff; }
-.m-days .m-full { background: #fff; color: var(--ink); }
-.m-days .m-miss { background: none; border: 1.5px dashed #ffd9a8; color: #ffd9a8; }
-.m-days .m-now { box-shadow: inset 0 0 0 2px var(--azure); }
+.m-days button { height: 46px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 15px; line-height: 1; font-weight: 600; background: rgba(255,255,255,.12); }
+.m-days button:disabled { color: var(--soft); opacity: .55; cursor: default; }
+.m-days button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+.m-days span { display: flex; gap: 4px; }
+.m-days i { width: 11px; height: 5px; border-radius: 3px; background: rgba(160,185,240,.45); }
+.m-days .m-ok { background: var(--good); }
+.m-days .m-miss { background: var(--bad); }
+.m-days .m-open { background: var(--azure); }
+
+/* Спринт: блоки плана и отчёта */
+.m-stack { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.m-block h2 { display: flex; align-items: center; gap: 9px; }
+.m-block h2 i { width: 24px; height: 24px; border-radius: 12px; flex: none; border: 1.5px solid rgba(255,255,255,.45); display: flex; align-items: center; justify-content: center; }
+.m-view .m-block .m-bar small { font-weight: 600; text-align: right; }
+.m-block.m-wait { opacity: .72; }
+.m-block.m-open { border-color: #fff; }
+.m-block.m-ok { border-color: var(--good); background: rgba(16,84,72,.55); }
+.m-block.m-ok h2 i { background: var(--good); border-color: var(--good); color: #06281c; }
+.m-view .m-block.m-ok .m-bar small { color: #8df0c4; }
+.m-block.m-miss { border-color: var(--bad); background: rgba(104,22,44,.55); }
+.m-block.m-miss h2 i { background: var(--bad); border-color: var(--bad); }
+.m-view .m-block.m-miss .m-bar small { color: #ffb9c0; }
+.m-tick { width: 26px; height: 26px; border-radius: 9px; flex: none; border: 1.5px solid rgba(255,255,255,.5); display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 13px; font-weight: 600; }
+.m-tick.m-on { background: var(--good); border-color: var(--good); color: #06281c; }
+.m-tick.m-off { background: rgba(255,90,107,.25); border-color: var(--bad); }
+.m-tick.m-big { width: 44px; height: 44px; border-radius: 14px; }
+.m-line { display: flex; align-items: center; gap: 10px; }
+.m-line input, .m-check-row input { flex: 1; width: 100%; min-width: 0; height: 48px; border: 1px solid rgba(255,255,255,.36); border-radius: 18px; background: rgba(255,255,255,.12); padding: 0 15px; font: inherit; font-size: 16px; color: #fff; }
+.m-line input::placeholder, .m-check-row input::placeholder { color: #c3d2f5; }
+.m-check-row { display: flex; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--m-line); }
+.m-check-row > div { flex: 1; min-width: 0; }
+.m-check-row b { display: block; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; margin: 2px 0 8px; }
+.m-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.m-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.4; }
+.m-list span { padding-top: 2px; overflow-wrap: anywhere; }
+.m-weeks { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; font-size: 15px; overflow-wrap: anywhere; }
+.m-bonus { text-align: center; font-size: 14px; font-weight: 600; color: #8df0c4; }
+
+/* Главная: цель и сводка */
+.m-goal-card h2 { overflow-wrap: anywhere; }
+.m-goal-card .m-bar button { min-height: 44px; margin: -12px 0; font-size: 13px; font-weight: 600; color: var(--soft); }
+.m-stats { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--m-line); }
+.m-stats b { display: block; font-size: 30px; line-height: 1.1; font-weight: 300; letter-spacing: -1px; }
+.m-view .m-stats small { line-height: 1.3; margin-top: 3px; }
+
+/* Календарь: синий кружок у контента, красный у общего созвона */
+.m-legend { grid-column: 1 / -1; display: flex; justify-content: center; gap: 18px; padding: 10px 0 6px; font-size: 13px; color: var(--soft); }
+.m-legend span { display: flex; align-items: center; gap: 7px; }
+.m-legend i { width: 14px; height: 14px; border-radius: 7px; border: 2px solid #7fb0ff; }
+.m-legend i.m-call { border-color: var(--bad); }
+.m-call-card { border-color: rgba(255,90,107,.7); }
+.m-call-head { display: flex; align-items: center; gap: 14px; }
+.m-call-head > span { width: 58px; height: 58px; border-radius: 29px; border: 2.5px solid var(--bad); flex: none; display: flex; align-items: center; justify-content: center; font-size: 25px; font-weight: 600; }
+.m-call-head + .m-main { margin-top: 14px; }
+.m-questions { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.m-questions li { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 18px; background: rgba(255,255,255,.12); font-size: 15px; }
+.m-questions span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.m-questions button { width: 44px; height: 44px; margin: -6px -10px -6px 0; display: flex; align-items: center; justify-content: center; flex: none; }
+
+/* Бонусы: купон с линией отрыва */
+.m-coupons { align-items: stretch; scroll-snap-type: x proximity; scroll-padding-left: 16px; }
+.m-coupon { width: 232px; flex: none; scroll-snap-align: start; display: flex; flex-direction: column; border-radius: 26px; color: var(--ink); background: radial-gradient(circle at 0 calc(100% - 66px), transparent 9px, #fff 9.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% calc(100% - 66px), transparent 9px, #fff 9.5px) right / 51% 100% no-repeat; }
+.m-coupon > button { flex: 1; padding: 16px 18px 12px; display: flex; flex-direction: column; justify-content: flex-start; }
+.m-coupon strong { font-size: 40px; line-height: 1.05; font-weight: 300; letter-spacing: -2px; color: var(--azure); }
+.m-coupon b { font-size: 16px; line-height: 1.3; font-weight: 600; margin-top: 8px; overflow-wrap: anywhere; }
+.m-view .m-coupon small { display: -webkit-box; color: #44506e; margin-top: 4px; }
+.m-coupon > div { height: 66px; flex: none; margin: 0 18px; border-top: 2px dashed #b9c6e4; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.m-coupon > div button { min-height: 44px; font-size: 14px; font-weight: 600; color: #1b55c4; }
+.m-coupon > div .m-code { padding: 0 14px; border-radius: 14px; background: #e6eeff; letter-spacing: .5px; }
 
 .btn:disabled { opacity: .45; cursor: default; }
 

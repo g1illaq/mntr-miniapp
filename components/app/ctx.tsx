@@ -10,7 +10,7 @@ export type Tab = "home" | "calendar" | "materials" | "people" | "me";
 export type Route =
   | { type: "item"; id: number }
   | { type: "lesson"; id: number; key: string }
-  | { type: "notes" | "library" | "path" | "mine" | "remove" | "rating" | "sprint" }
+  | { type: "notes" | "library" | "path" | "mine" | "remove" | "rating" | "sprint" | "about" }
   | { type: "topic"; key: Topic }
   | { type: "admin"; post?: number; topic?: Topic }
   | { type: "person"; id: number };
@@ -43,6 +43,7 @@ export interface AppCtx {
   toggleSaved: (id: number) => void;
   community: Community;
   markPractice: (month: string, week: number, done: boolean) => void;
+  setGoal: (month: string, text: string) => Promise<boolean>; // false: не сохранилось
   editProfile: () => void;
   removeProfile: () => void;
   openCalendar: (day?: string) => void;

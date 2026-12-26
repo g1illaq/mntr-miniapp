@@ -15,6 +15,7 @@ import { Materials, TopicView } from "./Materials";
 import { AdminView } from "./Admin";
 import { RatingView } from "./Rating";
 import { SprintView } from "./Sprint";
+import { AboutView } from "./About";
 import { People, PersonView } from "./People";
 import { Me, MineView, RemoveView } from "./Me";
 import { Survey, Welcome } from "./Survey";
@@ -106,7 +107,7 @@ export default function App() {
 
   /* ── Анкета ─────────────────────────────────────────────────────── */
   const { status, state: person } = community;
-  const { mark, saveProfile, removeProfile: remove } = community;
+  const { mark, saveGoal, saveProfile, removeProfile: remove } = community;
   const hasProfile = !!person.profile;
   // Без анкеты приложение открывается с нее; если сервер анкет недоступен, не мешаем пользоваться остальным
   const step = survey ?? (status === "ready" && !hasProfile ? 0 : null);
@@ -139,6 +140,14 @@ export default function App() {
       if ((await mark(month, week, done)) && done) haptic("success");
     } catch (e) { setToast({ title: errorText(e) }); }
   }, [mark]);
+
+  const setGoal = useCallback(async (month: string, text: string) => {
+    try {
+      if (!(await saveGoal(month, text))) return false;
+      haptic("success");
+      return true;
+    } catch (e) { setToast({ title: errorText(e) }); return false; }
+  }, [saveGoal]);
 
   const openCalendar = useCallback((day?: string) => { setTab("calendar"); setCalendarDay(day); }, [setTab]);
 
@@ -224,7 +233,7 @@ export default function App() {
   const ctx: AppCtx = {
     user, items, loading, error, progress, acts, stats, badges, newIds, tab, setTab, libraryFilter, setLibraryFilter,
     push, pop, depth: stack.filter((r) => r.type === "item" || r.type === "lesson").length, openLesson, admin, reload, completeLesson, resetLesson, touchLesson,
-    setArticleDone, toggleSaved, community, markPractice, editProfile, removeProfile, openCalendar,
+    setArticleDone, toggleSaved, community, markPractice, setGoal, editProfile, removeProfile, openCalendar,
   };
 
   if (access !== "loading" && access !== "ok") return <Gate reason={access} />;
@@ -274,6 +283,7 @@ export default function App() {
               if (r.type === "person") return <Layer key={i} hidden={hidden}><PersonView id={r.id} /></Layer>;
               if (r.type === "rating") return <Layer key={i} hidden={hidden}><RatingView /></Layer>;
               if (r.type === "sprint") return <Layer key={i} hidden={hidden}><SprintView /></Layer>;
+              if (r.type === "about") return <Layer key={i} hidden={hidden}><AboutView /></Layer>;
               if (r.type === "mine") return <Layer key={i} hidden={hidden}><MineView /></Layer>;
               if (r.type === "remove") return <Layer key={i} hidden={hidden}><RemoveView /></Layer>;
               return null;

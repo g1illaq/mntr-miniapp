@@ -15,6 +15,8 @@ const ICONS = {
   back: <path d="M15 5l-7 7 7 7" />,
   next: <path d="M9 5l7 7-7 7" />,
   ok: <path d="M5 12l5 5 9-10" />,
+  no: <path d="M7 7l10 10M17 7L7 17" />,
+  chat: <path d="M5 5h14a2 2 0 012 2v8a2 2 0 01-2 2h-7l-5 4v-4H5a2 2 0 01-2-2V7a2 2 0 012-2z" />,
   find: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></>,
 };
 export function Ico({ n, size = 22 }: { n: keyof typeof ICONS; size?: number }) {

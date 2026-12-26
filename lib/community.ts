@@ -1,7 +1,7 @@
 // Общее для сервера и экранов: содержание года, анкета и правила статусов
 
 export interface Month { id: string; theme: string; practices: string[] }
-export interface CommunityEvent { date: string; time: string; type: string; title: string; note: string; url: string }
+export interface CommunityEvent { date: string; time: string; type: string; title: string; note: string; url: string; call: boolean } // call: общий созвон, в календаре красный
 
 export interface MemberProfile {
   name: string; city: string; job: string; project: string;
@@ -16,6 +16,7 @@ export interface CommunityState {
   username: string;
   profile: MemberProfile | null;
   done: Record<string, number[]>;   // месяц → номера закрытых недель
+  goals: Record<string, string>;    // месяц → личная цель
   level: number;                    // 0 — анкеты нет, дальше по STATUS
 }
 
@@ -57,16 +58,16 @@ export const CONTENT_MONTHS: Month[] = Array.from({ length: 12 }, (_, i) => ({
   practices: i === 0 ? JANUARY : [],
 }));
 
-const event = (date: string, type: string, title: string, note: string, time = "", url = ""): CommunityEvent => ({ date, time, type, title, note, url });
+export const CALL = "Общий созвон";
+const event = (date: string, type: string, title: string, note: string, time = "", url = ""): CommunityEvent => ({ date, time, type, title, note, url, call: type === CALL });
 export const CONTENT_EVENTS: CommunityEvent[] = [
   event("2027-01-07", "Анонс", "Открытие месяца", "Тема и практика января"),
-  event("2027-01-11", "Спринт", "Старт спринта", "Собираемся в ветке «Спринты»"),
   event("2027-01-14", "Эфир", "Разбор кейсов", "Спикер уточняется"),
   event("2027-01-19", "Урок", "Урок о мышлении", "Появится в материалах"),
   event("2027-01-22", "Урок", "Разбор книги", "Книга уточняется"),
-  event("2027-01-28", "Эфир", "Созвон комьюнити", "Итоги месяца и вопросы"),
-  event("2027-02-01", "Спринт", "Старт спринта", "21 день: план до 9:00, отчёт до 21:00"),
-  event("2027-02-20", "Эфир", "Созвон комьюнити", "Советы и вопросы участников"),
+  event("2027-01-28", CALL, "Созвон комьюнити", "Итоги месяца и вопросы"),
+  event("2027-02-01", "Спринт", "Старт спринта", "21 день: план с 9:00 до 10:00, отчёт с 21:00 до 22:00"),
+  event("2027-02-20", CALL, "Созвон комьюнити", "Советы и вопросы участников"),
   event("2027-02-21", "Спринт", "Финал спринта", "Подводим итоги трёх недель"),
 ];
 
@@ -91,34 +92,49 @@ export interface RatingState {
 /* ── Спринты: даты и подарок правятся здесь ──────────────────────── */
 export interface Sprint { id: string; title: string; start: string; end: string; team?: boolean } // team — виден только команде
 export const SPRINTS: Sprint[] = [
-  { id: "2026-12-test", title: "Пробный спринт", start: "2026-12-26", end: "2027-01-15", team: true },
   { id: "2027-02", title: "Спринт февраля", start: "2027-02-01", end: "2027-02-21" },
 ];
 export const SPRINT_GIFT = { places: 3, title: "Книга в подарок", note: "Трём самым активным и продуктивным" };
-// Время московское. В первый день план на день принимаем до вечера, штрафов за утро нет
-export const PLAN_UNTIL_HOUR = 9, REPORT_FROM_HOUR = 15, REPORT_UNTIL_HOUR = 21;
-export const SPRINT_XP = { plan: 5, report: 5, done: 10, part: 5, none: 0, goal: 30, miss: -5, streak: 10 };
+// Окна по московскому времени. Не заполнил в своё окно: блок закрывается без баллов
+export const PLAN_FROM_HOUR = 9, PLAN_UNTIL_HOUR = 10, REPORT_FROM_HOUR = 21, REPORT_UNTIL_HOUR = 22;
+export const SPRINT_XP = { plan: 5, report: 5, done: 10, part: 5, none: 0, goal: 30, streak: 10 };
 export const STREAK_DAYS = 3;   // столько дней подряд вовремя дают бонус
 export const JOIN_DAYS = 3;     // записаться можно в первые дни спринта
 export const SPRINT_TEXT = { min: 10, max: 1000 };
+export const PLAN_ITEMS = { max: 7, min: 3, length: 160 }; // пунктов в плане и знаков в пункте
+export const SPRINT_WEEKS = 3;
 export type Outcome = "done" | "part" | "none";
 export const OUTCOMES: { key: Outcome; label: string }[] = [{ key: "done", label: "Сделано" }, { key: "part", label: "Частично" }, { key: "none", label: "Не вышло" }];
 
+export interface PlanItem { text: string; done: boolean; note: string }
+// wait: окно ещё не открылось, open: можно писать, ok: заполнено, miss: окно закрылось пустым
+export type Mark = "wait" | "open" | "ok" | "miss";
 export interface SprintDay {
-  day: string; plan: string | null; inTime: boolean; report: string | null; outcome: Outcome | null;
-  points: number;                              // со штрафом и бонусом
-  state: "full" | "half" | "miss" | "open";    // open — день ещё идёт, ничего не пропущено
+  day: string; items: PlanItem[]; comment: string;
+  plan: Mark; report: Mark;
+  planPoints: number; reportPoints: number; points: number; // points вместе с бонусом
   bonus: boolean;
 }
 export type SprintState = { sprint: null } | {
   sprint: { id: string; title: string; start: string; end: string; team: boolean; length: number };
-  day: string; planInTime: boolean; planOpen: boolean; reportOpen: boolean;
+  day: string; planOpen: boolean; reportOpen: boolean;
   joinFrom: string; canJoin: boolean; canEditGoal: boolean; running: boolean; canFinish: boolean;
-  goal: { text: string; plan: string; outcome: Outcome | null } | null;
+  goal: { text: string; weeks: string[]; outcome: Outcome | null; from: string } | null; // from: первый день участника
   streak: number;
   days: SprintDay[];
   list: { id: number; name: string; photo: string; mine: boolean; team: boolean; place: number | null; points: number; days: number }[];
 };
+
+/* ── Вопросы к общему созвону и чаты ─────────────────────────────── */
+export const QUESTION = { min: 5, max: 400, each: 5 }; // each: сколько вопросов к одному созвону
+export interface CallQuestion { id: number; date: string; text: string; name: string; mine: boolean }
+export interface QuestionsState { team: boolean; list: CallQuestion[] } // команда видит все вопросы, участник только свои
+export const CHATS = [
+  { key: "general", title: "Общий чат", note: "Вопросы, знакомства, обсуждения" },
+  { key: "women", title: "Женский чат", note: "Только для участниц" },
+] as const;
+export type ChatLinks = Record<string, string>;
+export const GOAL_MAX = 160;
 
 /* ── Варианты ответов анкеты ─────────────────────────────────────── */
 export const SPHERES = ["Бизнес", "Маркетинг", "Финансы", "IT и ИИ", "Здоровье", "Другое"];

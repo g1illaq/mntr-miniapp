@@ -6,6 +6,7 @@ import { currentMonth, FEATURED, monthNo, TOPICS, type Topic } from "@/lib/commu
 import { plural } from "@/lib/gamification";
 import { itemMeta } from "./Cards";
 import { KIND_LABEL, useApp } from "./ctx";
+import { Bonuses } from "./Bonuses";
 import { BackButton, Ico, m } from "./dawn";
 
 const DIAL = Array.from({ length: 36 }, (_, i) => {
@@ -71,7 +72,7 @@ const TONES = ["mind", "navigation", "thrive", "realization"];
 
 export function Materials() {
   const { items, community, push, admin } = useApp();
-  const rest = items.filter((i) => !i.topic);
+  const rest = items.filter((i) => !i.topic && i.kind !== "promo");
   const course = items.find((i) => i.title.toLowerCase().includes(FEATURED.course));
   const n = monthNo(currentMonth(community.state.today).id);
 
@@ -99,6 +100,7 @@ export function Materials() {
           );
         })}
       </div>
+      <Bonuses />
       {rest.length > 0 && (
         <>
           <h2 className={m("sub")}>Ещё для участников</h2>

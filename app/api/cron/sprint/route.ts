@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { allRows } from "@/lib/all-rows";
-import { PLAN_UNTIL_HOUR, REPORT_UNTIL_HOUR, SPRINTS } from "@/lib/community";
+import { PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINTS } from "@/lib/community";
 import { dbFail, fail } from "@/lib/community-server";
 import { firstDay, sprintClock, type DayRow, type GoalRow } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
@@ -9,7 +9,7 @@ import { getServiceClient } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const APP_URL = "https://mntr-miniapp.vercel.app/next?sprint=1";
-const MORNING = PLAN_UNTIL_HOUR - 1, EVENING = REPORT_UNTIL_HOUR - 1; // за час до конца приема
+const MORNING = PLAN_FROM_HOUR, EVENING = REPORT_FROM_HOUR; // когда открывается окно
 const BATCH = 20; // Telegram принимает до 30 сообщений в секунду
 
 // Ключ база создает сама (v7_reminders.sql) и прикладывает к вызову по расписанию. Снаружи таблица закрыта
@@ -32,7 +32,7 @@ async function send(chat: number, text: string): Promise<boolean> {
   } catch { return false; }
 }
 
-// Вызывает расписание базы в 8:00 и 20:00 по Москве (supabase/migrations/v7_reminders.sql)
+// Вызывает расписание базы в 9:00 и 21:00 по Москве (supabase/migrations/v7_reminders.sql, v8_home_calendar.sql)
 export async function POST(req: Request) {
   if (!(await allowed(req))) return fail("auth", 401);
   const { day, hour } = sprintClock();
@@ -49,15 +49,9 @@ export async function POST(req: Request) {
       for (const g of goals) {
         const row = today.get(g.user_id);
         let text = "";
-        if (hour === MORNING && !row) {
-          text = firstDay(s, g) === day
-            ? `Сегодня ваш первый день спринта. Пришлите план на день, сегодня это можно сделать до ${REPORT_UNTIL_HOUR}:00.`
-            : `Доброе утро! Пришлите план на день до ${PLAN_UNTIL_HOUR}:00, это плюс 5 баллов.`;
-        } else if (hour === EVENING && !row) {
-          text = `До ${REPORT_UNTIL_HOUR}:00 ещё можно прислать план и отчёт за сегодня, чтобы не потерять баллы.`;
-        } else if (hour === EVENING && !row!.report) {
-          text = `Как прошёл день? Отчёт принимаем до ${REPORT_UNTIL_HOUR}:00.`;
-        }
+        if (firstDay(s, g) > day) continue; // записался сегодня после утреннего окна
+        if (hour === MORNING && !row?.in_time) text = `Доброе утро! План на день открыт до ${PLAN_UNTIL_HOUR}:00. Запишите пункты, это плюс 5 баллов.`;
+        if (hour === EVENING && row?.report == null) text = `Как прошёл день? Отчёт открыт до ${REPORT_UNTIL_HOUR}:00. Отметьте, что получилось.`;
         if (hour === EVENING && day === s.end && !g.outcome) text = `${text ? `${text}\n\n` : ""}Сегодня последний день спринта. Отметьте, получилось ли достичь цели.`;
         if (text) queue.push({ chat: g.user_id, text });
       }

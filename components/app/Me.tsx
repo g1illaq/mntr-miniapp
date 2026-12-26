@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { openLink } from "@/lib/client";
 import { points } from "@/lib/gamification";
 import { useCommunityData } from "@/lib/community-client";
 import { ACTIVE_FROM, type RatingState, CONTENT_MONTHS, currentMonth, doneIn, STATUS } from "@/lib/community";
 import { useApp } from "./ctx";
+import { SprintRow } from "./Sprint";
 import { Avatar, BackButton, Ico, m, MonthPic } from "./dawn";
 
 const CHANNEL_LINK = "https://t.me/c/3555330551";
@@ -61,7 +61,7 @@ export function Me() {
           <button className={m("item")} onClick={() => push({ type: "rating" })}>
             <span><b>Рейтинг активности</b><small>{own ? `${points(own.points)} за месяц${own.place ? `, ${own.place} место` : ""}` : "Баллы за уроки и заметки, подарки месяца"}</small></span><Ico n="next" size={20} />
           </button>
-          <button className={m("item")} onClick={() => push({ type: "sprint" })}><span><b>Спринт</b><small>План утром, отчёт вечером, отдельный рейтинг</small></span><Ico n="next" size={20} /></button>
+          <SprintRow />
           {admin && <button className={m("item")} onClick={() => push({ type: "admin" })}><span><b>Админка</b><small>Загрузить видео, добавить материал, поменять тему</small></span><Ico n="next" size={20} /></button>}
         </section>
         {level > 0 && <StatusCard level={level} />}
@@ -83,19 +83,17 @@ export function Me() {
 
 export function MineView() {
   const { progress, stats, push, pop, setLibraryFilter } = useApp();
-  const [about, setAbout] = useState(false);
   const notes = Object.values(progress.lessons).filter((s) => s.note?.trim()).length;
   const rows: [string, string, () => void][] = [
     ["Мои уроки", `${stats.lessonsDone} пройдено, ${points(stats.xp)}`, () => push({ type: "path" })],
     ["Вся библиотека", "Поиск и фильтры", () => { setLibraryFilter({ kind: "all", status: "all", query: "" }); push({ type: "library" }); }],
     ["Избранное", progress.saved.length ? `${progress.saved.length} сохранено` : "Курсы и статьи, к которым хотите вернуться", () => { setLibraryFilter({ kind: "saved", status: "all", query: "" }); push({ type: "library" }); }],
     ["Мои заметки", notes ? `${notes} к урокам` : "Главные мысли после уроков", () => push({ type: "notes" })],
-    ["Как здесь всё устроено", "Практики, статусы, кольцо недели", () => setAbout(true)],
+    ["Как здесь всё устроено", "Правила, баллы и чаты", () => push({ type: "about" })],
     ["Канал сообщества", "Обсуждения и анонсы", () => openLink(CHANNEL_LINK)],
   ];
 
   return (
-    <>
       <main className={m("view")}>
         <BackButton onClick={pop} />
         <h1 className={m("big")}>Мои<b>материалы</b></h1>
@@ -105,28 +103,6 @@ export function MineView() {
           ))}
         </section>
       </main>
-
-      {about && (
-        <>
-          <div className="overlay" onClick={() => setAbout(false)} />
-          <div className="sheet" role="dialog" aria-label="Как всё устроено">
-            <div className="sheet-handle" />
-            <h2 className="t-h2" style={{ marginBottom: 14 }}>Как здесь всё устроено</h2>
-            <div style={{ display: "grid", gap: 14 }}>
-              {[
-                ["Практики месяца", "Каждую неделю открывается одна практика. Отмечайте сделанное, и пейзаж на главной светлеет."],
-                ["Статус", "Новичок, участник, активный, эксперт. Растёт от практик, эксперта присваивает команда."],
-                ["Кольцо недели и опыт", "Три урока или статьи за неделю замыкают кольцо. За уроки, курсы и заметки начисляются баллы, из них складывается рейтинг месяца."],
-                ["Видео", "Уроки идут прямо в приложении. Досмотрите до конца, и урок засчитается сам."],
-              ].map(([t, d]) => (
-                <div key={t}><div style={{ fontWeight: 600 }}>{t}</div><p className="t-body" style={{ fontSize: 14, marginTop: 2 }}>{d}</p></div>
-              ))}
-            </div>
-            <button className="btn btn-inverse btn-block" style={{ marginTop: 20 }} onClick={() => setAbout(false)}>Понятно</button>
-          </div>
-        </>
-      )}
-    </>
   );
 }
 
@@ -138,7 +114,7 @@ export function RemoveView() {
       <section className={m("panel")}>
         <h2>Удалить карточку?</h2>
         <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>
-          Анкета, отметки практик, записи спринта и статус удалятся насовсем. Вернуться можно, заполнив анкету заново.
+          Анкета, отметки практик, записи спринта, вопросы к созвонам и статус удалятся насовсем. Вернуться можно, заполнив анкету заново.
         </p>
         <button className={m("main")} onClick={removeProfile}>Удалить насовсем</button>
         <button className={m("link")} onClick={pop}>Оставить</button>

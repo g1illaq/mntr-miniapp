@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { channelPostIdOfReply, saveLesson, saveTextLesson } from "@/lib/ingest";
-import { ADMIN_IDS } from "@/lib/auth";
+import { EDITOR_IDS } from "@/lib/auth";
 import { CHANNEL_ID } from "@/lib/library";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
-      if (cmd === "/admin" && ADMIN_IDS.includes(msg.from?.id)) {
+      if (cmd === "/admin" && EDITOR_IDS.includes(msg.from?.id)) {
         await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -212,7 +212,7 @@ export async function POST(req: NextRequest) {
       // Видео и файлы команды под постом — уроки новой версии
       const lessonPost = channelPostIdOfReply(msg);
       // Уроки добавляет только команда: админы, сам чат или канал. Комментарии участников материалы не меняют
-      const fromTeam = msg.sender_chat ? [DISCUSSION_GROUP_ID, CHANNEL_ID].includes(msg.sender_chat.id) : ADMIN_IDS.includes(msg.from?.id);
+      const fromTeam = msg.sender_chat ? [DISCUSSION_GROUP_ID, CHANNEL_ID].includes(msg.sender_chat.id) : EDITOR_IDS.includes(msg.from?.id);
       if (lessonPost && fromTeam) {
         if (msg.video || msg.document || msg.audio) await saveLesson(lessonPost, DISCUSSION_GROUP_ID, msg);
         else if ((msg.text || "").trim().length > 60) await saveTextLesson(lessonPost, DISCUSSION_GROUP_ID, msg);

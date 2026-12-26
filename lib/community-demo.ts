@@ -13,12 +13,16 @@ const others: MemberCard[] = ([
 
 let profile: MemberProfile | null = null;
 let done: Record<string, number[]> = {};
+let goals: Record<string, string> = {};
 
-const state = (): CommunityState => structuredClone({ today: "2027-01-22", username: "ваш_ник", profile, done, level: profile ? levelFor(done, false) : 0 });
+const state = (): CommunityState => structuredClone({ today: "2027-01-22", username: "ваш_ник", profile, done, goals, level: profile ? levelFor(done, false) : 0 });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export async function demo(method: string, path: string, b?: any): Promise<any> {
   if (path === "rating" || path === "sprint") throw new Error("server"); // баллы считает только сервер
+  if (path === "questions") return { team: false, list: [] };
+  if (path === "chats") return {};
+  if (path === "goal") goals = { ...goals, [b.month]: b.text };
   if (path === "members") {
     if (!profile) return { members: others };
     const { goal: _goal, show, ...p } = profile;
@@ -28,7 +32,7 @@ export async function demo(method: string, path: string, b?: any): Promise<any> 
     return { members: [mine, ...others] };
   }
   if (path === "profile") {
-    if (method === "DELETE") { profile = null; done = {}; }
+    if (method === "DELETE") { profile = null; done = {}; goals = {}; }
     else { const { consent: _consent, ...p } = structuredClone(b); void _consent; profile = p; }
   }
   if (path === "practice") {

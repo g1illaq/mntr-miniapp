@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { ADMIN_IDS } from "@/lib/auth";
 import { allRows } from "@/lib/all-rows";
-import { JOIN_DAYS, OUTCOMES, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINT_TEXT, type Sprint, type Outcome, type SprintState } from "@/lib/community";
+import { JOIN_DAYS, OUTCOMES, PLAN_ITEMS, SPRINT_TEXT, SPRINT_WEEKS, type Outcome, type PlanItem, type Sprint, type SprintState } from "@/lib/community";
 import { cardOf, dbFail, fail, findMember, requireMember, type MemberRow } from "@/lib/community-server";
-import { addDays, firstDay, pickSprint, planInTime, rank, scoreSprint, sprintClock, sprintLength, type DayRow, type GoalRow } from "@/lib/rating";
+import { addDays, firstDay, pickSprint, planOpen, rank, reportOpen, scoreSprint, sprintClock, sprintLength, type DayRow, type GoalRow } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -39,9 +39,8 @@ async function stateFor(userId: number): Promise<SprintState> {
   return {
     sprint: { id: sprint.id, title: sprint.title, start: sprint.start, end: sprint.end, team: !!sprint.team, length: sprintLength(sprint) },
     day: clock.day, ...windows(sprint, clock.day), canEditGoal: !!goal && clock.day <= first,
-    planInTime: planInTime(clock.day === first, clock.hour), planOpen: clock.hour < REPORT_UNTIL_HOUR,
-    reportOpen: clock.hour >= REPORT_FROM_HOUR && clock.hour < REPORT_UNTIL_HOUR,
-    goal: goal ? { text: goal.goal, plan: goal.plan, outcome: goal.outcome } : null,
+    planOpen: planOpen(clock.hour), reportOpen: reportOpen(clock.hour),
+    goal: goal ? { text: goal.goal, weeks: goal.plan.split("\n"), outcome: goal.outcome, from: first } : null,
     streak: mine?.streak || 0,
     days: mine?.days || [],
     list: rank(rows),
@@ -57,12 +56,13 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const user = await requireMember(req);
   if (user instanceof NextResponse) return user;
-  const b = (await req.json().catch(() => null)) as { action?: string; sprint?: string; day?: string; text?: string; plan?: string; outcome?: string } | null;
+  const b = (await req.json().catch(() => null)) as { action?: string; sprint?: string; day?: string; text?: unknown; weeks?: unknown; items?: unknown; outcome?: string } | null;
   const { day, hour } = sprintClock(), sprint = pickSprint(day, ADMIN_IDS.includes(user.id));
   // Экран мог остаться открытым с прошлого дня: запись не должна уехать в новый
   if (!b || !sprint || b.sprint !== sprint.id || b.day !== day) return fail("stale", 409);
-  const clean = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, SPRINT_TEXT.max) : "");
-  const text = clean(b.text), plan = clean(b.plan);
+  const clean = (v: unknown, max: number = SPRINT_TEXT.max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const line = (v: unknown) => clean(v, PLAN_ITEMS.length).replace(/\s+/g, " ");
+  const text = clean(b.text), sent: unknown[] = Array.isArray(b.items) ? b.items : [];
   const outcome = OUTCOMES.some((o) => o.key === b.outcome) ? (b.outcome as Outcome) : null;
   const long = text.length >= SPRINT_TEXT.min, w = windows(sprint, day), key = { user_id: user.id, sprint: sprint.id };
   const db = getServiceClient();
@@ -75,7 +75,9 @@ export async function POST(req: Request) {
     if (goalError) throw goalError;
 
     if (b.action === "join") {
-      if (!long || plan.length < SPRINT_TEXT.min) return fail("short", 400);
+      if (!long) return fail("short", 400);
+      const weeks: unknown[] = Array.isArray(b.weeks) ? b.weeks : [];
+      const plan = Array.from({ length: SPRINT_WEEKS }, (_, i) => line(weeks[i])).join("\n");
       // Цель и план на 21 день можно поправить до конца первого дня
       if (goal ? day > firstDay(sprint, goal) : !w.canJoin) return fail("closed", 409);
       const { error } = goal
@@ -93,26 +95,30 @@ export async function POST(req: Request) {
       return NextResponse.json(await stateFor(user.id));
     }
 
-    if (!w.running) return fail("closed", 409);
+    if (!w.running || day < firstDay(sprint, goal)) return fail("closed", 409);
     const { data: today, error: dayError } = await db.from("sprint_days").select("*").match({ ...key, day }).maybeSingle<DayRow>();
     if (dayError) throw dayError;
-    if (b.action === "plan") {
-      if (!long) return fail("short", 400);
-      const onTime = planInTime(day === firstDay(sprint, goal), hour);
-      // Присланный план после 9:00 не меняем, иначе его можно подогнать под результат
-      if (hour >= REPORT_UNTIL_HOUR || today?.report || (today && !onTime)) return fail("closed", 409);
-      const { error } = today
-        ? await db.from("sprint_days").update({ plan: text }).match({ ...key, day })
-        : await db.from("sprint_days").insert({ ...key, day, plan: text, in_time: onTime });
+    const save = async (row: Partial<DayRow>) => {
+      const { error } = await db.from("sprint_days").upsert({ ...key, day, plan: today?.plan ?? "", ...row }, { onConflict: "user_id,sprint,day" });
       if (error) throw error;
       return NextResponse.json(await stateFor(user.id));
+    };
+    if (b.action === "plan") {
+      if (!planOpen(hour)) return fail("closed", 409);
+      const items: PlanItem[] = sent.map(line).filter((t) => t.length >= PLAN_ITEMS.min).slice(0, PLAN_ITEMS.max).map((t) => ({ text: t, done: false, note: "" }));
+      if (!items.length) return fail("items", 400);
+      return await save({ plan: items.map((i) => i.text).join("\n"), items, in_time: true });
     }
     if (b.action === "report") {
-      if (!long || !outcome) return fail(long ? "fields" : "short", 400);
-      if (!today || hour < REPORT_FROM_HOUR || hour >= REPORT_UNTIL_HOUR) return fail("closed", 409);
-      const { error } = await db.from("sprint_days").update({ report: text, outcome }).match({ ...key, day });
-      if (error) throw error;
-      return NextResponse.json(await stateFor(user.id));
+      if (!reportOpen(hour)) return fail("closed", 409);
+      // Пункты берём из утреннего плана: в отчёте их только отмечают и дописывают, что вышло
+      const items = (today?.items ?? []).map((i, k) => {
+        const x = sent[k] as { done?: unknown; note?: unknown } | undefined;
+        return { text: i.text, done: x?.done === true, note: line(x?.note) };
+      });
+      const done = items.filter((i) => i.done).length;
+      if (!done && !long) return fail("short", 400);
+      return await save({ items, report: text, outcome: !items.length ? null : done === items.length ? "done" : done ? "part" : "none" });
     }
     return fail("action", 400);
   } catch (e) {

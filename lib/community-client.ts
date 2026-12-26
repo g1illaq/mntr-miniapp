@@ -22,6 +22,9 @@ export const errorText = (e: unknown) =>
     profile: "Сначала заполните анкету",
     short: "Напишите чуть подробнее, хотя бы 10 знаков",
     closed: "Это время уже прошло или ещё не наступило",
+    items: "Запишите хотя бы один пункт",
+    many: "К одному созвону можно задать до пяти вопросов",
+    link: "Нужна ссылка вида https://t.me/…",
     stale: "Начался новый день. Откройте экран заново",
   })[(e as Error)?.message] || "Не получилось сохранить. Проверьте интернет и повторите.";
 
@@ -30,7 +33,7 @@ export type CommunityStatus = "loading" | "ready" | "off";
 
 export function useCommunity(enabled: boolean) {
   const [status, setStatus] = useState<CommunityStatus>("loading");
-  const [state, setState] = useState<CommunityState>(() => ({ today: moscowToday(), username: "", profile: null, done: {}, level: 0 }));
+  const [state, setState] = useState<CommunityState>(() => ({ today: moscowToday(), username: "", profile: null, done: {}, goals: {}, level: 0 }));
   const [people, setPeople] = useState<MemberCard[] | null>(null);
   const [peopleFailed, setPeopleFailed] = useState(false);
   const busy = useRef(false);
@@ -64,6 +67,7 @@ export function useCommunity(enabled: boolean) {
   return {
     status, state, people, peopleFailed, loadPeople,
     mark: useCallback((month: string, week: number, done: boolean) => change("POST", "practice", { month, week, done }), [change]),
+    saveGoal: useCallback((month: string, text: string) => change("POST", "goal", { month, text }), [change]),
     saveProfile: useCallback((form: ProfileForm) => change("PUT", "profile", form), [change]),
     removeProfile: useCallback(() => change("DELETE", "profile"), [change]),
   };

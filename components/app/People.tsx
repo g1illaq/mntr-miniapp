@@ -6,6 +6,8 @@ import { SPHERES, STATUS } from "@/lib/community";
 import { useApp } from "./ctx";
 import { Avatar, BackButton, Dots, Ico, m } from "./dawn";
 
+const telegramOf = (username: string) => `https://t.me/${encodeURIComponent(username)}`;
+
 export function People() {
   const { community, push } = useApp();
   const { people, peopleFailed, loadPeople } = community;
@@ -35,14 +37,17 @@ export function People() {
         <section className={m("panel")}><h2>Список не загрузился</h2><button className={m("link")} onClick={loadPeople}>Попробовать ещё раз</button></section>
       )}
       {found.map(({ p, i }) => (
-        <button key={p.id} className={m("panel person")} onClick={() => push({ type: "person", id: p.id })}>
+        <section key={p.id} className={m("panel person")}>
+         <button className={m("open")} onClick={() => push({ type: "person", id: p.id })}>
           <h2>{p.question}</h2>
           <span className={m("who")}>
             <Avatar name={p.name} photo={p.photo} i={i} />
             <span><b>{p.name}{p.mine && " (вы)"}</b><small>{p.job}</small></span>
             <Dots level={p.level} />
           </span>
-        </button>
+         </button>
+         {p.username && !p.mine && <button className={m("pill")} onClick={() => openLink(telegramOf(p.username))}>Открыть в Telegram @{p.username}</button>}
+        </section>
       ))}
       {people && !found.length && (
         <section className={m("panel")}><h2>Пока никто не указал такую тему</h2><small style={{ marginTop: 4 }}>Задайте вопрос в ветке «Нетворкинг»</small></section>
@@ -78,7 +83,7 @@ export function PersonView({ id }: { id: number }) {
         {p.mine ? (
           <button className={m("main")} onClick={editProfile}>Изменить мою карточку</button>
         ) : p.username ? (
-          <button className={m("main")} onClick={() => openLink(`https://t.me/${encodeURIComponent(p.username)}`)}>Написать в Telegram</button>
+          <button className={m("main")} onClick={() => openLink(telegramOf(p.username))}>Написать в Telegram</button>
         ) : (
           <small>Участник не показывает свой Telegram. Спросите в ветке «Нетворкинг».</small>
         )}

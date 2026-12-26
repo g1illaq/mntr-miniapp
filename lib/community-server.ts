@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { ADMIN_IDS, OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
+import { EDITOR_IDS, OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
 import { getServiceClient } from "@/lib/supabase";
 import { checkChannelMembership } from "@/lib/telegram";
 import {
@@ -9,7 +9,7 @@ import {
 
 export interface MemberRow {
   id: number; user_id: number; username: string | null; photo: string | null;
-  profile: MemberProfile; done: Record<string, number[]>; expert: boolean;
+  profile: MemberProfile; done: Record<string, number[]>; goals?: Record<string, string>; expert: boolean;
 }
 
 export const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -43,7 +43,7 @@ export async function requireMember(req: Request): Promise<TgUser | NextResponse
 export function requireAdmin(req: Request): TgUser | NextResponse {
   const user = userFromRequest(req);
   if (!user?.verified) return fail("auth", 401);
-  return ADMIN_IDS.includes(user.id) ? user : fail("admin", 403);
+  return EDITOR_IDS.includes(user.id) ? user : fail("admin", 403);
 }
 
 export const findMember = (userId: number) =>
@@ -55,6 +55,7 @@ export function stateOf(user: TgUser, row: MemberRow | null): CommunityState {
     username: user.username || "",
     profile: row?.profile ?? null,
     done: row?.done ?? {},
+    goals: row?.goals ?? {},
     level: row ? levelFor(row.done, row.expert) : 0,
   };
 }
