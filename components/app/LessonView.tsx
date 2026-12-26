@@ -61,7 +61,6 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   // Отметить руками можно видео по ссылке, текст и файл. Видео в приложении засчитывается само
   const byHand = lesson.external || (!isVideo && !pendingLesson(lesson));
   const single = item.lessons.length === 1;
-  const ownThumb = !!lesson.thumb && lesson.thumb !== item.cover;
 
   const { text, chapters } = splitChapters(lesson.description);
   const chapter = chapters.reduce((n, c, i) => (c.at <= at + 0.5 ? i : n), -1);
@@ -136,7 +135,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
             <video
               ref={video}
               src={source.src}
-              poster={ownThumb ? lesson.thumb! : undefined}
+              poster={lesson.thumb || undefined}
               controls
               playsInline
               preload="metadata"

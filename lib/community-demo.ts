@@ -23,7 +23,7 @@ export async function demo(method: string, path: string, b?: any): Promise<any> 
   if (path === "rating" || path === "sprint") throw new Error("server"); // баллы считает только сервер
   if (path === "questions") return { team: false, list: [] };
   if (path === "chats") return {};
-  if (path === "events") return [];
+  if (path === "events" || path === "tips") return [];
   if (path === "goal") { goals = { ...goals, [b.month]: b.text }; if (b.plan) plans = { ...plans, [b.month]: b.plan }; }
   if (path === "members") {
     if (!profile) return { members: others };

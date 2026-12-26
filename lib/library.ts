@@ -44,6 +44,8 @@ export interface LessonRow {
   position: number | null;
   hidden: boolean | null;
   release_on?: string | null;
+  published_at?: string | null;
+  created_at?: string | null;
 }
 
 const isHashtagLine = (l: string) => /^(#[\wа-яА-ЯёЁ]+\s*)+$/.test(l.trim());
@@ -180,13 +182,14 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     module: plan?.module ?? null,
     description: row?.description ?? null,
     duration: row?.duration ?? null,
-    thumb: row?.thumb_url || post.photo_url,
+    thumb: row?.thumb_url ?? null,
     kind: !row ? "stub" : row.kind === "document" || row.kind === "text" ? row.kind : "video",
     lessonId: row?.id ?? null,
     playable: !!row && isPlayable(row),
     external: !!row?.video_url,
     tgLink: lessonLink(post.message_id, row),
     releaseOn: row?.release_on ?? null,
+    publishedAt: row?.published_at ?? row?.created_at ?? null,
   }));
 
   return {
@@ -197,7 +200,6 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     subtitle: post.summary ?? subtitleOf(caption, raw),
     body: post.body_own ?? cleanBody(caption, post.body),
     studyMin: post.study_min ?? null,
-    cover: post.photo_url,
     tags,
     topic: topicOf(post.topic, tags),
     publishedAt: post.published_at,

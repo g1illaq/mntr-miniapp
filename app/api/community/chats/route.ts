@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { CHATS, type ChatLinks } from "@/lib/community";
+import { CHAT_LINKS, type ChatLinks } from "@/lib/community";
 import { dbFail, fail, requireAdmin, requireMember } from "@/lib/community-server";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -21,7 +21,7 @@ export async function POST(req: Request) {
   const user = requireAdmin(req);
   if (user instanceof NextResponse) return user;
   const b = (await req.json().catch(() => null)) as { name?: unknown; url?: unknown } | null;
-  const name = CHATS.find((c) => c.key === b?.name)?.key, url = typeof b?.url === "string" ? b.url.trim() : "";
+  const name = CHAT_LINKS.find((c) => c.key === b?.name)?.key, url = typeof b?.url === "string" ? b.url.trim() : "";
   if (!name || !/^https:\/\/t\.me\/[\w+/-]{3,100}$/.test(url)) return fail("link", 400);
   const { error } = await getServiceClient().from("chat_links").upsert({ name, url }, { onConflict: "name" });
   return error ? dbFail("chats", error) : links();

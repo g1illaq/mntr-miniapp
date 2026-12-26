@@ -2,8 +2,8 @@
 
 import type { ReactNode } from "react";
 import type { LibraryItem } from "@/lib/types";
-import { currentMonth, FEATURED, monthNo, TOPICS, type Topic } from "@/lib/community";
-import { plural } from "@/lib/gamification";
+import { currentMonth, FEATURED, monthNo, SECTIONS, TOPICS, type MonthTopic, type Topic } from "@/lib/community";
+import { formatDate, plural } from "@/lib/gamification";
 import { itemMeta } from "./Cards";
 import { KIND_LABEL, useApp } from "./ctx";
 import { Bonuses } from "./Bonuses";
@@ -24,7 +24,7 @@ const bars = (hs: number[]) => (
 );
 const right = { marginLeft: "auto" };
 
-const ART: Record<Topic, ReactNode> = {
+const ART: Record<MonthTopic, ReactNode> = {
   foundation: (
     <svg width="100%" height="64" viewBox="0 0 158 70" {...LINE}>
       <path d="M0 46C18 46 22 14 42 14S66 58 88 58 112 26 130 26 146 34 158 30" /><circle cx="42" cy="14" r="4" fill="#fff" />
@@ -72,14 +72,25 @@ const ART: Record<Topic, ReactNode> = {
 const TONES = ["mind", "navigation", "thrive", "realization"];
 
 export function Materials() {
-  const { items, community, push, admin } = useApp();
+  const { items, news, community, push, openLesson, admin } = useApp();
   const rest = items.filter((i) => !i.topic && i.kind !== "promo");
+  const fromChat = items.filter((i) => i.topic === "chat").length;
   const course = items.find((i) => i.title.toLowerCase().includes(FEATURED.course));
   const n = monthNo(currentMonth(community.state.today).id);
 
   return (
     <main className={m("view")}>
       <h1 className={m("big")} style={{ fontSize: 36 }}>Материалы</h1>
+      {news.length > 0 && (
+        <section className={m("panel news")}>
+          <h2>Новое</h2>
+          {news.slice(0, 5).map((n) => (
+            <button key={n.key} className={m("item")} onClick={() => (n.lesson ? openLesson(n.item, n.lesson) : push({ type: "item", id: n.item.id }))}>
+              <span><b>{n.title}</b><small>{n.note}, {formatDate(n.at)}</small></span><Ico n="next" size={20} />
+            </button>
+          ))}
+        </section>
+      )}
       <section className={m("pic feat")}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`/dawn/t${n}.webp`} alt="" />
@@ -88,6 +99,11 @@ export function Materials() {
           <h2>{FEATURED.title}</h2>
           {course ? <button className={m("main")} onClick={() => push({ type: "item", id: course.id })}>Открыть курс</button> : <small>Ссылка скоро появится</small>}
         </div>
+      </section>
+      <h2 className={m("sub")}>Из чата</h2>
+      <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
+        <button className={m("item")} onClick={() => push({ type: "tips" })}><span><b>Польза из чата</b><small>Находки участников. Добавьте свою</small></span><Ico n="next" size={20} /></button>
+        <button className={m("item")} onClick={() => push({ type: "topic", key: "chat" })}><span><b>Материалы из чата</b><small>{fromChat ? `${fromChat} ${plural(fromChat, "материал", "материала", "материалов")}` : "Скоро"}</small></span><Ico n="next" size={20} /></button>
       </section>
       <h2 className={m("sub")}>Девять тем</h2>
       <div className={m("two")}>
@@ -125,7 +141,7 @@ function Rows({ list }: { list: LibraryItem[] }) {
 
 export function TopicView({ topic }: { topic: Topic }) {
   const { items, admin, push, pop } = useApp();
-  const t = TOPICS.find((x) => x.key === topic)!;
+  const t = SECTIONS.find((x) => x.key === topic)!;
   const list = items.filter((i) => i.topic === topic);
   const lessons = list.reduce((n, i) => n + i.lessons.length, 0);
   return (

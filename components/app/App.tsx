@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
-import { api, useProgress, tgApp, initData, haptic, storageGet, storageSet } from "@/lib/client";
-import { achievements, activities, bestStreak, levelOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
+import { api, useProgress, tgApp, initData, haptic } from "@/lib/client";
+import { achievements, activities, bestStreak, levelOf, newsOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
 import { currentMonth, lightOf, type GoalPlan } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
 import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
@@ -13,6 +13,8 @@ import { Home } from "./Home";
 import { Calendar } from "./Calendar";
 import { Materials, TopicView } from "./Materials";
 import { AdminView } from "./Admin";
+import { BonusView } from "./Bonuses";
+import { TipsView } from "./Tips";
 import { RatingView } from "./Rating";
 import { SprintView } from "./Sprint";
 import { AboutView } from "./About";
@@ -43,7 +45,6 @@ export default function App() {
   const [calendarDay, setCalendarDay] = useState<string>();
   // Анкета: null — закрыта, 0–3 — шаги, "hello" — приветствие после первой
   const [survey, setSurvey] = useState<number | "hello" | null>(null);
-  const [lastVisit, setLastVisit] = useState<number>(0);
   const [libraryFilter, setLibraryFilterState] = useState<LibraryFilter>({ kind: "all", status: "all", query: "" });
 
   const { progress, setLesson, setPostDone, toggleSaved: toggleSavedRaw } = useProgress(user.id);
@@ -55,16 +56,11 @@ export default function App() {
     const tg = tgApp();
     try { tg?.ready(); tg?.expand(); tg?.disableVerticalSwipes?.(); } catch {}
     try { tg?.setHeaderColor?.("#0b1430"); tg?.setBackgroundColor?.("#0b1430"); tg?.setBottomBarColor?.("#0b1430"); } catch {}
-    // Хранилище браузера читаем после монтирования, чтобы не ломать гидрацию
-    const prev = storageGet<number>("mntr_last_visit", 0);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLastVisit(prev || Date.now() - 7 * 86400000);
-    storageSet("mntr_last_visit", Date.now());
-
     const data = initData();
     if (!data) {
       // Вне Telegram: в разработке открываем как гостя, в проде просим открыть в Telegram
       if (process.env.NODE_ENV === "development") {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setUser({ id: null, firstName: "Гость", photo: null });
         setAccess("ok");
       } else setAccess("outside");
@@ -170,10 +166,8 @@ export default function App() {
   }, [acts, items, progress]);
   const badges = useMemo(() => achievements(items, progress, acts), [items, progress, acts]);
 
-  const newIds = useMemo(
-    () => new Set(lastVisit ? items.filter((i) => new Date(i.publishedAt).getTime() > lastVisit).map((i) => i.id) : []),
-    [items, lastVisit]
-  );
+  const news = useMemo(() => newsOf(items), [items]);
+  const newIds = useMemo(() => new Set(news.map((n) => n.item.id)), [news]);
 
   // Новое достижение — показываем тост один раз
   const unlocked = useRef<Set<string> | null>(null);
@@ -232,7 +226,7 @@ export default function App() {
   const setLibraryFilter = useCallback((f: Partial<LibraryFilter>) => setLibraryFilterState((cur) => ({ ...cur, ...f })), []);
 
   const ctx: AppCtx = {
-    user, items, loading, error, progress, acts, stats, badges, newIds, tab, setTab, libraryFilter, setLibraryFilter,
+    user, items, loading, error, progress, acts, stats, badges, news, newIds, tab, setTab, libraryFilter, setLibraryFilter,
     push, pop, depth: stack.filter((r) => r.type === "item" || r.type === "lesson").length, openLesson, admin, reload, completeLesson, resetLesson, touchLesson,
     setArticleDone, toggleSaved, community, markPractice, setGoal, editProfile, removeProfile, openCalendar,
   };
@@ -285,6 +279,8 @@ export default function App() {
               if (r.type === "rating") return <Layer key={i} hidden={hidden}><RatingView /></Layer>;
               if (r.type === "sprint") return <Layer key={i} hidden={hidden}><SprintView /></Layer>;
               if (r.type === "about") return <Layer key={i} hidden={hidden}><AboutView /></Layer>;
+              if (r.type === "bonus") return <Layer key={i} hidden={hidden}><BonusView id={r.key} /></Layer>;
+              if (r.type === "tips") return <Layer key={i} hidden={hidden}><TipsView /></Layer>;
               if (r.type === "goal") return <Layer key={i} hidden={hidden}><GoalView start={r.step} /></Layer>;
               if (r.type === "mine") return <Layer key={i} hidden={hidden}><MineView /></Layer>;
               if (r.type === "remove") return <Layer key={i} hidden={hidden}><RemoveView /></Layer>;

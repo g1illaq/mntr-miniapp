@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "@/lib/client";
-import { TOPICS, type Topic } from "@/lib/community";
+import { CHAT_SECTION, TOPICS, type Topic } from "@/lib/community";
 import type { Lesson, LibraryItem } from "@/lib/types";
 import { splitChapters } from "@/lib/watch";
 import { useApp } from "./ctx";
@@ -59,30 +59,43 @@ function TopicSelect({ value, onChange }: { value: string; onChange: (t: string)
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="" disabled>Выберите тему</option>
         {TOPICS.map((t, i) => <option key={t.key} value={t.key}>{i + 1}. {t.title}</option>)}
+        <option value={CHAT_SECTION.key}>{CHAT_SECTION.title}</option>
       </select>
     </label>
   );
 }
 
 export function AdminView({ post, topic, member }: { post?: number; topic?: Topic; member?: number }) {
-  const { items, pop } = useApp();
-  const item = items.find((i) => i.id === post);
+  const { pop } = useApp();
   return (
     <main className={`${m("view")} read`}>
       <BackButton onClick={pop} />
-      {member ? <MemberStats id={member} /> : item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : topic ? <Create topic={topic} /> : <Hub />}
+      {member || post || topic ? <AdminBody post={post} topic={topic} member={member} /> : <Hub />}
     </main>
   );
 }
 
-const PARTS = [["stats", "Аналитика"], ["members", "Участники"], ["items", "Материалы"], ["events", "Календарь"]] as const;
+// Одна карточка: участник, материал или новый материал
+export function AdminBody({ post, topic, member }: { post?: number; topic?: Topic; member?: number }) {
+  const { items } = useApp();
+  const item = items.find((i) => i.id === post);
+  if (member) return <MemberStats id={member} />;
+  return item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : <Create topic={topic} />;
+}
+
+export const ADMIN_PARTS = [["stats", "Аналитика"], ["members", "Участники"], ["items", "Материалы"], ["events", "Календарь"]] as const;
+export type AdminPartKey = (typeof ADMIN_PARTS)[number][0];
+export function AdminPart({ part }: { part: AdminPartKey }) {
+  return part === "stats" ? <Stats /> : part === "members" ? <Members /> : part === "items" ? <ItemsAdmin /> : <EventsAdmin />;
+}
+
 function Hub() {
-  const [part, setPart] = useState<(typeof PARTS)[number][0]>("stats");
+  const [part, setPart] = useState<AdminPartKey>("stats");
   return (
     <>
       <h1 className={m("big")} style={{ fontSize: 34 }}><b>Админка</b></h1>
-      <div className={m("seg")} role="group" aria-label="Раздел">{PARTS.map(([k, t]) => <button key={k} aria-pressed={part === k} onClick={() => setPart(k)}>{t}</button>)}</div>
-      {part === "stats" ? <Stats /> : part === "members" ? <Members /> : part === "items" ? <ItemsAdmin /> : <EventsAdmin />}
+      <div className={m("seg")} role="group" aria-label="Раздел">{ADMIN_PARTS.map(([k, t]) => <button key={k} aria-pressed={part === k} onClick={() => setPart(k)}>{t}</button>)}</div>
+      <AdminPart part={part} />
     </>
   );
 }
@@ -92,7 +105,7 @@ function ItemsAdmin() {
   const [adding, setAdding] = useState(false);
   const list = items.map((i) => ({ item: i, missing: i.lessons.filter(pendingLesson).length })).sort((a, b) => b.missing - a.missing);
   const total = list.reduce((n, x) => n + x.missing, 0);
-  if (adding) return <Create />;
+  if (adding) return <><button className={m("pill")} onClick={() => setAdding(false)}>К списку</button><Create onDone={() => setAdding(false)} /></>;
   return (
     <>
       <button className={m("main")} onClick={() => setAdding(true)}>Новый материал</button>
@@ -111,7 +124,7 @@ function ItemsAdmin() {
   );
 }
 
-function Create({ topic: start }: { topic?: Topic }) {
+function Create({ topic: start, onDone }: { topic?: Topic; onDone?: () => void }) {
   const { reload, push, pop } = useApp();
   const [title, setTitle] = useState(""), [text, setText] = useState(""), [topic, setTopic] = useState<string>(start || "");
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -122,7 +135,7 @@ function Create({ topic: start }: { topic?: Topic }) {
     try {
       const { id } = await call<{ id: number }>("post.create", { title, text, topic });
       await reload();
-      pop();
+      if (onDone) onDone(); else pop();
       push({ type: "admin", post: id });
     } catch (err) { setError(say(err)); setBusy(false); }
   };

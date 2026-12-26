@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { channelPostIdOfReply, saveLesson, saveTextLesson } from "@/lib/ingest";
 import { EDITOR_IDS } from "@/lib/auth";
+import { panelLink } from "@/lib/panel";
 import { CHANNEL_ID } from "@/lib/library";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
@@ -94,14 +95,18 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
-      if (cmd === "/admin" && EDITOR_IDS.includes(msg.from?.id)) {
+      if ((cmd === "/admin" || /^\/start panel$/i.test((msg.text || "").trim())) && EDITOR_IDS.includes(msg.from?.id)) {
         await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            chat_id: msg.chat.id,
-            text: "Админка новой версии: загрузка видео, новые материалы и темы.",
-            reply_markup: { inline_keyboard: [[{ text: "Открыть админку", web_app: { url: "https://mntr-miniapp.vercel.app/next?admin=1" } }]] },
+            chat_id: msg.from.id, // не chat.id: внутри ключ для входа, его должен получить только сам человек
+            text: "Админка: аналитика, участники, материалы и календарь.\n\nСсылка для компьютера работает 10 минут и открывает админку без пароля. Никому её не пересылайте.",
+            link_preview_options: { is_disabled: true },
+            reply_markup: { inline_keyboard: [
+              [{ text: "Открыть в Telegram", web_app: { url: "https://mntr-miniapp.vercel.app/next?admin=1" } }],
+              [{ text: "Открыть на компьютере", url: panelLink(msg.from.id) }],
+            ] },
           }),
         });
         return NextResponse.json({ ok: true });

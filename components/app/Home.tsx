@@ -116,6 +116,11 @@ export function Home() {
         <span style={{ fontSize: 15, fontWeight: 600 }}>Мы можем больше</span>
         <button className={m("pill")} onClick={() => setTab("me")}>Мой год</button>
       </div>
+      <button className={m("about")} onClick={() => push({ type: "about" })}>
+        <i><Ico n="chat" size={22} /></i>
+        <span><b>Как устроено комьюнити</b><small>Чаты, правила и баллы</small></span>
+        <Ico n="next" size={20} />
+      </button>
       <h1 className={m("big")} style={{ fontSize: 42 }}>{MONTHS[monthNo(month.id) - 1]}<b>{month.theme || "Тема скоро"}</b></h1>
       <div className={m("grow")} />
       <GoalCard />
@@ -140,11 +145,6 @@ export function Home() {
           <span><b>Кто поможет</b><small>Наши компетенции</small></span>
         </button>
       </div>
-      <button className={m("panel")} style={{ width: "100%", display: "flex", alignItems: "center", gap: 14, padding: "14px 18px" }} onClick={() => push({ type: "about" })}>
-        <Ico n="chat" size={24} />
-        <span style={{ flex: 1 }}><b style={{ fontWeight: 600, display: "block" }}>Как устроено комьюнити</b><small>Общий чат, женский чат и правила</small></span>
-        <Ico n="next" size={20} />
-      </button>
     </main>
   );
 }

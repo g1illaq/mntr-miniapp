@@ -221,6 +221,27 @@
 .m-todo span { overflow-wrap: anywhere; }
 .m-todo[aria-checked="true"] span { color: var(--soft); text-decoration: line-through; }
 
+.m-about { width: 100%; display: flex; align-items: center; gap: 13px; padding: 10px 18px 10px 10px; border-radius: 30px; background: linear-gradient(100deg, #2f7dff, #1c55cf); box-shadow: 0 10px 28px rgba(20, 70, 190, .45); }
+.m-about i { width: 46px; height: 46px; border-radius: 23px; flex: none; display: grid; place-items: center; background: #fff; color: var(--azure); }
+.m-about span { flex: 1; }
+.m-about b { display: block; font-size: 16px; line-height: 1.3; font-weight: 600; }
+.m-view .m-about small { color: #e6eeff; }
+.m-chats { display: grid; gap: 10px; }
+.m-chats button { width: 100%; display: flex; align-items: center; gap: 13px; min-height: 68px; padding: 10px 10px 10px 20px; border-radius: 34px; background: #fff; color: var(--ink); }
+.m-chats button:disabled { opacity: .6; cursor: default; }
+.m-chats svg { color: var(--azure); }
+.m-chats span { flex: 1; }
+.m-chats b { display: block; font-size: 16px; line-height: 1.3; font-weight: 600; }
+.m-view .m-chats small { color: #44506e; }
+.m-chats i { font-style: normal; font-size: 14px; font-weight: 600; min-height: 46px; padding: 0 17px; border-radius: 23px; display: flex; align-items: center; background: var(--azure); color: #fff; }
+.m-news { border-color: #7fb0ff; background: rgba(28, 72, 170, .72); padding-bottom: 8px; }
+.m-news h2 { margin-bottom: 4px; }
+
+.m-tip header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.m-tip header div { flex: 1; min-width: 0; }
+.m-tip header b { display: block; font-size: 15px; line-height: 1.3; }
+.m-tip header button { width: 44px; height: 44px; margin: -6px -10px -6px 0; display: grid; place-items: center; color: var(--soft); }
+
 /* Админка: разделы, цифры, участники */
 .m-seg { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); padding: 4px; border-radius: 26px; background: var(--m-glass); border: 1px solid var(--m-line); }
 .m-seg button { min-height: 44px; border-radius: 22px; font-size: 14px; font-weight: 600; }
@@ -251,14 +272,18 @@
 
 /* Бонусы: купон с линией отрыва */
 .m-coupons { align-items: stretch; scroll-snap-type: x proximity; scroll-padding-left: 16px; }
-.m-coupon { width: 232px; flex: none; scroll-snap-align: start; display: flex; flex-direction: column; border-radius: 26px; color: var(--ink); background: radial-gradient(circle at 0 calc(100% - 66px), transparent 9px, #fff 9.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% calc(100% - 66px), transparent 9px, #fff 9.5px) right / 51% 100% no-repeat; }
-.m-coupon > button { flex: 1; padding: 16px 18px 12px; display: flex; flex-direction: column; justify-content: flex-start; }
-.m-coupon strong { font-size: 40px; line-height: 1.05; font-weight: 300; letter-spacing: -2px; color: var(--azure); }
-.m-coupon b { font-size: 16px; line-height: 1.3; font-weight: 600; margin-top: 8px; overflow-wrap: anywhere; }
-.m-view .m-coupon small { display: -webkit-box; color: #44506e; margin-top: 4px; }
-.m-coupon > div { height: 66px; flex: none; margin: 0 18px; border-top: 2px dashed #b9c6e4; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.m-coupon > div button { min-height: 44px; font-size: 14px; font-weight: 600; color: #1b55c4; }
-.m-coupon > div .m-code { padding: 0 14px; border-radius: 14px; background: #e6eeff; letter-spacing: .5px; }
+.m-coupon { width: 212px; min-height: 208px; flex: none; scroll-snap-align: start; display: flex; flex-direction: column; text-align: left; border-radius: 26px; color: var(--ink); background: radial-gradient(circle at 0 calc(100% - 56px), transparent 9px, #fff 9.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% calc(100% - 56px), transparent 9px, #fff 9.5px) right / 51% 100% no-repeat; }
+.m-coupon span { flex: 1; padding: 18px 18px 14px; }
+.m-coupon strong { display: block; font-size: 46px; line-height: 1.05; font-weight: 300; letter-spacing: -2px; color: var(--azure); }
+.m-coupon b { font-size: 16px; line-height: 1.3; font-weight: 600; margin-top: 10px; overflow-wrap: anywhere; }
+.m-view .m-coupon small { color: #44506e; margin-top: 4px; }
+.m-coupon i { height: 56px; flex: none; margin: 0 18px; border-top: 2px dashed #b9c6e4; display: flex; align-items: center; font-style: normal; font-size: 14px; font-weight: 600; color: #1b55c4; }
+.m-deal strong { display: block; font-size: 64px; line-height: 1; font-weight: 300; letter-spacing: -3px; }
+.m-deal h1 { font-size: 22px; line-height: 1.25; font-weight: 600; margin: 10px 0 14px; }
+.m-dealcode { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-radius: 28px; text-align: left; background: #e6eeff; color: var(--ink); }
+.m-view .m-dealcode small { color: #44506e; }
+.m-dealcode b { display: block; font-size: 20px; line-height: 1.3; letter-spacing: 1px; }
+.m-dealcode i { font-style: normal; font-size: 14px; font-weight: 600; color: #1b55c4; }
 
 .btn:disabled { opacity: .45; cursor: default; }
 
@@ -266,4 +291,35 @@
   .m-big { font-size: 32px; }
   .m-gauge { width: 112px; }
   .m-gauge p { top: 26px; font-size: 24px; }
+}
+
+/* Админка в браузере */
+.app.wide { max-width: none; }
+.m-view.m-wide { max-width: 1440px; display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: start; gap: 28px; padding: 28px; }
+.m-side { position: sticky; top: 28px; }
+.m-brand { display: flex; align-items: center; gap: 12px; font-size: 17px; margin-bottom: 22px; }
+.m-side nav { display: grid; gap: 6px; margin-bottom: 14px; }
+.m-side nav button { min-height: 48px; padding: 0 18px; border-radius: 24px; font-size: 15px; font-weight: 600; }
+.m-side nav button:hover { background: rgba(255,255,255,.1); }
+.m-side nav button[aria-current] { background: #fff; color: var(--ink); }
+.m-view .m-side .m-link { text-align: left; padding: 0 18px; }
+.m-flow { columns: 2 340px; column-gap: 16px; }
+.m-flow.m-one { columns: auto; max-width: 640px; }
+.m-flow > * { break-inside: avoid; margin-bottom: 16px; }
+.m-split { display: grid; grid-template-columns: minmax(300px, 420px) minmax(0, 1fr); gap: 16px; }
+.m-pane { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 56px); overflow-y: auto; border-radius: 32px; }
+.m-pane > * { flex: none; }
+.m-pane.m-detail { border-radius: 0; }
+.m-detail .m-close { display: none; }
+.m-view a.m-pill { text-decoration: none; }
+.m-side .m-stack { padding: 6px 0 12px; }
+@media (max-width: 960px) {
+  .m-view.m-wide { grid-template-columns: minmax(0, 1fr); padding: 18px 16px; gap: 14px; }
+  .m-side { position: static; }
+  .m-side nav { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+  .m-brand { margin-bottom: 12px; }
+  .m-split { grid-template-columns: minmax(0, 1fr); }
+  .m-pane { height: auto; overflow: visible; }
+  .m-split[data-open="false"] .m-detail, .m-split[data-open="true"] .m-pane:not(.m-detail) { display: none; }
+  .m-detail .m-close { display: inline-flex; align-self: flex-start; }
 }

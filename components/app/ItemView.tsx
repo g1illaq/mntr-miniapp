@@ -4,14 +4,14 @@ import { Fragment, useState } from "react";
 import type { Lesson, LessonState, LibraryItem } from "@/lib/types";
 import { courseProgress, formatDate, formatDuration, lessonShare, plural, studyTime } from "@/lib/gamification";
 import { humanDate } from "@/lib/community";
-import { openLink } from "@/lib/client";
 import { useApp, unit } from "./ctx";
-import { Cover } from "./Cover";
-import { BackButton } from "./dawn";
+import { Bonuses } from "./Bonuses";
+import { BackButton, Layer, m } from "./dawn";
 import { Prose } from "./Prose";
-import { IconBookmark, IconCheck, IconTelegram } from "./icons";
+import { IconBookmark, IconCheck } from "./icons";
 import { LessonView, pendingLesson } from "./LessonView";
 import { LessonRing } from "./Ring";
+import { DiscussButton } from "./Tips";
 
 export function TopBar({ item }: { item?: LibraryItem }) {
   const { pop, progress, toggleSaved, admin, push } = useApp();
@@ -32,9 +32,10 @@ export function TopBar({ item }: { item?: LibraryItem }) {
 }
 
 export function ItemView({ id }: { id: number }) {
-  const { items } = useApp();
+  const { items, pop } = useApp();
   const item = items.find((i) => i.id === id);
   if (!item) return null;
+  if (item.kind === "promo" && !item.topic) return <Layer><main className={m("view")}><BackButton onClick={pop} /><Bonuses /></main></Layer>;
   // Видео из одного урока сразу открываем плеером
   if (item.kind === "video" && item.lessons.length === 1) return <LessonView id={item.id} lessonKey={item.lessons[0].key} />;
   return item.lessons.length > 0 || item.kind === "course" ? <CourseView item={item} /> : <ArticleView item={item} />;
@@ -71,7 +72,6 @@ function CourseView({ item }: { item: LibraryItem }) {
     <div className="push read">
       <TopBar item={item} />
       <div style={{ padding: "0 16px 48px", display: "grid", gap: 14 }}>
-        <Cover src={item.cover} title={item.title} radius={24} />
         <section className="panel" style={{ padding: 18 }}>
           <h1 className="t-h1" style={{ overflowWrap: "anywhere" }}>{item.title}</h1>
           {item.subtitle && <p className="t-body" style={{ marginTop: 10 }}>{item.subtitle}</p>}
@@ -125,7 +125,6 @@ function ArticleView({ item }: { item: LibraryItem }) {
     <div className="push read">
       <TopBar item={item} />
       <article style={{ padding: "0 16px 48px" }}>
-        <Cover src={item.cover} title={item.title} radius={24} />
         <section className="panel" style={{ padding: 18, marginTop: 14 }}>
           <h1 className="t-h1" style={{ marginBottom: 14, overflowWrap: "anywhere" }}>{item.title}</h1>
           <Prose text={item.body} />
@@ -144,11 +143,7 @@ function ArticleView({ item }: { item: LibraryItem }) {
           ) : (
             <button className="btn btn-inverse btn-block" onClick={() => setArticleDone(item, true)}>Отметить прочитанным</button>
           )}
-          {item.tgLink && (
-            <button className="btn btn-ghost btn-block" onClick={() => openLink(item.tgLink!)}>
-              <IconTelegram size={20} /> Обсудить в канале
-            </button>
-          )}
+          <DiscussButton />
         </div>
       </article>
     </div>

@@ -29,7 +29,7 @@ export function Prose({ text }: { text: string }) {
         const line = stripEmoji(raw).replace(/^[—\-–•·]\s*/, "");
         if (!line) return null;
         return (
-          <p key={i} className={bulletLike && i > 0 ? "li" : undefined} style={bulletLike && i > 0 ? { marginBottom: 6 } : undefined}>
+          <p key={i} className={bulletLike && i > 0 ? "li" : undefined}>
             {inline(line)}
           </p>
         );

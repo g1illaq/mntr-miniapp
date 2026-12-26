@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { PANEL_COOKIE, panelUser } from "@/lib/panel";
 
 export const OWNER_IDS = [7276417797];
 // Материалами в новой версии управляет только Сафа, у остальных просмотр
@@ -61,5 +62,9 @@ export function isOwner(req: Request): boolean {
 }
 
 export function userFromRequest(req: Request): TgUser | null {
-  return parseInitData(req.headers.get("x-telegram-init-data"));
+  const signed = req.headers.get("x-telegram-init-data");
+  if (signed) return parseInitData(signed);
+  // Админка в браузере: сессия вместо подписи Telegram, только для тех, кто управляет материалами
+  const id = panelUser("session", req.headers.get("cookie")?.match(new RegExp(`(?:^|;\\s*)${PANEL_COOKIE}=([^;]+)`))?.[1]);
+  return id && EDITOR_IDS.includes(id) ? { id, first_name: "", verified: true } : null;
 }

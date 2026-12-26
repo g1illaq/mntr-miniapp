@@ -33,8 +33,12 @@ export const TOPICS = [
   { key: "marketing", title: "Маркетинг и продажи", note: "Профессии, продвижение и заработок" },
   { key: "values", title: "Духовность и ценности", note: "Коран, намерение, внутренняя опора" },
 ] as const;
-export type Topic = (typeof TOPICS)[number]["key"];
-export const isTopic = (v: unknown): v is Topic => TOPICS.some((t) => t.key === v);
+// Раздел вне девяти тем: сюда материалы загружает только тот, кто управляет материалами
+export const CHAT_SECTION = { key: "chat", title: "Материалы из чата", note: "Подборки и записи по следам обсуждений" } as const;
+export const SECTIONS = [...TOPICS, CHAT_SECTION];
+export type MonthTopic = (typeof TOPICS)[number]["key"];
+export type Topic = (typeof SECTIONS)[number]["key"];
+export const isTopic = (v: unknown): v is Topic => SECTIONS.some((t) => t.key === v);
 
 // Новый пост канала сам попадает в тему по хэштегу; первое совпадение сверху вниз побеждает
 const TAG_TOPIC: [string, Topic][] = [
@@ -65,6 +69,10 @@ export const EVENT_TYPES = [CALL, "Эфир", "Урок", "Анонс", "Спр�
 
 // Обложка раздела «Материалы». Кнопка открывает курс из библиотеки, в названии которого есть слово course
 export const FEATURED = { label: "Курс по криптовалюте, 10 уроков", title: "Механика работы биткоина на пальцах", course: "криптовалют" };
+
+// С этого дня новые блоки и уроки попадают в «Новое» с датой. Всё, что перенесли раньше, новым не считается
+export const NEWS_FROM = "2027-01-01T00:00:00+03:00";
+export const NEWS_DAYS = 30; // столько дней материал остаётся новым
 
 /* ── Рейтинг активности: подарки месяца правятся здесь ───────────── */
 export const ACTIVE_FROM = 100; // столько баллов за месяц делают его активным
@@ -121,10 +129,15 @@ export type SprintState = { sprint: null } | {
 export const QUESTION = { min: 5, max: 400, each: 5 }; // each: сколько вопросов к одному созвону
 export interface CallQuestion { id: number; date: string; text: string; name: string; mine: boolean }
 export interface QuestionsState { team: boolean; list: CallQuestion[] } // команда видит все вопросы, участник только свои
+export const TIP = { min: 10, max: 2000, day: 10 }; // day: сколько записей можно добавить за сутки
+export interface ChatTip { id: number; text: string; at: string; name: string; photo: string; mine: boolean; can: boolean } // can: можно удалить
+export type TipsState = ChatTip[];
 export const CHATS = [
   { key: "general", title: "Общий чат", note: "Вопросы, знакомства, обсуждения" },
   { key: "women", title: "Женский чат", note: "Только для участниц" },
 ] as const;
+// Ссылка на топик: туда ведёт «Обсудить в чате». Пока её нет, кнопка открывает общий чат
+export const CHAT_LINKS = [...CHATS, { key: "discuss", title: "Топик для обсуждений", note: "" }] as const;
 export type ChatLinks = Record<string, string>;
 export const GOAL_MAX = 160;
 // Цель раскладывают по шагам: результат, как проверить и к какому числу, задачи по неделям

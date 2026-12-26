@@ -1,4 +1,5 @@
 import type { Lesson, LessonState, LibraryItem, ProgressState } from "@/lib/types";
+import { NEWS_DAYS, NEWS_FROM } from "@/lib/community";
 import { covered, WATCH_ENOUGH, type Range } from "@/lib/watch";
 
 export const WEEK_GOAL = 3;
@@ -33,6 +34,21 @@ export function lessonShare(l: Lesson, s?: LessonState): number {
   if (!s) return 0;
   if (s.status === "completed") return 1;
   return l.duration ? Math.min(WATCH_ENOUGH, covered(seenOf(s)) / l.duration) : 0;
+}
+export interface News { key: string; item: LibraryItem; lesson?: Lesson; title: string; note: string; at: string }
+// Что вышло недавно: блок целиком одной строкой, новые уроки в старом блоке тоже одной
+export function newsOf(items: LibraryItem[], now = Date.now()): News[] {
+  const from = Math.max(Date.parse(NEWS_FROM), now - NEWS_DAYS * 86400000);
+  const fresh = (at: string | null) => !!at && Date.parse(at) >= from && Date.parse(at) <= now;
+  return items.filter((i) => i.kind !== "promo").flatMap((item): News[] => {
+    if (fresh(item.publishedAt)) return [{ key: `i${item.id}`, item, title: item.title, note: item.lessons.length || !isArticle(item) ? "Новый блок" : "Новая статья", at: item.publishedAt }];
+    const list = item.lessons.filter((l) => (l.playable || l.kind === "text") && fresh(l.publishedAt)).sort((a, b) => Date.parse(b.publishedAt!) - Date.parse(a.publishedAt!));
+    if (!list.length) return [];
+    const at = list[0].publishedAt!;
+    return list.length === 1
+      ? [{ key: list[0].key, item, lesson: list[0], title: list[0].title, note: `Новый урок, ${item.title}`, at }]
+      : [{ key: `n${item.id}`, item, title: item.title, note: `Новые уроки: ${list.length}`, at }];
+  }).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 export const readMin = (text: string) => Math.max(1, Math.round(text.length / 1100));
 // Сколько займёт материал. more: часть уроков ещё без длительности, поэтому «от»

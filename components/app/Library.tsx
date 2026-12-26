@@ -52,7 +52,7 @@ export function Library() {
       <header style={{ marginBottom: 18 }}>
         <h1 className="t-display">Библиотека</h1>
         <p className="t-meta" style={{ marginTop: 4 }}>
-          {items.length} {plural(items.length, "материал", "материала", "материалов")} из канала, из них {courses} {plural(courses, "курс", "курса", "курсов")}
+          {items.length} {plural(items.length, "материал", "материала", "материалов")}, из них {courses} {plural(courses, "курс", "курса", "курсов")}
         </p>
       </header>
 
@@ -109,7 +109,7 @@ export function Library() {
           )}
         </div>
       ) : (
-        <div style={{ marginTop: 24, display: "grid", gap: 28 }}>
+        <div style={{ marginTop: 24, display: "grid", gap: 14 }}>
           {list.filter((i) => i.kind === "course" || i.kind === "collection" || i.kind === "video").map((i) => <CourseCard key={i.id} item={i} />)}
           {list.some((i) => i.kind === "article" || i.kind === "promo") && (
             <div>

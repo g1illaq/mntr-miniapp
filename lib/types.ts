@@ -15,6 +15,7 @@ export interface Lesson {
   external: boolean;       // видео по ссылке: просмотр не отследить, отмечают вручную
   tgLink: string | null;
   releaseOn: string | null; // когда выйдет, если урока ещё нет
+  publishedAt: string | null; // когда урок стало можно открыть
 }
 
 export interface LibraryItem {
@@ -24,7 +25,6 @@ export interface LibraryItem {
   title: string;
   subtitle: string;
   body: string;
-  cover: string | null;
   tags: string[];
   topic: string | null;    // одна из девяти тем
   publishedAt: string;

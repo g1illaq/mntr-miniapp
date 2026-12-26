@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isTopic } from "@/lib/community";
 import { dbFail, fail, requireAdmin } from "@/lib/community-server";
-import { MAX_BOT_BYTES, UPLOADED } from "@/lib/library";
+import { isPlayable, MAX_BOT_BYTES, UPLOADED } from "@/lib/library";
 import { getServiceClient } from "@/lib/supabase";
 import { embedOf } from "@/lib/video";
 
@@ -81,8 +81,9 @@ export async function POST(req: Request) {
         ...(Number(b.duration) > 0 ? { duration: Math.round(Number(b.duration)) } : {}),
       };
       if (Number(b.id)) {
-        const { data: old } = await db.from("lessons").select("storage_path").eq("id", Number(b.id)).maybeSingle();
-        const { error } = await db.from("lessons").update({ ...source, ...own }).eq("id", Number(b.id));
+        const { data: old } = await db.from("lessons").select("storage_path, video_url, file_id, file_size").eq("id", Number(b.id)).maybeSingle();
+        const first = old && !isPlayable(old) ? { published_at: new Date().toISOString() } : {}; // урок ждал видео и вышел сейчас
+        const { error } = await db.from("lessons").update({ ...source, ...own, ...first }).eq("id", Number(b.id));
         if (error) return dbFail("lesson.save", error);
         if (old?.storage_path && old.storage_path !== source.storage_path) await db.storage.from("lessons").remove([old.storage_path]);
         return NextResponse.json({ ok: true });

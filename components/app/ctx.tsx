@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { Lesson, LibraryItem, LessonState, ProgressState } from "@/lib/types";
-import type { Achievement, Activity } from "@/lib/gamification";
+import type { Achievement, Activity, News } from "@/lib/gamification";
 import type { GoalPlan, Topic } from "@/lib/community";
 import type { Community } from "@/lib/community-client";
 
@@ -10,9 +10,10 @@ export type Tab = "home" | "calendar" | "materials" | "people" | "me";
 export type Route =
   | { type: "item"; id: number }
   | { type: "lesson"; id: number; key: string }
-  | { type: "notes" | "library" | "path" | "mine" | "remove" | "rating" | "sprint" | "about" }
+  | { type: "notes" | "library" | "path" | "mine" | "remove" | "rating" | "sprint" | "about" | "tips" }
   | { type: "goal"; step?: number }
   | { type: "topic"; key: Topic }
+  | { type: "bonus"; key: string }
   | { type: "admin"; post?: number; topic?: Topic; member?: number }
   | { type: "person"; id: number };
 export interface LibraryFilter { kind: string; status: string; query: string }
@@ -26,6 +27,7 @@ export interface AppCtx {
   acts: Activity[];
   stats: { streak: number; best: number; week: number; xp: number; level: ReturnType<typeof import("@/lib/gamification").levelOf>; lessonsDone: number };
   badges: Achievement[];
+  news: News[];
   newIds: Set<number>;
   tab: Tab;
   setTab: (t: Tab) => void;
