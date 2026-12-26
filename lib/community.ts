@@ -82,8 +82,11 @@ export interface RatingRow { id: number; name: string; photo: string; mine: bool
 export interface RatingState {
   month: string; prev: string;
   lists: Record<"month" | "prev" | "all", RatingRow[]>;
+  idle: Record<"month" | "prev" | "all", number>; // сколько участников ещё без баллов
   mine: Record<string, number>; // мои баллы по месяцам
 }
+// ai: совет написал Claude, иначе он собран по правилам из тех же показателей
+export interface Advice { ai: boolean; text: string; steps: string[] }
 
 /* ── Спринты: даты и подарок правятся здесь ──────────────────────── */
 export interface Sprint { id: string; title: string; start: string; end: string; team?: boolean } // team — виден только команде
@@ -128,11 +131,17 @@ export interface QuestionsState { team: boolean; list: CallQuestion[] } // ко�
 export const TIP = { min: 10, max: 2000, day: 10 }; // day: сколько записей можно добавить за сутки
 export interface ChatTip { id: number; text: string; at: string; name: string; photo: string; mine: boolean; can: boolean } // can: можно удалить
 export type TipsState = ChatTip[];
+// «Новости комьюнити»: участник предлагает, в ленту новость попадает после одобрения
+export const POST_NEWS = { min: 10, max: 3000, day: 5 };
+export type NewsStatus = "pending" | "published" | "declined";
+export interface NewsPost { id: number; text: string; at: string; name: string; photo: string; mine: boolean; status: NewsStatus }
+export interface NewsState { admin: boolean; list: NewsPost[] }
 export const CHATS = [
   { key: "general", title: "Общий чат", note: "Вопросы, знакомства, обсуждения" },
   { key: "women", title: "Женский чат", note: "Только для участниц" },
 ] as const;
 // Ссылка на топик: туда ведёт «Обсудить в чате». Пока её нет, кнопка открывает общий чат
+export const MANAGER = "lamro1s"; // менеджер комьюнити в Telegram
 export const CHAT_LINKS = [...CHATS, { key: "discuss", title: "Топик для обсуждений", note: "" }] as const;
 export type ChatLinks = Record<string, string>;
 export const GOAL_MAX = 160;
@@ -188,6 +197,21 @@ export const monthEnd = (month: string) => new Date(Date.UTC(Number(month.slice(
 // Недели месяца для задач: 1–7, 8–14, 15–21 и всё остальное
 export const goalWeeks = (month: string) => [1, 8, 15, 22].map((d, i) => `${d}–${i < 3 ? d + 6 : Number(monthEnd(month).slice(8))} ${MONTHS_OF[monthNo(month) - 1]}`);
 export const goalWeek = (month: string, today: string) => (today < month ? 0 : Math.min(3, Math.floor((Number(today.slice(8)) - 1) / 7)));
+
+/* Окно, когда каждый ставит цель: заметный призыв на главной. Позже цель тоже можно поставить */
+export const GOAL_CALL = { from: "2026-12-28", until: "2027-01-01" };
+
+// Как идёт цель: к сегодняшнему дню должны быть закрыты задачи прошедших недель
+export function goalPace(plan: GoalPlan | undefined, month: string, today: string) {
+  const tasks = plan?.tasks || [], started = today >= `${month}-01`, over = today > monthEnd(month), week = goalWeek(month, today);
+  const done = tasks.filter((t) => t.done).length;
+  const due = started ? tasks.filter((t) => over || t.week < week) : [];
+  return {
+    started, all: tasks.length, done, due: due.length,
+    late: due.filter((t) => !t.done),
+    now: started && !over ? tasks.filter((t) => t.week === week && !t.done) : [],
+  };
+}
 
 export function currentMonth(today: string): Month {
   const id = today.slice(0, 7), ms = CONTENT_MONTHS;

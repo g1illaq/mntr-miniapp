@@ -6,7 +6,7 @@ import type { Achievement, Activity, News } from "@/lib/gamification";
 import type { GoalPlan, Topic } from "@/lib/community";
 import type { Community } from "@/lib/community-client";
 
-export type Tab = "home" | "calendar" | "materials" | "people" | "me";
+export type Tab = "home" | "calendar" | "materials" | "news" | "people" | "me";
 export type Route =
   | { type: "item"; id: number }
   | { type: "lesson"; id: number; key: string }

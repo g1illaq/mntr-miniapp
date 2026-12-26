@@ -40,10 +40,12 @@ export async function GET(req: Request) {
     const prev = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
     const table = (pick: (months: Record<string, Score>) => Score): RatingRow[] =>
       rank(people.map((x) => ({ ...x.who, ...pick(x.months) }))).filter((x, i) => x.mine || (x.points > 0 && i < TOP));
+    const idle = (pick: (months: Record<string, Score>) => Score) => people.filter((x) => !x.who.team && !pick(x.months).points).length;
     const mine = people.find((x) => x.who.mine)?.months || {};
     const state: RatingState = {
       month, prev,
       lists: { month: table((s) => s[month] || ZERO), prev: table((s) => s[prev] || ZERO), all: table((s) => sumScores(Object.values(s))) },
+      idle: { month: idle((s) => s[month] || ZERO), prev: idle((s) => s[prev] || ZERO), all: idle((s) => sumScores(Object.values(s))) },
       mine: Object.fromEntries(Object.entries(mine).map(([k, s]) => [k, s.points])),
     };
     return NextResponse.json(state);

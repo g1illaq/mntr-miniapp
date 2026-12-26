@@ -26,6 +26,7 @@ import { Library } from "./Library";
 import { PathScreen } from "./Path";
 import { ItemView } from "./ItemView";
 import { LessonView, pendingLesson } from "./LessonView";
+import { News } from "./News";
 import { NotesView } from "./NotesView";
 import { Gate } from "./Gate";
 import { WeekRing } from "./Ring";
@@ -76,6 +77,8 @@ export default function App() {
         if (r.ok && d.admin && new URLSearchParams(location.search).has("admin")) setStack([{ type: "admin" }]);
         // Кнопка из напоминания бота открывает спринт
         if (r.ok && new URLSearchParams(location.search).has("sprint")) setStack([{ type: "sprint" }]);
+        // Кнопка из сообщения бота о предложенной новости
+        if (r.ok && new URLSearchParams(location.search).has("news")) setTabState("news");
         setAccess(r.ok ? "ok" : d.error === "member" ? "denied" : "closed");
       })
       .catch(() => setAccess("closed"));
@@ -260,6 +263,7 @@ export default function App() {
               {tab === "home" && <Home />}
               {tab === "calendar" && <Calendar key={calendarDay || "now"} start={calendarDay} />}
               {tab === "materials" && <Materials />}
+              {tab === "news" && <News />}
               {tab === "people" && <People />}
               {tab === "me" && <Me />}
             </div>

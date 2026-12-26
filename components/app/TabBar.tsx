@@ -7,6 +7,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "home", label: "Главная" },
   { id: "calendar", label: "Календарь" },
   { id: "materials", label: "Материалы" },
+  { id: "news", label: "Новости" },
   { id: "people", label: "Компетенции" },
   { id: "me", label: "Я" },
 ];

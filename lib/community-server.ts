@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { EDITOR_IDS, OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
+import { OPEN_TO_ALL } from "@/lib/open";
 import { getServiceClient } from "@/lib/supabase";
 import { checkChannelMembership } from "@/lib/telegram";
 import {
@@ -30,9 +31,11 @@ export async function requireMember(req: Request): Promise<TgUser | NextResponse
   try {
     if (!(await checkChannelMembership(user.id))) return fail("member", 403);
     // Пока новая версия на проверке, пускаем только людей из таблицы testers
-    const { data, error } = await getServiceClient().from("testers").select("user_id").eq("user_id", user.id).maybeSingle();
-    if (error) return dbFail("testers", error);
-    if (!data) return fail("closed", 403);
+    if (!OPEN_TO_ALL) {
+      const { data, error } = await getServiceClient().from("testers").select("user_id").eq("user_id", user.id).maybeSingle();
+      if (error) return dbFail("testers", error);
+      if (!data) return fail("closed", 403);
+    }
   } catch {
     return fail("server", 503);
   }

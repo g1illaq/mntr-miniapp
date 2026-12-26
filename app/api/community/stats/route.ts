@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { allRows } from "@/lib/all-rows";
 import { ADMIN_IDS } from "@/lib/auth";
-import { levelFor, SPRINTS, type MemberDetails, type MemberStat, type StatsState } from "@/lib/community";
+import { currentMonth, levelFor, moscowToday, SPRINTS, type MemberDetails, type MemberStat, type StatsState } from "@/lib/community";
 import { dbFail, fail, requireAdmin, type MemberRow } from "@/lib/community-server";
 import { lessonShare } from "@/lib/gamification";
 import { loadLibrary } from "@/lib/library";
@@ -27,7 +27,7 @@ const latest = (dates: (string | null | undefined)[]) => dates.filter(Boolean).s
 export async function GET(req: Request) {
   const user = requireAdmin(req);
   if (user instanceof NextResponse) return user;
-  const db = getServiceClient(), clock = sprintClock(), now = Date.now(), month = moscowMonth(now);
+  const db = getServiceClient(), clock = sprintClock(), now = Date.now(), month = moscowMonth(now), goalMonth = currentMonth(moscowToday()).id; // до января цель ставят уже на январь
   try {
     const [items, members, progress, reads, goals, days, questions] = await Promise.all([
       loadLibrary(),
@@ -58,8 +58,8 @@ export async function GET(req: Request) {
         level: levelFor(row.done, row.expert), joined: row.created_at,
         last: latest([row.created_at, ...rows.map((r) => r.updated_at), ...of.reads(row.user_id).map((r) => r.completed_at), ...of.goals(row.user_id).map((g) => g.created_at), ...of.days(row.user_id).map((d) => d.created_at), ...of.questions(row.user_id).map((q) => q.created_at)]),
         lessons: all.lessons, notes: rows.filter((r) => r.note?.trim()).length, points: all.points, month: scores[month]?.points || 0,
-        stopped: open ? place(open) : null, goal: row.goals?.[month] || "",
-        tasks: ((t) => [t.filter((x) => x.done).length, t.length] as [number, number])(row.goal_plans?.[month]?.tasks || []),
+        stopped: open ? place(open) : null, goal: row.goals?.[goalMonth] || "",
+        tasks: ((t) => [t.filter((x) => x.done).length, t.length] as [number, number])(row.goal_plans?.[goalMonth]?.tasks || []),
       };
     };
 

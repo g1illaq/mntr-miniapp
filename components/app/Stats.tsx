@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { openLink } from "@/lib/client";
-import { goalWeeks, humanDate, monthNo, MONTHS, OUTCOMES, STATUS, type LessonPlace, type MemberDetails, type MemberStat, type StatsState } from "@/lib/community";
+import { currentMonth, goalWeeks, humanDate, monthNo, MONTHS, moscowToday, OUTCOMES, STATUS, type LessonPlace, type MemberDetails, type MemberStat, type StatsState } from "@/lib/community";
 import { useCommunityData } from "@/lib/community-client";
 import { formatDate, plural, points } from "@/lib/gamification";
 import { useApp } from "./ctx";
@@ -23,7 +23,7 @@ const Meter = ({ title, note, share }: { title: string; note: string; share: num
   <div className={m("goal")}><span><span>{title}</span><span style={{ flex: "none" }}>{note}</span></span><i><i style={{ width: `${share * 100}%` }} /></i></div>
 );
 
-const SORTS = [["points", "По баллам"], ["quiet", "Давно не были"], ["fresh", "Недавно были"]] as const;
+const SORTS = [["points", "По баллам"], ["quiet", "Давно не были"], ["fresh", "Недавно были"], ["nogoal", "Без цели"]] as const;
 const time = (x: MemberStat) => (x.last ? Date.parse(x.last) : 0);
 
 export function Stats() {
@@ -36,7 +36,7 @@ export function Stats() {
         <h2>Сообщество</h2>
         <Nums list={[
           [all, plural(all, "участник с анкетой", "участника с анкетой", "участников с анкетой")], [s.active7, "активны за 7 дней"],
-          [s.lessons, plural(s.lessons, "материал пройден", "материала пройдено", "материалов пройдено")], [s.goals, "поставили цель на месяц"],
+          [s.lessons, plural(s.lessons, "материал пройден", "материала пройдено", "материалов пройдено")], [s.goals, `поставили цель на ${monthName(currentMonth(moscowToday()).id).toLowerCase()}`],
           [s.notes, plural(s.notes, "заметка к урокам", "заметки к урокам", "заметок к урокам")], [s.questions, plural(s.questions, "вопрос к созвонам", "вопроса к созвонам", "вопросов к созвонам")],
         ]} />
       </section>
@@ -72,7 +72,7 @@ export function Members() {
   const { data: s, failed, load } = useCommunityData<StatsState>("stats");
   const [sort, setSort] = useState<(typeof SORTS)[number][0]>("points"), [query, setQuery] = useState("");
   if (!s) return <Empty failed={failed} load={load} />;
-  const list = s.members.filter((x) => `${x.name} ${x.job} ${x.username}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const list = s.members.filter((x) => `${x.name} ${x.job} ${x.username}`.toLowerCase().includes(query.trim().toLowerCase()) && (sort !== "nogoal" || (!x.goal && !x.team)))
     .sort((a, b) => (sort === "points" ? b.month - a.month || b.points - a.points : sort === "quiet" ? time(a) - time(b) : time(b) - time(a)));
   return (
     <section className={m("panel")}>

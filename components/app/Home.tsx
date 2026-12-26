@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { courseProgress, plural } from "@/lib/gamification";
 import { useEvents } from "@/lib/community-client";
-import { currentMonth, doneIn, GOAL_MAX, goalWeek, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
+import { currentMonth, doneIn, GOAL_CALL, GOAL_MAX, goalWeek, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
 import { useApp } from "./ctx";
 import { GoalBar, GoalTasks } from "./Goal";
 import { SprintCard } from "./Sprint";
@@ -64,6 +64,19 @@ function GoalCard() {
         </button>
         {some && <div style={{ marginTop: 8 }}><small>Задачи этой недели</small><GoalTasks only={week} /></div>}
         <button className={m(plan?.tasks.length ? "link" : "main")} style={{ marginTop: plan?.tasks.length ? 4 : 14, marginBottom: plan?.tasks.length ? -8 : 0 }} onClick={() => push({ type: "goal" })}>{plan?.tasks.length ? "Весь план" : "Разложить на задачи"}</button>
+      </section>
+    );
+  }
+  if (today >= GOAL_CALL.from && today <= GOAL_CALL.until) {
+    const left = Math.round((Date.parse(GOAL_CALL.until) - Date.parse(today)) / 86400000);
+    return (
+      <section className={m("aim")}>
+        <span className={m("num")}>{left || "!"}</span>
+        <div>
+          <small>{left ? `${plural(left, "день остался", "дня осталось", "дней осталось")}, до ${humanDate(GOAL_CALL.until)}` : "Сегодня последний день"}</small>
+          <h2>Поставьте цель на {MONTHS[monthNo(month.id) - 1].toLowerCase()}</h2>
+        </div>
+        <button onClick={() => push({ type: "goal", step: 0 })}>Поставить цель</button>
       </section>
     );
   }

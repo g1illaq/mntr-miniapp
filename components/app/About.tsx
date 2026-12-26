@@ -2,44 +2,21 @@
 
 import { useState } from "react";
 import { openLink } from "@/lib/client";
-import { CHAT_LINKS, CHATS, MONTH_GIFTS, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINT_XP, STREAK_DAYS, TOP_GIFT, type ChatLinks } from "@/lib/community";
+import { CHAT_LINKS, CHATS, MANAGER, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, QUESTION, TIP, type ChatLinks } from "@/lib/community";
 import { errorText, useCommunityData } from "@/lib/community-client";
-import { NOTE_MIN, XP } from "@/lib/gamification";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
+import { ACTIVITY, Gifts, PointTiles, SPRINT } from "./Points";
 
-const PARTS: [string, string][] = [
-  ["Одна тема на месяц", "Девять тем за год. У каждой свои материалы, практики и пейзаж, который светлеет с каждой практикой."],
-  ["Материалы", "Уроки идут прямо в приложении. Урок засчитывается сам, когда вы посмотрели его целиком."],
-  ["Польза из чата", "В разделе «Материалы» каждый может поделиться находкой: мыслью, советом или ссылкой."],
-  ["Цель месяца", "Запишите её на главной и разложите на задачи по неделям. Отмечайте сделанное и смотрите, как движетесь."],
-  ["Спринты", `21 день к одной цели: план с ${PLAN_FROM_HOUR}:00 до ${PLAN_UNTIL_HOUR}:00, отчёт с ${REPORT_FROM_HOUR}:00 до ${REPORT_UNTIL_HOUR}:00 по Москве.`],
-  ["Общие созвоны", "В календаре отмечены красным. Вопрос можно оставить заранее, прямо под датой созвона."],
-  ["Наши компетенции", "Список участников с тем, чем каждый может помочь. Из карточки можно перейти в Telegram человека."],
+// Число или короткое слово впереди, чтобы список читался взглядом
+const PARTS: [string, string, string][] = [
+  ["9", "тем за год", "У каждой свои материалы и практики."],
+  ["100%", "видео досмотрено", "Урок засчитается сам. К файлу или тексту запишите главную мысль."],
+  ["1", "цель на месяц", "Запишите её на главной и разложите на задачи по неделям."],
+  ["21", "день спринта", `План с ${PLAN_FROM_HOUR}:00 до ${PLAN_UNTIL_HOUR}:00, отчёт с ${REPORT_FROM_HOUR}:00 до ${REPORT_UNTIL_HOUR}:00 по Москве.`],
+  [`${QUESTION.each}`, "вопросов к созвону", "Оставьте их заранее в календаре. Созвоны отмечены красным."],
+  [`${TIP.day}`, "находок в день", "Делитесь мыслями и ссылками в разделе «Польза из чата»."],
 ];
-const ACTIVITY: [string, string, number][] = [
-  ["Урок пройден", "Видео посмотрели целиком. У файла и текста нужно записать главную мысль", XP.lesson],
-  ["Главная мысль урока", `Своими словами, от ${NOTE_MIN} знаков. Одинаковые заметки считаются один раз`, XP.note],
-  ["Статья прочитана", "Отметка в конце статьи", XP.article],
-  ["Курс пройден целиком", "Добавляется к баллам за уроки", XP.course],
-];
-const SPRINT: [string, string, number][] = [
-  ["План на день", `С ${PLAN_FROM_HOUR}:00 до ${PLAN_UNTIL_HOUR}:00`, SPRINT_XP.plan],
-  ["Отчёт за день", `С ${REPORT_FROM_HOUR}:00 до ${REPORT_UNTIL_HOUR}:00`, SPRINT_XP.report],
-  ["Все пункты плана сделаны", `Сделана часть: +${SPRINT_XP.part}`, SPRINT_XP.done],
-  [`${STREAK_DAYS} полных дня подряд`, "План и отчёт вовремя", SPRINT_XP.streak],
-  ["Цель спринта достигнута", "Отмечаете в конце трёх недель", SPRINT_XP.goal],
-];
-
-function Points({ title, note, list, end }: { title: string; note: string; list: [string, string, number][]; end: string }) {
-  return (
-    <section className={m("panel facts")} style={{ paddingTop: 18 }}>
-      <h2>{title}</h2><small style={{ fontSize: 14, marginTop: 3 }}>{note}</small>
-      {list.map(([t, d, n]) => <div key={t} className={m("bar")}><span><b>{t}</b><small>{d}</small></span><strong style={{ flex: "none", fontSize: 20, fontWeight: 600 }}>+{n}</strong></div>)}
-      <small style={{ fontSize: 14 }}>{end}</small>
-    </section>
-  );
-}
 
 function LinkForm({ name, title, start, send }: { name: string; title: string; start: string; send: (b: unknown) => Promise<void> }) {
   const [url, setUrl] = useState(start), [note, setNote] = useState("");
@@ -69,15 +46,32 @@ export function AboutView() {
             <Ico n="chat" size={24} /><span><b>{c.title}</b><small>{data && !data[c.key] ? "Скоро откроется" : c.note}</small></span><i>Перейти</i>
           </button>
         ))}
+        <button onClick={() => openLink(`https://t.me/${MANAGER}`)}>
+          <Ico n="me" size={24} /><span><b>Менеджер комьюнити</b><small>@{MANAGER}, поможет с любым вопросом</small></span><i>Написать</i>
+        </button>
       </div>
       {admin && data && (edit ? (
         <section className={m("panel")}>{CHAT_LINKS.map((c) => <LinkForm key={c.key + (data[c.key] || "")} name={c.key} title={c.title} start={data[c.key] || ""} send={send} />)}<button className={m("link")} onClick={() => setEdit(false)}>Готово</button></section>
       ) : <button className={m("link")} onClick={() => setEdit(true)}>Изменить ссылки, видите только вы</button>)}
-      <Points title="Баллы активности" note="Из них складывается рейтинг месяца" list={ACTIVITY}
-        end={`Каждый месяц счёт начинается с нуля, общий сохраняется. ${MONTH_GIFTS.map((g) => `От ${g.from} баллов: ${g.title.toLowerCase()}`).join(". ")}. Первые ${TOP_GIFT.places} места: ${TOP_GIFT.title.toLowerCase()}.`} />
-      <Points title="Баллы спринта" note="Отдельный рейтинг, в активность не входят" list={SPRINT} end="Не заполнили вовремя: баллов за это нет, но и старые не сгорают." />
-      <section className={m("panel facts")}>
-        {PARTS.map(([t, d]) => <div key={t}><b>{t}</b><small style={{ fontSize: 14, marginTop: 3 }}>{d}</small></div>)}
+      <section className={m("panel")}>
+        <h2>Баллы активности</h2>
+        <PointTiles list={ACTIVITY} />
+        <h2 style={{ marginTop: 22 }}>Что они дают</h2>
+        <Gifts />
+        <p className={m("rule")}>Каждый месяц счёт <b>с нуля</b>. Общий <b>сохраняется</b>.</p>
+      </section>
+      <section className={m("panel")}>
+        <h2>Баллы спринта</h2>
+        <PointTiles list={SPRINT} />
+        <div className={m("gifts")}>
+          <div><strong>{PLAN_FROM_HOUR}:00–{PLAN_UNTIL_HOUR}:00</strong><span>План на день</span></div>
+          <div><strong>{REPORT_FROM_HOUR}:00–{REPORT_UNTIL_HOUR}:00</strong><span>Отчёт за день</span></div>
+        </div>
+        <p className={m("rule")}>Опоздали? <b>0 баллов</b> за этот блок, прежние <b>не сгорают</b>. Время московское, рейтинг у спринта свой.</p>
+      </section>
+      <section className={m("panel")}>
+        <h2>Что здесь есть</h2>
+        <div className={m("parts")}>{PARTS.map(([n, t, d]) => <div key={t}><strong>{n}</strong><span><b>{t}</b><small>{d}</small></span></div>)}</div>
       </section>
     </main>
   );
