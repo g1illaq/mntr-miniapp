@@ -27,13 +27,9 @@ const SORTS = [["points", "По баллам"], ["quiet", "Давно не бы�
 const time = (x: MemberStat) => (x.last ? Date.parse(x.last) : 0);
 
 export function Stats() {
-  const { push } = useApp();
   const { data: s, failed, load } = useCommunityData<StatsState>("stats");
-  const [sort, setSort] = useState<(typeof SORTS)[number][0]>("points"), [query, setQuery] = useState("");
   if (!s) return <Empty failed={failed} load={load} />;
   const max = Math.max(1, ...s.weeks), all = s.members.length;
-  const list = s.members.filter((x) => `${x.name} ${x.job} ${x.username}`.toLowerCase().includes(query.trim().toLowerCase()))
-    .sort((a, b) => (sort === "points" ? b.month - a.month || b.points - a.points : sort === "quiet" ? time(a) - time(b) : time(b) - time(a)));
   return (
     <>
       <section className={m("panel")}>
@@ -67,25 +63,37 @@ export function Stats() {
           {s.stuck.map((x) => <div key={x.item + x.title}><b>{x.title}</b><small>{x.item}, не досмотрели: {people(x.people)}</small></div>)}
         </section>
       )}
-      <section className={m("panel")}>
-        <h2>Участники</h2>
-        <label className={m("f")} style={{ marginTop: 12 }}><input value={query} placeholder="Имя или профессия" aria-label="Поиск участника" onChange={(e) => setQuery(e.target.value)} /></label>
-        <div className={m("chips")} style={{ margin: "12px 0 4px" }}>{SORTS.map(([k, t]) => <button key={k} className={m("pill")} aria-pressed={sort === k} onClick={() => setSort(k)}>{t}</button>)}</div>
-        {list.map((x, i) => (
-          <button key={x.id} className={m("item")} onClick={() => push({ type: "admin", member: x.id })}>
-            <Avatar name={x.name} photo={x.photo} i={i} />
-            <span style={{ flex: 1 }}>
-              <b>{x.name}{x.team && " (команда)"}</b>
-              <small>{seen(x.last)}, {points(x.month)} за месяц</small>
-              <small>{x.stopped ? `Остановка: ${x.stopped.title}${x.stopped.share ? `, ${x.stopped.share}%` : ""}` : x.lessons ? "Все начатые уроки пройдены" : "Уроки ещё не открыты"}</small>
-              {x.goal && <small>Цель: {x.goal}{x.tasks[1] > 0 && `, задач ${x.tasks[0]} из ${x.tasks[1]}`}</small>}
-            </span>
-            <Ico n="next" size={20} />
-          </button>
-        ))}
-        {!list.length && <small style={{ marginTop: 12 }}>Никого не нашли</small>}
-      </section>
     </>
+  );
+}
+
+export function Members() {
+  const { push } = useApp();
+  const { data: s, failed, load } = useCommunityData<StatsState>("stats");
+  const [sort, setSort] = useState<(typeof SORTS)[number][0]>("points"), [query, setQuery] = useState("");
+  if (!s) return <Empty failed={failed} load={load} />;
+  const list = s.members.filter((x) => `${x.name} ${x.job} ${x.username}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .sort((a, b) => (sort === "points" ? b.month - a.month || b.points - a.points : sort === "quiet" ? time(a) - time(b) : time(b) - time(a)));
+  return (
+    <section className={m("panel")}>
+      <h2>{s.members.length} {plural(s.members.length, "участник", "участника", "участников")}</h2>
+      <small>Нажмите на человека, чтобы увидеть уроки, цели, отчёты и заметки</small>
+      <label className={m("f")} style={{ marginTop: 12 }}><input value={query} placeholder="Имя или профессия" aria-label="Поиск участника" onChange={(e) => setQuery(e.target.value)} /></label>
+      <div className={m("chips")} style={{ margin: "12px 0 4px" }}>{SORTS.map(([k, t]) => <button key={k} className={m("pill")} aria-pressed={sort === k} onClick={() => setSort(k)}>{t}</button>)}</div>
+      {list.map((x, i) => (
+        <button key={x.id} className={m("item")} onClick={() => push({ type: "admin", member: x.id })}>
+          <Avatar name={x.name} photo={x.photo} i={i} />
+          <span style={{ flex: 1 }}>
+            <b>{x.name}{x.team && " (команда)"}</b>
+            <small>{seen(x.last)}, {points(x.month)} за месяц</small>
+            <small>{x.stopped ? `Остановка: ${x.stopped.title}${x.stopped.share ? `, ${x.stopped.share}%` : ""}` : x.lessons ? "Все начатые уроки пройдены" : "Уроки ещё не открыты"}</small>
+            {x.goal && <small>Цель: {x.goal}{x.tasks[1] > 0 && `, задач ${x.tasks[0]} из ${x.tasks[1]}`}</small>}
+          </span>
+          <Ico n="next" size={20} />
+        </button>
+      ))}
+      {!list.length && <small style={{ marginTop: 12 }}>Никого не нашли</small>}
+    </section>
   );
 }
 

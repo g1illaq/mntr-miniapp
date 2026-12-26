@@ -8,7 +8,7 @@ import { splitChapters } from "@/lib/watch";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
 import { pendingLesson } from "./LessonView";
-import { MemberStats, Stats } from "./Stats";
+import { Members, MemberStats, Stats } from "./Stats";
 import { EventsAdmin } from "./EventsAdmin";
 
 const ERRORS: Record<string, string> = {
@@ -75,14 +75,14 @@ export function AdminView({ post, topic, member }: { post?: number; topic?: Topi
   );
 }
 
-const PARTS = [["stats", "Аналитика"], ["items", "Материалы"], ["events", "Календарь"]] as const;
+const PARTS = [["stats", "Аналитика"], ["members", "Участники"], ["items", "Материалы"], ["events", "Календарь"]] as const;
 function Hub() {
   const [part, setPart] = useState<(typeof PARTS)[number][0]>("stats");
   return (
     <>
       <h1 className={m("big")} style={{ fontSize: 34 }}><b>Админка</b></h1>
       <div className={m("seg")} role="group" aria-label="Раздел">{PARTS.map(([k, t]) => <button key={k} aria-pressed={part === k} onClick={() => setPart(k)}>{t}</button>)}</div>
-      {part === "stats" ? <Stats /> : part === "items" ? <ItemsAdmin /> : <EventsAdmin />}
+      {part === "stats" ? <Stats /> : part === "members" ? <Members /> : part === "items" ? <ItemsAdmin /> : <EventsAdmin />}
     </>
   );
 }

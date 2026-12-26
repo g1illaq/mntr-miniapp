@@ -222,8 +222,8 @@
 .m-todo[aria-checked="true"] span { color: var(--soft); text-decoration: line-through; }
 
 /* Админка: разделы, цифры, участники */
-.m-seg { display: flex; padding: 4px; border-radius: 26px; background: var(--m-glass); border: 1px solid var(--m-line); }
-.m-seg button { flex: 1; min-height: 44px; border-radius: 22px; font-size: 14px; font-weight: 600; }
+.m-seg { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); padding: 4px; border-radius: 26px; background: var(--m-glass); border: 1px solid var(--m-line); }
+.m-seg button { min-height: 44px; border-radius: 22px; font-size: 14px; font-weight: 600; }
 .m-view .m-seg button { text-align: center; }
 .m-seg button[aria-pressed="true"] { background: #fff; color: var(--ink); }
 .m-nums { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px 12px; margin-top: 12px; }
