@@ -69,6 +69,11 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const byHand = (free && !pendingLesson(lesson)) || lesson.external || (!isVideo && !pendingLesson(lesson));
   const single = item.lessons.length === 1, share = lessonShare(lesson, state);
 
+  const hint = pendingLesson(lesson) ? "Отметить можно будет, когда урок выйдет"
+    : !byHand ? `Урок отметится сам, когда посмотрите его целиком. ${share > 0 ? `Просмотрено ${Math.round(share * 100)}%` : "Перескакивать по тайм-кодам можно"}`
+    : !lesson.external && !canPass(lesson, { note }) ? `Чтобы отметить, запишите ниже главную мысль, от ${NOTE_MIN} знаков`
+    : inApp ? "Если досмотрите до конца, урок отметится сам" : "";
+
   const { text, chapters } = splitChapters(lesson.description);
   const chapter = chapters.reduce((n, c, i) => (c.at <= at + 0.5 ? i : n), -1);
 
@@ -219,14 +224,14 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
               <button className="t-meta" onClick={reset}>Отменить</button>
             </div>
           ) : (
-            byHand && (
-              <button className="btn btn-primary btn-block" disabled={!canPass(lesson, { note })} onClick={() => completeLesson(item, lesson, { note: note.trim() || null })}>
+            // Кнопка есть в каждом уроке. Видео с баллами засчитывается само, когда его досмотрят: до этого она закрыта
+            <>
+              <button className="btn btn-primary btn-block" disabled={!byHand || !canPass(lesson, { note })} onClick={() => completeLesson(item, lesson, { note: note.trim() || null })}>
                 {book ? "Просмотрел" : "Отметить пройденным"}
               </button>
-            )
+              {hint && <p className="t-meta" role="status" style={{ marginTop: 8, textAlign: "center" }}>{hint}</p>}
+            </>
           )}
-          {!done && byHand && !lesson.external && !canPass(lesson, { note }) && <p className="t-meta" style={{ marginTop: 8, textAlign: "center" }}>Чтобы отметить, запишите ниже главную мысль, от {NOTE_MIN} знаков</p>}
-          {inApp && !done && <p className="t-meta" role="status" style={{ marginTop: 4, textAlign: "center" }}>{free ? "Если досмотрите до конца, урок отметится сам" : "Урок засчитается сам, когда посмотрите его целиком. Перескакивать по тайм-кодам можно"}</p>}
         </div>
 
         {!book && <section className="panel" style={{ padding: 16, marginTop: 14 }}>
