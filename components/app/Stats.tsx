@@ -111,7 +111,7 @@ export function MemberStats({ id }: { id: number }) {
   const { today } = useApp().community.state;
   const { data: x, failed, load } = useCommunityData<MemberDetails>(`stats?id=${id}`);
   if (!x) return <Empty failed={failed} load={load} />;
-  const quiet = x.last && !x.team ? Math.floor((Date.parse(today) - Date.parse(x.last)) / DAY) : 0;
+  const quiet = x.last && !x.team ? Math.round((Date.parse(today) - Date.parse(new Date(x.last).toLocaleDateString("en-CA", { timeZone: "Europe/Moscow" }))) / DAY) : 0;
   const p = x.profile;
   const facts: [string, string][] = ([
     ["Хочет решить за 3 месяца", p.goal], ["Главный вопрос", p.question], ["Чем поможет", p.help], ["Опыт", p.exp],
