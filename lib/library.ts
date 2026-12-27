@@ -2,6 +2,7 @@ import { getServiceClient } from "@/lib/supabase";
 import type { ItemKind, Lesson, LibraryItem } from "@/lib/types";
 import { stripEmoji } from "@/lib/text";
 import { topicOf } from "@/lib/community";
+import { groupParts, markParts, splitsHomework } from "@/lib/lesson-parts";
 export { stripEmoji };
 
 export const CHANNEL_ID = -1003555330551;
@@ -43,6 +44,7 @@ export interface LessonRow {
   file_size: number | null;
   duration: number | null;
   thumb_url: string | null;
+  mime_type?: string | null;
   position: number | null;
   hidden: boolean | null;
   release_on?: string | null;
@@ -176,7 +178,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
 
   const visible = rows.filter((r) => !r.hidden);
   const planned = plannedLessons(caption);
-  const lessons = arrange(visible, planned).map(({ row, plan }, i): Lesson => ({
+  const all = arrange(visible, planned).map(({ row, plan }, i): Lesson => ({
     key: `${post.message_id}:${i + 1}`,
     postMessageId: post.message_id,
     position: i + 1,
@@ -192,7 +194,9 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     tgLink: lessonLink(post.message_id, row),
     releaseOn: row?.release_on ?? null,
     publishedAt: row?.published_at ?? row?.created_at ?? null,
+    media: (row?.mime_type?.match(/^(image|audio)\//)?.[1] as Lesson["media"]) ?? null,
   }));
+  const lessons = splitsHomework(post.message_id) ? markParts(all) : all;
 
   return {
     id: post.id,
@@ -219,6 +223,9 @@ function isService(p: PostRow): boolean {
   const c = p.caption || "";
   return !!p.hidden || c.trim().length < 12 || /mntrcomm_bot\/mntr|мини-?прил/i.test(c);
 }
+
+// Библиотека, как её видит участник: по ней считаем прогресс, рейтинг и аналитику
+export const loadCourses = async () => (await loadLibrary()).map(groupParts);
 
 export async function loadLibrary(): Promise<LibraryItem[]> {
   const db = getServiceClient();

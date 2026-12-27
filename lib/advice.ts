@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { ACTIVE_FROM, currentMonth, goalPace, humanDate, MONTH_GIFTS, monthEnd, monthNo, MONTHS, type Advice } from "@/lib/community";
 import type { MemberRow } from "@/lib/community-server";
 import { lessonShare, plural, points, XP } from "@/lib/gamification";
+import { noPoints } from "@/lib/lesson-parts";
 import { moscowMonth, scoreMonths, type ProgressRow, type ReadRow } from "@/lib/rating";
 import type { LessonState, LibraryItem } from "@/lib/types";
 import type { Range } from "@/lib/watch";
@@ -29,7 +30,7 @@ export function factsOf(items: LibraryItem[], row: MemberRow | null, rows: Advic
       title: title(r),
       percent: Math.round(lessonShare(byKey.get(r.lesson_key)!, { status: "started", watched: r.watched ?? undefined, positionSec: r.position_sec || 0 } as LessonState) * 100),
     })),
-    withoutNote: done.filter((r) => !r.note?.trim()).slice(0, 3).map(title),
+    withoutNote: done.filter((r) => !r.note?.trim() && !noPoints(Number(r.lesson_key.split(":")[0]))).slice(0, 3).map(title),
   };
 }
 export type Facts = ReturnType<typeof factsOf>;

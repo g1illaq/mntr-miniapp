@@ -57,8 +57,8 @@ export function AdminView({ post, topic, chat, member }: { post?: number; topic?
 
 // Одна карточка: участник, материал или новый материал
 export function AdminBody({ post, topic, chat, member }: { post?: number; topic?: Topic; chat?: boolean; member?: number }) {
-  const { items } = useApp();
-  const item = items.find((i) => i.id === post);
+  const { files } = useApp();
+  const item = files.find((i) => i.id === post);
   if (member) return <MemberStats id={member} />;
   return item ? <Manage item={item} /> : post ? <p>Материал скрыт</p> : <Create topic={topic} chat={chat} />;
 }
@@ -81,7 +81,7 @@ function Hub() {
 }
 
 function ItemsAdmin() {
-  const { items, push, loading } = useApp();
+  const { files: items, push, loading } = useApp();
   const [adding, setAdding] = useState(false);
   const list = items.map((i) => ({ item: i, missing: i.lessons.filter(pendingLesson).length })).sort((a, b) => b.missing - a.missing);
   const total = list.reduce((n, x) => n + x.missing, 0);

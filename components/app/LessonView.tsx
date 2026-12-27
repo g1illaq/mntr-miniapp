@@ -6,7 +6,9 @@ import { covered, embedAt, firstGap, joinRanges, splitChapters, WATCH_ENOUGH, ty
 import { humanDate } from "@/lib/community";
 import { api, openLink } from "@/lib/client";
 import type { Lesson } from "@/lib/types";
+import { BOOK, lessonCount, lessonName, noPoints } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
+import { LessonParts } from "./LessonParts";
 import { Prose } from "./Prose";
 import { TopBar } from "./ItemView";
 import { LessonRing } from "./Ring";
@@ -59,7 +61,8 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const isVideo = lesson.kind === "video" || lesson.kind === "stub";
   const inApp = lesson.kind === "video" && !!source?.src; // свой плеер: скорость и автозачёт
   // Отметить руками можно видео по ссылке, текст и файл. Видео в приложении засчитывается само
-  const byHand = lesson.external || (!isVideo && !pendingLesson(lesson));
+  const free = noPoints(item.messageId), book = lesson.label === BOOK;
+  const byHand = (free && !pendingLesson(lesson)) || lesson.external || (!isVideo && !pendingLesson(lesson));
   const single = item.lessons.length === 1;
 
   const { text, chapters } = splitChapters(lesson.description);
@@ -152,7 +155,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
             <span className="cover-gen" style={{ textAlign: "left", padding: "18px 20px" }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: "rgba(244,245,247,.8)" }}>{lesson.module || item.title}</span>
               <span>
-                <span className="t-num" style={{ display: "block", fontSize: 44, fontWeight: 300, letterSpacing: "-0.05em", lineHeight: 1, color: "#fff" }}>{String(lesson.position).padStart(2, "0")}</span>
+                <span className="t-num" style={{ display: "block", fontSize: 44, fontWeight: 300, letterSpacing: "-0.05em", lineHeight: 1, color: "#fff" }}>{lesson.label ? lesson.label.match(/\d+/)?.[0].padStart(2, "0") ?? lesson.label : String(lesson.position).padStart(2, "0")}</span>
                 <span role="status" style={{ display: "block", fontSize: 14, fontWeight: 600, marginTop: 8, color: "#fff" }}>
                   {problem || (pendingLesson(lesson) ? (lesson.releaseOn ? `Урок выйдет ${humanDate(lesson.releaseOn)}` : "Урок скоро появится здесь") : isVideo ? "Загружаем видео…" : "Файл к уроку")}
                 </span>
@@ -178,7 +181,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
         <section className="panel" style={{ padding: 18, marginTop: 14 }}>
           {!single && (
             <button className="t-meta" onClick={() => (depth > 1 ? pop() : push({ type: "item", id: item.id }))} style={{ textAlign: "left", minHeight: 32 }}>
-              {item.title}, урок {lesson.position} из {item.lessons.length}
+              {item.title}, {lessonName(lesson).toLowerCase()}{/\d/.test(lessonName(lesson)) && ` из ${lessonCount(item)}`}
             </button>
           )}
           <h1 className="t-h1" style={{ overflowWrap: "anywhere" }}>{single ? item.title : lesson.title}</h1>
@@ -203,12 +206,14 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
           </section>
         )}
 
+        {lesson.parts && <LessonParts list={lesson.parts} />}
+
         <div style={{ marginTop: 14 }}>
           {done ? (
             <div className="panel" style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
               <span className="node" data-s="completed"><IconCheck size={12} /></span>
               <span style={{ flex: 1 }}>
-                <span style={{ display: "block", fontWeight: 600 }}>Урок пройден</span>
+                <span style={{ display: "block", fontWeight: 600 }}>{book ? "Учебник просмотрен" : "Урок пройден"}</span>
                 <span className="t-meta">{state?.completedAt ? formatDate(state.completedAt, true) : ""}</span>
               </span>
               <button className="t-meta" onClick={reset}>Отменить</button>
@@ -216,18 +221,18 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
           ) : (
             byHand && (
               <button className="btn btn-inverse btn-block" disabled={!canPass(lesson, { note })} onClick={() => completeLesson(item, lesson, { note: note.trim() || null })}>
-                Отметить пройденным
+                {book ? "Просмотрел" : "Отметить пройденным"}
               </button>
             )
           )}
           {!done && byHand && !lesson.external && !canPass(lesson, { note }) && <p className="t-meta" style={{ marginTop: 8, textAlign: "center" }}>Чтобы отметить, запишите ниже главную мысль, от {NOTE_MIN} знаков</p>}
-          {inApp && !done && <p className="t-meta" role="status" style={{ marginTop: 4, textAlign: "center" }}>Урок засчитается сам, когда посмотрите его целиком. Перескакивать по тайм-кодам можно</p>}
+          {inApp && !done && <p className="t-meta" role="status" style={{ marginTop: 4, textAlign: "center" }}>{free ? "Если досмотрите до конца, урок отметится сам" : "Урок засчитается сам, когда посмотрите его целиком. Перескакивать по тайм-кодам можно"}</p>}
         </div>
 
-        <section className="panel" style={{ padding: 16, marginTop: 14 }}>
+        {!book && <section className="panel" style={{ padding: 16, marginTop: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
             <label htmlFor="note" style={{ fontWeight: 600 }}>Главная мысль урока</label>
-            <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : note.trim().length < NOTE_MIN ? `+${points(XP.note)}, от ${NOTE_MIN} знаков` : `+${points(XP.note)}`}</span>
+            <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : free ? "" : note.trim().length < NOTE_MIN ? `+${points(XP.note)}, от ${NOTE_MIN} знаков` : `+${points(XP.note)}`}</span>
           </div>
           <textarea
             id="note"
@@ -238,11 +243,11 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
             onBlur={saveNote}
           />
           <p className="t-meta" style={{ marginTop: 8, fontSize: 12 }}>Заметку видите вы и команда MNTR</p>
-        </section>
+        </section>}
 
         {next && (
           <button className="next" onClick={goNext}>
-            <span><small>{pendingLesson(next) ? (next.releaseOn ? `Урок ${next.position}, выйдет ${humanDate(next.releaseOn)}` : `Урок ${next.position}, скоро`) : `Дальше: урок ${next.position}`}</small><b>{next.title}</b></span>
+            <span><small>{pendingLesson(next) ? (next.releaseOn ? `${lessonName(next)}, выйдет ${humanDate(next.releaseOn)}` : `${lessonName(next)}, скоро`) : `Дальше: ${lessonName(next).toLowerCase()}`}</small><b>{next.title}</b></span>
             <i><IconChevron size={18} /></i>
           </button>
         )}

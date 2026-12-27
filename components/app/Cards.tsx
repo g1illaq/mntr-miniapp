@@ -2,12 +2,13 @@
 
 import type { LibraryItem } from "@/lib/types";
 import { courseProgress, formatDuration, plural } from "@/lib/gamification";
+import { lessonCount } from "@/lib/lesson-parts";
 import { useApp, KIND_LABEL, unit } from "./ctx";
 import { IconBookmark, IconCheck } from "./icons";
 
 export function itemMeta(item: LibraryItem): string {
   if (item.lessons.length > 1 || item.kind === "course" || item.kind === "collection") {
-    const n = item.lessons.length;
+    const n = lessonCount(item);
     const u = unit(item.kind);
     const parts = [n ? `${n} ${plural(n, u.one, u.few, u.many)}` : `${u.list} скоро`];
     if (item.totalDuration) parts.push(formatDuration(item.totalDuration));

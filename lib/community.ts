@@ -31,7 +31,7 @@ export const TOPICS = [
   { key: "ai", title: "ИИ", note: "Нейросети, промты и инструменты" },
   { key: "learning", title: "Эффективное обучение", note: "Чтение, речь и книги" },
   { key: "marketing", title: "Маркетинг и продажи", note: "Профессии, продвижение и заработок" },
-  { key: "values", title: "Духовность и ценности", note: "Коран, намерение, внутренняя опора" },
+  { key: "values", title: "Духовность и религия", note: "Коран, намерение, внутренняя опора" },
 ] as const;
 export type Topic = (typeof TOPICS)[number]["key"];
 export const isTopic = (v: unknown): v is Topic => TOPICS.some((t) => t.key === v);
@@ -62,9 +62,6 @@ export const CONTENT_MONTHS: Month[] = Array.from({ length: 12 }, (_, i) => ({
 export const CALL = "Общий созвон";
 // События живут в базе, их правят в админке. Дни выхода уроков календарь добавляет сам
 export const EVENT_TYPES = [CALL, "Эфир", "Урок", "Анонс", "Спринт"] as const;
-
-// Обложка раздела «Материалы». Кнопка открывает курс из библиотеки, в названии которого есть слово course
-export const FEATURED = { label: "Курс по криптовалюте, 10 уроков", title: "Механика работы биткоина на пальцах", course: "криптовалют" };
 
 // С этого дня новые блоки и уроки попадают в «Новое» с датой. Всё, что перенесли раньше, новым не считается
 export const NEWS_FROM = "2027-01-01T00:00:00+03:00";
@@ -151,7 +148,7 @@ export interface GoalPlan { measure: string; by: string; tasks: GoalTask[] }
 export const GOAL_TASKS = { max: 20, length: 120 };
 
 /* ── Аналитика в админке ─────────────────────────────────────────── */
-export interface LessonPlace { title: string; item: string; position: number; share: number; at: string } // share: просмотрено, %
+export interface LessonPlace { title: string; item: string; position: string; share: number; at: string } // share: просмотрено, %
 export interface MemberStat {
   id: number; name: string; photo: string; job: string; username: string; team: boolean; level: number; joined: string;
   last: string | null; lessons: number; notes: number; points: number; month: number;

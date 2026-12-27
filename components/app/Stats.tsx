@@ -100,7 +100,7 @@ export function Members() {
 function Block({ title, empty, children }: { title: string; empty?: string | false; children?: ReactNode }) {
   return <section className={m("panel")}><h2>{title}</h2>{empty ? <small style={{ marginTop: 6 }}>{empty}</small> : children}</section>;
 }
-const where = (p: LessonPlace) => `${p.item}, урок ${p.position}`;
+const where = (p: LessonPlace) => `${p.item}, ${p.position.toLowerCase()}`;
 const FIRST = 5; // длинные списки сначала показываем коротко
 function Notes<T>({ list, row }: { list: T[]; row: (x: T, i: number) => ReactNode }) {
   const [all, setAll] = useState(false);
@@ -132,7 +132,7 @@ export function MemberStats({ id }: { id: number }) {
       </section>
 
       <Block title="Остановка в уроках" empty={!x.open.length && "Незаконченных уроков нет"}>
-        <Notes list={x.open} row={(l) => <Meter key={l.item + l.position} title={`${l.title}. ${where(l)}`} note={`${l.share}%, ${formatDate(l.at)}`} share={l.share / 100} />} />
+        <Notes list={x.open} row={(l) => <Meter key={l.item + l.position + l.title} title={`${l.title}. ${where(l)}`} note={`${l.share}%, ${formatDate(l.at)}`} share={l.share / 100} />} />
       </Block>
 
       <Block title="Цели и задачи" empty={!plans.length && "Целей пока нет"}>
@@ -168,11 +168,11 @@ export function MemberStats({ id }: { id: number }) {
       ))}
 
       <Block title="Заметки к урокам" empty={!x.written.length && "Заметок пока нет"}>
-        <Notes list={x.written} row={(n) => <div key={n.item + n.position} className={m("note")}><small>{n.title}. {where(n)}, {formatDate(n.at)}</small><p>{n.text}</p></div>} />
+        <Notes list={x.written} row={(n) => <div key={n.item + n.position + n.title} className={m("note")}><small>{n.title}. {where(n)}, {formatDate(n.at)}</small><p>{n.text}</p></div>} />
       </Block>
       {x.questions.length > 0 && <Block title="Вопросы к созвонам">{x.questions.map((q, i) => <div key={i} className={m("note")}><small>К созвону {humanDate(q.date)}</small><p>{q.text}</p></div>)}</Block>}
       {x.courses.length > 0 && <Block title="Курсы">{x.courses.map((c) => <Meter key={c.title} title={c.title} note={`${c.done} из ${c.total}`} share={c.total ? c.done / c.total : 0} />)}</Block>}
-      {x.done.length > 0 && <Block title="Пройденные уроки"><Notes list={x.done} row={(l) => <div key={l.item + l.position} className={m("note")}><b style={{ fontWeight: 600 }}>{l.title}</b><small>{where(l)}, {formatDate(l.at)}</small></div>} /></Block>}
+      {x.done.length > 0 && <Block title="Пройденные уроки"><Notes list={x.done} row={(l) => <div key={l.item + l.position + l.title} className={m("note")}><b style={{ fontWeight: 600 }}>{l.title}</b><small>{where(l)}, {formatDate(l.at)}</small></div>} /></Block>}
       {x.months.length > 0 && <Block title="Баллы по месяцам">{x.months.map((r) => <div key={r.month} className={m("bar note")}><span>{monthName(r.month)}</span><b>{r.points}</b></div>)}</Block>}
       <section className={m("panel facts")} style={{ paddingTop: 18 }}><h2>Анкета</h2>{facts.map(([t, v]) => <div key={t}><small>{t}</small><b>{v}</b></div>)}</section>
     </>

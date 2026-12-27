@@ -1,6 +1,7 @@
 "use client";
 
 import { formatDate } from "@/lib/gamification";
+import { lessonName } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
 import { TopBar } from "./ItemView";
 
@@ -31,7 +32,7 @@ export function NotesView() {
                     const s = progress.lessons[l.key];
                     return (
                       <button key={l.key} className="panel" style={{ padding: 16, textAlign: "left" }} onClick={() => { pop(); openLesson(item, l); }}>
-                        <div className="t-meta">Урок {l.position}. {l.title}</div>
+                        <div className="t-meta">{lessonName(l)}. {l.title}</div>
                         <p style={{ marginTop: 6, whiteSpace: "pre-line", lineHeight: 1.5 }}>{s.note}</p>
                         <div className="t-meta" style={{ marginTop: 8, fontSize: 12 }}>{formatDate(s.completedAt || s.startedAt)}</div>
                       </button>

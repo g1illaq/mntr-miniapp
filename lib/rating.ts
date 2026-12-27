@@ -1,3 +1,4 @@
+import { noPoints } from "@/lib/lesson-parts";
 import { isArticle, noteCounts, XP } from "@/lib/gamification";
 import { PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINT_XP, SPRINTS, STREAK_DAYS, type Mark, type Outcome, type PlanItem, type Sprint, type SprintDay } from "@/lib/community";
 import type { LibraryItem } from "@/lib/types";
@@ -23,17 +24,17 @@ export function scoreMonths(items: LibraryItem[], rows: ProgressRow[], reads: Re
   const readAt = new Map(reads.map((r) => [Number(r.post_id), r.completed_at]));
   const seen = new Set<string>();
   for (const item of items) {
-    const done: string[] = [];
+    const done: string[] = [], free = noPoints(item.messageId);
     for (const l of item.lessons) {
       const r = byKey.get(l.key);
       if (r?.status !== "completed" || !r.completed_at) continue;
-      add(r.completed_at, XP.lesson, "lessons");
+      add(r.completed_at, free ? 0 : XP.lesson, "lessons");
       done.push(r.completed_at);
       // Заметка приносит баллы, когда урок пройден
-      if (r.note_at && noteCounts(r.note, seen)) add(Date.parse(r.note_at) > Date.parse(r.completed_at) ? r.note_at : r.completed_at, XP.note, "notes");
+      if (!free && r.note_at && noteCounts(r.note, seen)) add(Date.parse(r.note_at) > Date.parse(r.completed_at) ? r.note_at : r.completed_at, XP.note, "notes");
     }
     if (item.lessons.length) {
-      if (done.length === item.lessons.length) add(done.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)!, XP.course);
+      if (!free && done.length === item.lessons.length) add(done.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)!, XP.course);
     } else if (isArticle(item) && readAt.has(item.id)) add(readAt.get(item.id)!, XP.article, "lessons");
   }
   return out;

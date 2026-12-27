@@ -20,7 +20,8 @@ export interface LibraryFilter { kind: string; status: string; query: string }
 
 export interface AppCtx {
   user: { id: number | null; firstName: string; photo: string | null };
-  items: LibraryItem[];
+  items: LibraryItem[]; // как видит участник: домашние задания внутри уроков
+  files: LibraryItem[]; // для админки: каждый файл отдельной строкой
   loading: boolean;
   error: string | null;
   progress: ProgressState;

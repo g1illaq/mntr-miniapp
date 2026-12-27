@@ -4,7 +4,8 @@ import { ADMIN_IDS } from "@/lib/auth";
 import { currentMonth, levelFor, moscowToday, SPRINTS, type MemberDetails, type MemberStat, type StatsState } from "@/lib/community";
 import { dbFail, fail, requireAdmin, type MemberRow } from "@/lib/community-server";
 import { lessonShare } from "@/lib/gamification";
-import { loadLibrary } from "@/lib/library";
+import { loadCourses } from "@/lib/library";
+import { lessonName } from "@/lib/lesson-parts";
 import { moscowMonth, pickSprint, scoreMonths, scoreSprint, sprintClock, sumScores, type DayRow, type GoalRow, type ProgressRow, type ReadRow } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
 import type { LessonState } from "@/lib/types";
@@ -30,7 +31,7 @@ export async function GET(req: Request) {
   const db = getServiceClient(), clock = sprintClock(), now = Date.now(), month = moscowMonth(now), goalMonth = currentMonth(moscowToday()).id; // до января цель ставят уже на январь
   try {
     const [items, members, progress, reads, goals, days, questions] = await Promise.all([
-      loadLibrary(),
+      loadCourses(),
       allRows<Member>((a, b) => db.from("members").select("*").order("id").range(a, b)),
       allRows<Progress>((a, b) => db.from("lesson_progress").select("*").order("user_id").order("lesson_key").range(a, b)),
       allRows<ReadRow>((a, b) => db.from("completed_materials").select("user_id,post_id,completed_at").order("user_id").order("post_id").range(a, b)),
@@ -46,7 +47,7 @@ export async function GET(req: Request) {
     };
     const place = (r: Progress) => {
       const x = byKey.get(r.lesson_key)!;
-      return { title: x.lesson.title, item: x.item.title, position: x.lesson.position, share: share(r), at: r.updated_at };
+      return { title: x.lesson.title, item: x.item.title, position: lessonName(x.lesson), share: share(r), at: r.updated_at };
     };
     const known = (id: number) => of.progress(id).filter((r) => byKey.has(r.lesson_key));
 

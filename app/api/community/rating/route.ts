@@ -3,7 +3,7 @@ import { ADMIN_IDS } from "@/lib/auth";
 import { allRows } from "@/lib/all-rows";
 import type { RatingState, RatingRow } from "@/lib/community";
 import { cardOf, dbFail, requireMember, type MemberRow } from "@/lib/community-server";
-import { loadLibrary } from "@/lib/library";
+import { loadCourses } from "@/lib/library";
 import { moscowMonth, rank, scoreMonths, sumScores, type ProgressRow, type ReadRow, type Score } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -23,7 +23,7 @@ export async function GET(req: Request) {
   const db = getServiceClient();
   try {
     const [items, members, progress, reads] = await Promise.all([
-      loadLibrary(),
+      loadCourses(),
       allRows<MemberRow>((a, b) => db.from("members").select("*").order("id").range(a, b)),
       allRows<ProgressRow>((a, b) => db.from("lesson_progress").select("user_id, lesson_key, status, completed_at, note, note_at").order("user_id").order("lesson_key").range(a, b)),
       allRows<ReadRow>((a, b) => db.from("completed_materials").select("user_id, post_id, completed_at").order("user_id").order("post_id").range(a, b)),

@@ -4,7 +4,7 @@ import { aiAdvice, aiReady, factsOf, ruleAdvice, type AdviceRow } from "@/lib/ad
 import { allRows } from "@/lib/all-rows";
 import { moscowToday, type Advice } from "@/lib/community";
 import { dbFail, findMember, requireMember } from "@/lib/community-server";
-import { loadLibrary } from "@/lib/library";
+import { loadCourses } from "@/lib/library";
 import type { ReadRow } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
   const db = getServiceClient(), today = moscowToday();
   try {
     const [items, member, progress, reads] = await Promise.all([
-      loadLibrary(), findMember(user.id),
+      loadCourses(), findMember(user.id),
       allRows<AdviceRow>((a, b) => db.from("lesson_progress").select("*").eq("user_id", user.id).order("lesson_key").range(a, b)),
       allRows<ReadRow>((a, b) => db.from("completed_materials").select("user_id,post_id,completed_at").eq("user_id", user.id).order("post_id").range(a, b)),
     ]);

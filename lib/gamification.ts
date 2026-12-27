@@ -1,5 +1,6 @@
 import type { Lesson, LessonState, LibraryItem, ProgressState } from "@/lib/types";
 import { NEWS_DAYS, NEWS_FROM } from "@/lib/community";
+import { noPoints } from "@/lib/lesson-parts";
 import { covered, WATCH_ENOUGH, type Range } from "@/lib/watch";
 
 export const WEEK_GOAL = 3;
@@ -23,6 +24,7 @@ export function noteCounts(note: string | null | undefined, seen: Set<string>): 
 }
 // Когда урок можно засчитать: видео из приложения досмотрено, у текста и файла записана мысль, по ссылке верим на слово
 export function canPass(l: Lesson, s: { watched?: Range[] | null; note?: string | null }): boolean {
+  if (noPoints(l.postMessageId)) return l.playable || l.kind === "text"; // баллов нет, верим на слово
   if (l.kind === "text" || (l.kind === "document" && l.playable)) return (s.note || "").trim().length >= NOTE_MIN;
   if (!l.playable) return false;
   return l.external || !l.duration || covered(s.watched) >= l.duration * 0.9; // длина файла и запись в базе могут чуть расходиться
@@ -154,6 +156,7 @@ export function totalXp(items: LibraryItem[], p: ProgressState): number {
   let xp = 0;
   const seen = new Set<string>();
   for (const item of items) {
+    if (noPoints(item.messageId)) continue;
     const c = courseProgress(item, p);
     xp += item.lessons.filter((l) => p.lessons[l.key]?.status === "completed" && noteCounts(p.lessons[l.key]?.note, seen)).length * XP.note;
     if (item.lessons.length) {

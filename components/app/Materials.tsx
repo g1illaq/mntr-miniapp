@@ -2,8 +2,9 @@
 
 import type { ReactNode } from "react";
 import type { LibraryItem } from "@/lib/types";
-import { currentMonth, FEATURED, monthNo, TOPICS, type Topic } from "@/lib/community";
+import { TOPICS, type Topic } from "@/lib/community";
 import { formatDate, plural } from "@/lib/gamification";
+import { lessonCount } from "@/lib/lesson-parts";
 import { itemMeta } from "./Cards";
 import { KIND_LABEL, useApp } from "./ctx";
 import { Bonuses } from "./Bonuses";
@@ -72,10 +73,8 @@ const ART: Record<Topic, ReactNode> = {
 const TONES = ["mind", "navigation", "thrive", "realization"];
 
 export function Materials() {
-  const { items, news, community, push, openLesson, admin } = useApp();
+  const { items, news, push, openLesson, admin } = useApp();
   const rest = items.filter((i) => !i.topic && i.kind !== "promo");
-  const course = items.find((i) => i.title.toLowerCase().includes(FEATURED.course));
-  const n = monthNo(currentMonth(community.state.today).id);
 
   return (
     <main className={m("view")}>
@@ -90,15 +89,6 @@ export function Materials() {
           ))}
         </section>
       )}
-      <section className={m("pic feat")}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/dawn/t${n}.webp`} alt="" />
-        <div>
-          <small>{FEATURED.label}</small>
-          <h2>{FEATURED.title}</h2>
-          {course ? <button className={m("main")} onClick={() => push({ type: "item", id: course.id })}>Открыть курс</button> : <small>Ссылка скоро появится</small>}
-        </div>
-      </section>
       <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
         <button className={m("item")} onClick={() => push({ type: "tips" })}><span><b>Польза из чата</b><small>Находки участников. Добавьте свою</small></span><Ico n="next" size={20} /></button>
       </section>
@@ -142,7 +132,7 @@ export function TopicView({ topic, chat = false }: { topic: Topic; chat?: boolea
   const t = TOPICS.find((x) => x.key === topic)!;
   const all = items.filter((i) => i.topic === topic), list = all.filter((i) => i.fromChat === chat);
   const inChat = chat ? 0 : all.length - list.length;
-  const lessons = list.reduce((n, i) => n + i.lessons.length, 0);
+  const lessons = list.reduce((n, i) => n + lessonCount(i), 0);
   const count = (n: number) => `${n} ${plural(n, "материал", "материала", "материалов")}`;
   return (
     <main className={`${m("view")} read`}>

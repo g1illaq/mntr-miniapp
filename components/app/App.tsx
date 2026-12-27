@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
 import { api, useProgress, tgApp, initData, haptic } from "@/lib/client";
 import { achievements, activities, bestStreak, levelOf, newsOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
+import { BOOK, groupParts, noPoints } from "@/lib/lesson-parts";
 import { currentMonth, lightOf, type GoalPlan } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
 import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
@@ -36,7 +37,8 @@ interface Toast { title: string; sub?: string; ring?: number }
 export default function App() {
   const [user, setUser] = useState<AppCtx["user"]>({ id: null, firstName: "", photo: null });
   const [access, setAccess] = useState<"loading" | "ok" | "denied" | "outside" | "closed">("loading");
-  const [items, setItems] = useState<LibraryItem[]>([]);
+  const [files, setItems] = useState<LibraryItem[]>([]);
+  const items = useMemo(() => files.map(groupParts), [files]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTabState] = useState<Tab>("home");
@@ -199,9 +201,10 @@ export default function App() {
     haptic("success");
     const weekAfter = stats.week + 1;
     const courseDone = item.lessons.every((l) => l.key === lesson.key || progress.lessons[l.key]?.status === "completed");
-    if (courseDone && item.lessons.length > 1) setToast({ title: "Курс пройден", sub: `+${points(XP.lesson + XP.course)}`, ring: weekAfter });
-    else if (weekAfter === WEEK_GOAL) setToast({ title: "Кольцо недели замкнуто", sub: `${WEEK_GOAL} из ${WEEK_GOAL} · +${points(XP.lesson)}`, ring: weekAfter });
-    else setToast({ title: "Урок пройден", sub: `+${points(XP.lesson)} · неделя ${Math.min(weekAfter, WEEK_GOAL)} из ${WEEK_GOAL}`, ring: weekAfter });
+    const sub = (n: number, text = "") => [noPoints(item.messageId) ? "" : `+${points(n)}`, text].filter(Boolean).join(" · ");
+    if (courseDone && item.lessons.length > 1) setToast({ title: "Курс пройден", sub: sub(XP.lesson + XP.course), ring: weekAfter });
+    else if (weekAfter === WEEK_GOAL) setToast({ title: "Кольцо недели замкнуто", sub: sub(XP.lesson, `${WEEK_GOAL} из ${WEEK_GOAL}`), ring: weekAfter });
+    else setToast({ title: lesson.label === BOOK ? "Учебник просмотрен" : "Урок пройден", sub: sub(XP.lesson, `неделя ${Math.min(weekAfter, WEEK_GOAL)} из ${WEEK_GOAL}`), ring: weekAfter });
   }, [progress.lessons, setLesson, stats.week]);
 
   const resetLesson = useCallback((lesson: Lesson) => setLesson(lesson.key, null), [setLesson]);
@@ -229,7 +232,7 @@ export default function App() {
   const setLibraryFilter = useCallback((f: Partial<LibraryFilter>) => setLibraryFilterState((cur) => ({ ...cur, ...f })), []);
 
   const ctx: AppCtx = {
-    user, items, loading, error, progress, acts, stats, badges, news, newIds, tab, setTab, libraryFilter, setLibraryFilter,
+    user, items, files, loading, error, progress, acts, stats, badges, news, newIds, tab, setTab, libraryFilter, setLibraryFilter,
     push, pop, depth: stack.filter((r) => r.type === "item" || r.type === "lesson").length, openLesson, admin, reload, completeLesson, resetLesson, touchLesson,
     setArticleDone, toggleSaved, community, markPractice, setGoal, editProfile, removeProfile, openCalendar,
   };

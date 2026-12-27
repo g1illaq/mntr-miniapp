@@ -4,6 +4,7 @@ import { Fragment, useState } from "react";
 import type { Lesson, LessonState, LibraryItem } from "@/lib/types";
 import { courseProgress, formatDate, formatDuration, lessonShare, plural, studyTime } from "@/lib/gamification";
 import { humanDate } from "@/lib/community";
+import { lessonCount, lessonName } from "@/lib/lesson-parts";
 import { useApp, unit } from "./ctx";
 import { Bonuses } from "./Bonuses";
 import { BackButton, Layer, m } from "./dawn";
@@ -66,7 +67,8 @@ function CourseView({ item }: { item: LibraryItem }) {
   const p = courseProgress(item, progress);
   // Продолжаем с урока, который уже можно открыть
   const next = item.lessons.find((l) => !pendingLesson(l) && progress.lessons[l.key]?.status !== "completed");
-  const u = unit(item.kind), total = item.lessons.length;
+  const u = unit(item.kind), total = item.lessons.length, count = lessonCount(item);
+  const makhraj = item.lessons.filter((l) => l.label === "Махрадж").length;
 
   return (
     <div className="push read">
@@ -75,7 +77,7 @@ function CourseView({ item }: { item: LibraryItem }) {
         <section className="panel" style={{ padding: 18 }}>
           <h1 className="t-h1" style={{ overflowWrap: "anywhere" }}>{item.title}</h1>
           {item.subtitle && <p className="t-body" style={{ marginTop: 10 }}>{item.subtitle}</p>}
-          <Facts list={[item]} count={total ? [`${total} ${plural(total, u.one, u.few, u.many)}`] : []} />
+          <Facts list={[item]} count={[count ? `${count} ${plural(count, u.one, u.few, u.many)}` : "", makhraj ? `${makhraj} о махрадже` : ""].filter(Boolean)} />
           {!total && <p className="t-body" style={{ marginTop: 14 }}>{u.list} скоро появятся здесь.</p>}
           {p.done > 0 && (
             <div style={{ marginTop: 16 }}>
@@ -83,7 +85,7 @@ function CourseView({ item }: { item: LibraryItem }) {
               <div className="bar"><i style={{ width: `${p.ratio * 100}%` }} /></div>
             </div>
           )}
-          {next && <button className="btn btn-primary btn-block" style={{ marginTop: 18 }} onClick={() => openLesson(item, next)}>{p.started ? `Продолжить: ${u.one} ${next.position}` : "Начать"}</button>}
+          {next && <button className="btn btn-primary btn-block" style={{ marginTop: 18 }} onClick={() => openLesson(item, next)}>{p.started ? `Продолжить: ${lessonName(next, u.Title).toLowerCase()}` : "Начать"}</button>}
           {item.body && (
             <>
               <button className="more" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen}>{aboutOpen ? "Свернуть описание" : "Подробнее о блоке"}</button>
@@ -104,7 +106,7 @@ function CourseView({ item }: { item: LibraryItem }) {
                     <LessonRing share={lessonShare(l, s)} />
                     <span>
                       <b>{l.title}</b>
-                      <small>{[`${u.Title} ${l.position}`, l.kind === "document" ? "файл" : l.kind === "text" ? "текст" : "", l.duration ? formatDuration(l.duration) : ""].filter(Boolean).join(", ")}</small>
+                      <small>{[lessonName(l, u.Title), l.kind === "document" ? "файл" : l.kind === "text" ? "текст" : "", l.duration ? formatDuration(l.duration) : ""].filter(Boolean).join(", ")}</small>
                       {note && <small className="state">{note}</small>}
                     </span>
                   </button>

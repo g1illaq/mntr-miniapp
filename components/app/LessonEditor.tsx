@@ -20,12 +20,12 @@ const messages: Record<string, string> = {
 };
 const readyForPreview = (lesson: Lesson) => lesson.playable || lesson.kind === "text";
 type Mode = "file" | "link" | "text" | "plan";
-type Props = { item: LibraryItem; lesson?: Lesson; onDone: () => void };
+type Props = { item: LibraryItem; lesson?: Lesson; name?: string; onDone: () => void };
 type Media = { src?: string; embed?: string };
 
-export function LessonEditor({ item, lesson, onDone }: Props) {
+export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   const { items, reload } = useApp();
-  const [title, setTitle] = useState(lesson?.title || "");
+  const [title, setTitle] = useState(lesson?.title || name);
   const [description, setDescription] = useState(lesson?.description || "");
   const [date, setDate] = useState(lesson?.releaseOn || "");
   const [mode, setMode] = useState<Mode>(

@@ -16,6 +16,10 @@ export interface Lesson {
   tgLink: string | null;
   releaseOn: string | null; // когда выйдет, если урока ещё нет
   publishedAt: string | null; // когда урок стало можно открыть
+  media?: "image" | "audio" | null; // что внутри файла, если это не документ
+  label?: string;          // подпись вместо «Урок N» по месту в списке
+  parent?: string;         // ключ урока, внутри которого лежит этот файл
+  parts?: Lesson[];        // файлы внутри урока: домашнее задание, чтение, иллюстрации
 }
 
 export interface LibraryItem {

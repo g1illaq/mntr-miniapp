@@ -14,6 +14,7 @@ import { EventsAdmin } from "./EventsAdmin";
 import { News } from "./News";
 import { LessonEditor } from "./LessonEditor";
 import { pendingLesson } from "./LessonView";
+import { lessonName } from "@/lib/lesson-parts";
 
 const groups: [string, [PageIcon, string][]][] = [
   ["Обзор", [["overview", "Сводка"], ["analytics", "Поведение"]]],
@@ -26,6 +27,14 @@ type Page = PageIcon;
 type Only = PeopleFilter | "missing"; // с каким фильтром открыть раздел
 type Go = (p: Page, only?: Only) => void;
 const topicName = (item: LibraryItem) => TOPICS.find((t) => t.key === item.topic)?.title || "Без темы";
+const editorName = (l: Lesson) => (l.parent ? "Файл к уроку" : lessonName(l));
+// Файлы урока сразу под ним, даже если их добавили в конец
+const inOrder = (i: LibraryItem) => i.lessons.filter((l) => !l.parent).flatMap((l) => [l, ...i.lessons.filter((p) => p.parent === l.key)]);
+// Следующий лист задания к уроку: по номеру в названии он сам встанет в свой урок
+const homeworkName = (i: LibraryItem, l: Lesson) => {
+  const n = i.lessons.filter((p) => p.parent === l.key && /^домашнее задание/i.test(p.title)).length;
+  return `Домашнее задание №${l.label!.slice(5)}${n ? `, лист ${n + 1}` : ""}`;
+};
 const missing = (i: LibraryItem) => i.lessons.filter(pendingLesson).length;
 const date = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 const status = (l: Lesson) =>
@@ -317,6 +326,7 @@ export function Workspace({ member, account }: { member?: number; account: React
     [find, search] = useState(""),
     [only, filter] = useState(false);
   const [editing, edit] = useState<"settings" | "create" | Lesson | "new" | null>(null);
+  const [draft, setDraft] = useState(""); // название нового урока, если его уже знаем
   const [libraryFilter, setLibraryFilter] = useState("Все");
   const top = () => window.scrollTo(0, 0);
   const item = items.find((i) => i.id === focus);
@@ -346,7 +356,8 @@ export function Workspace({ member, account }: { member?: number; account: React
     edit(null);
     top();
   };
-  const open = (i: LibraryItem, q: NonNullable<typeof editing>) => {
+  const open = (i: LibraryItem, q: NonNullable<typeof editing>, name = "") => {
+    setDraft(name);
     focusBlock(i.id);
     edit(q);
     top();
@@ -372,7 +383,7 @@ export function Workspace({ member, account }: { member?: number; account: React
         : editing === "new"
           ? "Новый урок"
           : editing
-            ? "Урок " + editing.position
+            ? editorName(editing)
             : member
               ? "Карточка участника"
               : "";
@@ -463,10 +474,11 @@ export function Workspace({ member, account }: { member?: number; account: React
               >
                 ‹ {item.title}
               </button>
-              <h1>{editing === "new" ? "Новый урок" : "Урок " + editing.position + " · " + editing.title}</h1>
+              <h1>{editing === "new" ? draft || "Новый урок" : editorName(editing) + " · " + editing.title}</h1>
               <LessonEditor
                 item={item}
                 lesson={editing === "new" ? undefined : editing}
+                name={editing === "new" ? draft : ""}
                 onDone={() => {
                   edit(null);
                   filter(false);
@@ -685,20 +697,20 @@ export function Workspace({ member, account }: { member?: number; account: React
                     </div>
                     <div className="m-panel">
                       {!i.lessons.length && <p>{i.subtitle || i.body?.slice(0, 160) || "В блоке пока нет уроков"}</p>}
-                      {i.lessons.map(
+                      {inOrder(i).map(
                         (l, n) =>
                           (!only || pendingLesson(l)) &&
                           (matches(l.title) || matches(i.title)) && (
                             <div key={l.key}>
-                              {l.module && l.module !== i.lessons[n - 1]?.module && <h3>{l.module}</h3>}
-                              <button className="mn-row" onClick={() => open(i, l)}>
-                                <span className="mn-index">{l.position}</span>
+                              {l.module && l.module !== inOrder(i)[n - 1]?.module && <h3>{l.module}</h3>}
+                              <button className="mn-row" data-part={!!l.parent || undefined} onClick={() => open(i, l)}>
+                                <span className="mn-index">{l.parent ? "" : l.label ? l.label.match(/\d+/)?.[0] ?? "•" : l.position}</span>
                                 <span className="mn-grow">
                                   {l.title}
                                   <small>
                                     {[
                                       l.duration ? Math.ceil(l.duration / 60) + " мин" : "",
-                                      data?.completions ? "Прошли " + (data.completions[l.key] || 0) : "",
+                                      data?.completions && !l.parent ? "Прошли " + (data.completions[l.key] || 0) : "",
                                     ]
                                       .filter(Boolean)
                                       .join(" · ")}
@@ -707,6 +719,11 @@ export function Workspace({ member, account }: { member?: number; account: React
                                 <span className={"mn-badge " + (pendingLesson(l) ? "warn" : "ok")}>{status(l)}</span>
                                 <Ico n="next" size={16} />
                               </button>
+                              {l.label?.startsWith("Урок") && (
+                                <button className="mn-homework" onClick={() => open(i, "new", homeworkName(i, l))}>
+                                  <Ico n="add" size={14} /> Домашнее задание к уроку {l.label.slice(5)}
+                                </button>
+                              )}
                             </div>
                           ),
                       )}

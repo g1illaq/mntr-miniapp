@@ -91,7 +91,7 @@ export function Panel() {
   }, [reload]);
 
   const ctx = useMemo(() => ({
-    items, loading, reload, error, admin: true, community: { state }, push: setOpen, pop: () => setOpen(null),
+    items, files: items, loading, reload, error, admin: true, community: { state }, push: setOpen, pop: () => setOpen(null),
   }) as unknown as AppCtx, [items, loading, reload, state, error]);
 
   const logout = async () => {
