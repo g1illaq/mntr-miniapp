@@ -51,7 +51,8 @@ export const topicOf = (saved: string | null | undefined, tags: string[]): Topic
   isTopic(saved) ? saved : TAG_TOPIC.find(([tag]) => tags.includes(tag))?.[1] ?? null;
 
 /* ── Содержание года: темы и практики правятся здесь ────── */
-const JANUARY = ["Запишите одну цель на месяц", "Уберите одно лишнее дело", "Держите режим семь дней", "Расскажите о результате в чате"];
+export const GOAL_PRACTICE = "Запишите одну цель на месяц"; // отметить можно, когда цель записана
+const JANUARY = [GOAL_PRACTICE, "Уберите одно лишнее дело", "Держите режим семь дней", "Расскажите о результате в чате"];
 
 export const CONTENT_MONTHS: Month[] = Array.from({ length: 12 }, (_, i) => ({
   id: `2027-${String(i + 1).padStart(2, "0")}`,
@@ -128,11 +129,6 @@ export interface QuestionsState { team: boolean; list: CallQuestion[] } // ко�
 export const TIP = { min: 10, max: 2000, day: 10 }; // day: сколько записей можно добавить за сутки
 export interface ChatTip { id: number; text: string; at: string; name: string; photo: string; mine: boolean; can: boolean } // can: можно удалить
 export type TipsState = ChatTip[];
-// «Новости комьюнити»: участник предлагает, в ленту новость попадает после одобрения
-export const POST_NEWS = { min: 10, max: 3000, day: 5 };
-export type NewsStatus = "pending" | "published" | "declined";
-export interface NewsPost { id: number; text: string; at: string; name: string; photo: string; mine: boolean; status: NewsStatus }
-export interface NewsState { admin: boolean; list: NewsPost[] }
 export const CHATS = [
   { key: "general", title: "Общий чат", note: "Вопросы, знакомства, обсуждения" },
   { key: "women", title: "Женский чат", note: "Только для участниц" },
@@ -189,8 +185,12 @@ export const MONTHS_OF = ["января", "февраля", "марта", "ап�
 export const moscowToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Moscow", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 export const monthNo = (id: string) => Number(id.slice(5, 7));
 export const humanDate = (d: string) => `${Number(d.slice(8))} ${MONTHS_OF[monthNo(d) - 1]}`;
-// Неделя практик открывается 1, 8, 15 и 22 числа
-export const opensOn = (month: string, week: number) => `${month}-${String(week * 7 + 1).padStart(2, "0")}`;
+// Практики открываются по понедельникам, первая в неделю, где начинается месяц: для января это 28 декабря, 4, 11 и 18 января
+export const opensOn = (month: string, week: number) => {
+  const first = new Date(`${month}-01T00:00:00Z`);
+  first.setUTCDate(1 - ((first.getUTCDay() + 6) % 7) + week * 7);
+  return first.toISOString().slice(0, 10);
+};
 
 export const monthEnd = (month: string) => new Date(Date.UTC(Number(month.slice(0, 4)), monthNo(month), 0)).toISOString().slice(0, 10);
 // Недели месяца для задач: 1–7, 8–14, 15–21 и всё остальное

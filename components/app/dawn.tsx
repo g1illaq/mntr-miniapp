@@ -16,7 +16,6 @@ const ICONS = {
   home: <path d="M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" />,
   calendar: <><rect x="4" y="5" width="16" height="15" rx="3" /><path d="M4 10h16M8 3v4M16 3v4" /></>,
   materials: <path d="M5 4h4v16H5zM10 4h4v16h-4zM15 5l3.5-1 3 15-3.5 1z" />,
-  news: <><path d="M4 10v4a1 1 0 001 1h3l8 4V5L8 9H5a1 1 0 00-1 1z" /><path d="M19 9.5a4 4 0 010 5" /></>,
   people: <><circle cx="9" cy="8" r="3.5" /><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 4.5a3.5 3.5 0 010 7M18 14c2 1 3 3 3 6" /></>,
   me: <><circle cx="12" cy="8" r="4" /><path d="M4 21c0-5 4-7 8-7s8 2 8 7" /></>,
   back: <path d="M15 5l-7 7 7 7" />,

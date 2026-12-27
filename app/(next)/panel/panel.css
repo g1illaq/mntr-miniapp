@@ -444,14 +444,12 @@ body:has(.mn-office) {
   display: none;
 }
 .mn-stack,
-.mn-editor,
-.mn-news {
+.mn-editor {
   display: grid;
   gap: 14px;
   grid-template-columns: minmax(0, 1fr);
 }
-.mn-editor,
-.mn-news {
+.mn-editor {
   max-width: 820px;
   width: 100%;
 }
@@ -688,7 +686,7 @@ body:has(.mn-office) {
   .mn-chart { gap: 2px; }
 }
 .mn-office.m-view.mn-login { grid-template-columns: minmax(0, 420px); }
-.mn-office .mn-stack > .m-main, .mn-office .mn-news > .m-main { justify-self: start; width: auto; padding-inline: 18px; }
+.mn-office .mn-stack > .m-main { justify-self: start; width: auto; padding-inline: 18px; }
 .mn-office .m-two .m-pill { min-height: 39px !important; border-radius: 9px !important; }
 @media (min-width: 1081px) { .mn-office .mn-save { width: calc((100% - 14px) * 2 / 3); } }
 .mn-table .mn-action, .mn-table td:last-child > small { white-space: nowrap; }

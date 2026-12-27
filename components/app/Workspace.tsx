@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { currentMonth, GOAL_CALL, humanDate, MONTHS, monthNo, TOPICS, type CommunityEvent, type NewsState, type QuestionsState, type StatsState } from "@/lib/community";
+import { currentMonth, GOAL_CALL, humanDate, MONTHS, monthNo, TOPICS, type CommunityEvent, type QuestionsState, type StatsState } from "@/lib/community";
 import { useCommunityData, useEvents } from "@/lib/community-client";
 import { adminCall } from "@/lib/lesson-upload";
 import type { Lesson, LibraryItem } from "@/lib/types";
@@ -11,7 +11,6 @@ import { Hidden } from "./Admin";
 import { MemberStats } from "./Stats";
 import { Chips, GoalsPage, Head, isQuiet, Meter, number, PanelIco, PeoplePage, QuestionsPage, RankingPage, Seen, SprintPage, Table, Tiles, TipsPage, Who, type PageIcon, type PeopleFilter } from "./PanelPages";
 import { EventsAdmin } from "./EventsAdmin";
-import { News } from "./News";
 import { LessonEditor } from "./LessonEditor";
 import { pendingLesson } from "./LessonView";
 import { lessonName } from "@/lib/lesson-parts";
@@ -20,7 +19,7 @@ const groups: [string, [PageIcon, string][]][] = [
   ["Обзор", [["overview", "Сводка"], ["analytics", "Поведение"]]],
   ["Обучение", [["courses", "Курсы"], ["library", "Материалы"], ["events", "Расписание"], ["archive", "Скрытые"]]],
   ["Участники", [["members", "Люди"], ["rating", "Рейтинг"], ["goals", "Цели"], ["sprint", "Спринт"]]],
-  ["Общение", [["news", "Новости"], ["questions", "Вопросы к созвону"], ["tips", "Польза из чата"]]],
+  ["Общение", [["questions", "Вопросы к созвону"], ["tips", "Польза из чата"]]],
 ];
 const tabs = groups.flatMap(([, list]) => list);
 type Page = PageIcon;
@@ -74,7 +73,7 @@ function Bars({ title, note, bars }: { title: string; note: string; bars: number
   );
 }
 
-function Summary({ data, events, news, questions, go, select }: { data: StatsState; events: CommunityEvent[]; news: number; questions: number; go: Go; select: (id: number) => void }) {
+function Summary({ data, events, questions, go, select }: { data: StatsState; events: CommunityEvent[]; questions: number; go: Go; select: (id: number) => void }) {
   const { items, push, community: { state: { today } } } = useApp();
   const [days, setDays] = useState<Period>("30");
   const stats = data.windows?.find((w) => w.days === Number(days));
@@ -85,7 +84,7 @@ function Summary({ data, events, news, questions, go, select }: { data: StatsSta
   const recent = data.members.filter((x) => x.last).sort((a, b) => Date.parse(b.last!) - Date.parse(a.last!)).slice(0, 5);
   const watched = Math.max(1, ...data.courses.map((c) => c.learners));
   const todo: [string, number, Page, Only?][] = [
-    ["Новости на одобрение", news, "news"], ["Уроков ждут загрузки", waiting.reduce((n, i) => n + missing(i), 0), "courses", "missing"],
+    ["Уроков ждут загрузки", waiting.reduce((n, i) => n + missing(i), 0), "courses", "missing"],
     ["Вопросов к созвону", questions, "questions"], ["Давно не заходили", people.filter((x) => isQuiet(x, today)).length, "members", "quiet"],
   ];
   return (
@@ -314,12 +313,10 @@ function Schedule() {
 export function Workspace({ member, account }: { member?: number; account: ReactNode }) {
   const { items, loading, error, reload, pop } = useApp();
   const { data, load, failed } = useCommunityData<StatsState>("stats");
-  const { data: news } = useCommunityData<NewsState>("news");
   const { data: questions } = useCommunityData<QuestionsState>("questions");
   const events = useEvents(items), { today } = useApp().community.state;
   const [page, setPage] = useState<Page>("overview"), [people, setPeople] = useState<PeopleFilter>("all");
   const [collapsed, collapse] = useState(() => typeof window !== "undefined" && window.innerWidth < 1080);
-  const pending = news?.admin ? news.list.filter((n) => n.status === "pending").length : 0;
   const asked = questions?.list.filter((q) => q.date >= today).length || 0;
   const [topic, filterTopic] = useState(""),
     [focus, focusBlock] = useState(0),
@@ -405,10 +402,9 @@ export function Workspace({ member, account }: { member?: number; account: React
             <div key={title}>
               <small>{title}</small>
               {list.map(([key, label]) => (
-                <button key={key} aria-label={key === "news" && pending ? `${label}, ждут решения: ${pending}` : label} title={label} aria-current={page === key ? "page" : undefined} onClick={() => go(key)}>
+                <button key={key} aria-label={label} title={label} aria-current={page === key ? "page" : undefined} onClick={() => go(key)}>
                   <PanelIco n={key} />
                   <span>{label}</span>
-                  {key === "news" && pending > 0 && <em>{pending}</em>}
                 </button>
               ))}
             </div>
@@ -493,7 +489,7 @@ export function Workspace({ member, account }: { member?: number; account: React
               {failed ? <button onClick={load}>Не удалось загрузить сводку. Повторить</button> : "Загружаем сводку…"}
             </section>
           ) : page === "overview" && data ? (
-            <Summary data={data} events={events} news={pending} questions={asked} go={go} select={select} />
+            <Summary data={data} events={events} questions={asked} go={go} select={select} />
           ) : page === "courses" || page === "library" ? (
             <>
               <div className="mn-line">
@@ -749,7 +745,7 @@ export function Workspace({ member, account }: { member?: number; account: React
           ) : (
             <>
               <h1>{heading}</h1>
-              {page === "events" ? <Schedule /> : page === "news" ? <News panel /> : <Hidden empty />}
+              {page === "events" ? <Schedule /> : <Hidden empty />}
             </>
           )}
         </main>

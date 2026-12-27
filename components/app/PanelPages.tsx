@@ -19,7 +19,6 @@ const ICONS = {
   rating: <><path className="z" d="M7 4h10v6a5 5 0 01-10 0z" /><path d="M7 6H3.5c0 3 1.300 4.800 3.800 5M17 6h3.5c0 3-1.300 4.800-3.800 5M12 15v5M8 20h8" /></>,
   goals: <><path className="z" d="M6 4.5h12l-3 4 3 4H6z" /><path d="M6 3v18" /></>,
   sprint: <><circle className="z" cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 2M9.5 3h5M12 3v3" /></>,
-  news: <><path className="z" d="M6 10a6 6 0 0112 0c0 5 2 6 2 7H4c0-1 2-2 2-7z" /><path d="M10 20.5h4M12 2.5V4" /></>,
   questions: <><path className="z" d="M12 4c5 0 9 3.200 9 7.5S17 19 12 19c-1 0-2-.1-3-.4L4.5 20.5l.8-3.700C3.900 15.400 3 13.5 3 11.5 3 7.200 7 4 12 4z" /><path d="M10 9.600a2 2 0 113 1.700c-.7.400-1 .8-1 1.5M12 15.5v.1" /></>,
   tips: <path className="z" d="M12 20s-8-4.600-8-10.300A4.5 4.5 0 0112 7a4.5 4.5 0 018 2.700C20 15.400 12 20 12 20z" />,
 };

@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { courseProgress, plural } from "@/lib/gamification";
 import { useEvents } from "@/lib/community-client";
-import { currentMonth, doneIn, GOAL_CALL, GOAL_MAX, goalWeek, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
+import { currentMonth, doneIn, GOAL_CALL, GOAL_MAX, GOAL_PRACTICE, goalWeek, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
 import { useApp } from "./ctx";
 import { GoalBar, GoalTasks } from "./Goal";
 import { SprintCard } from "./Sprint";
 import { Avatar, Gauge, Ico, m } from "./dawn";
 
 function PracticeCard() {
-  const { community, markPractice } = useApp();
-  const { today, done } = community.state;
+  const { community, markPractice, push } = useApp();
+  const { today, done, goals } = community.state;
   const month = currentMonth(today), closed = doneIn(done, month), all = month.practices.length;
   if (!all) {
     return <section className={m("panel")}><h2>Практики месяца скоро появятся</h2><small>Загляните сюда позже</small></section>;
@@ -19,6 +19,7 @@ function PracticeCard() {
   const week = month.practices.findIndex((_, i) => !closed.includes(i));
   const finished = week < 0;
   const open = !finished && opensOn(month.id, week) <= today;
+  const needGoal = open && month.practices[week] === GOAL_PRACTICE && !goals[month.id]; // без цели отмечать нечего
   const label = finished ? "Все практики закрыты" : open ? `Практика недели ${week + 1}` : `Откроется ${humanDate(opensOn(month.id, week))}`;
   return (
     <section className={m("panel")}>
@@ -29,7 +30,9 @@ function PracticeCard() {
         </div>
         <Gauge done={closed.length} all={all} />
       </div>
-      {!finished && (
+      {needGoal ? (
+        <button className={m("main")} onClick={() => push({ type: "goal", step: 0 })}>Записать цель</button>
+      ) : !finished && (
         <button className={m(open ? "main check" : "main")} disabled={!open} onClick={() => markPractice(month.id, week, true)}>
           {open ? <><span>Сделано</span><i><Ico n="ok" size={18} /></i></> : "Пока закрыта"}
         </button>
