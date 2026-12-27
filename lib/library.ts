@@ -55,6 +55,9 @@ export interface LessonRow {
 const isHashtagLine = (l: string) => /^(#[\wа-яА-ЯёЁ]+\s*)+$/.test(l.trim());
 const isLessonsHint = (l: string) => /(под\s+постом|в\s+комментари[а-я]*\s*$)/i.test(stripEmoji(l));
 
+// «В этом посте будем собирать…» в приложении звучит чужим: здесь это курс, а не пост
+const asCourse = (t: string) => t.replace(/В этом посте (?:мы )?будем собирать/gi, "Здесь собираем").replace(/В этом посте (?=собран)/gi, "Здесь ");
+
 function titleOf(caption: string): string {
   for (const line of caption.split("\n")) {
     const t = stripEmoji(line);
@@ -116,7 +119,7 @@ function cleanBody(caption: string, body: string | null): string {
     .filter((l) => !isHashtagLine(l) && !isLessonsHint(l))
     .join("\n")
     .trim();
-  return [main, body?.trim()].filter(Boolean).join("\n\n");
+  return asCourse([main, body?.trim()].filter(Boolean).join("\n\n"));
 }
 
 const postLink = (messageId: number) =>
@@ -209,7 +212,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     messageId: post.message_id,
     kind: kindOf(tags, lessons, visible, caption),
     title,
-    subtitle: post.summary ?? subtitleOf(caption, raw),
+    subtitle: post.summary ?? asCourse(subtitleOf(caption, raw)),
     body: post.body_own ?? cleanBody(caption, post.body),
     studyMin: post.study_min ?? null,
     tags,

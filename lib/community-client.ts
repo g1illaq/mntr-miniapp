@@ -32,7 +32,7 @@ export const errorText = (e: unknown) =>
     stale: "Начался новый день. Откройте экран заново",
   })[(e as Error)?.message] || "Не получилось сохранить. Проверьте интернет и повторите.";
 
-// loading → ready; off — сервер анкет недоступен: уроки и календарь при этом работают
+// loading → ready; off — не узнали, есть ли анкета: без неё дальше не пускаем, предлагаем повторить
 export type CommunityStatus = "loading" | "ready" | "off";
 
 export function useCommunity(enabled: boolean) {
@@ -47,12 +47,13 @@ export function useCommunity(enabled: boolean) {
     call<{ members: MemberCard[] }>("GET", "members").then((r) => setPeople(r.members)).catch(() => setPeopleFailed(true));
   }, []);
 
-  useEffect(() => {
-    if (!enabled) return;
+  const load = useCallback(() => {
     call<CommunityState>("GET", "state")
       .then((s) => { setState(s); setStatus("ready"); loadPeople(); })
       .catch(() => { setStatus("off"); setPeopleFailed(true); });
-  }, [enabled, loadPeople]);
+  }, [loadPeople]);
+  useEffect(() => { if (enabled) load(); }, [enabled, load]);
+  const retry = useCallback(() => { setStatus("loading"); load(); }, [load]);
 
   // Одно сохранение за раз; null — уже идет предыдущее
   const change = useCallback(async (method: string, path: string, body?: unknown) => {
@@ -69,7 +70,7 @@ export function useCommunity(enabled: boolean) {
   }, [loadPeople]);
 
   return {
-    status, state, people, peopleFailed, loadPeople,
+    status, state, people, peopleFailed, loadPeople, retry,
     mark: useCallback((month: string, week: number, done: boolean) => change("POST", "practice", { month, week, done }), [change]),
     saveGoal: useCallback((month: string, text: string, plan?: GoalPlan) => change("POST", "goal", { month, text, plan }), [change]),
     saveProfile: useCallback((form: ProfileForm) => change("PUT", "profile", form), [change]),
@@ -99,8 +100,9 @@ export function useCommunityData<T>(path: string) {
 export function useEvents(items: LibraryItem[]): CommunityEvent[] {
   const { data } = useCommunityData<CommunityEvent[]>("events");
   return useMemo(() => {
-    const lessons = items.flatMap((i) => i.lessons.filter((l) => l.releaseOn && !l.playable && l.kind !== "text").map((l): CommunityEvent => (
-      { id: -(i.id * 1000 + l.position), date: l.releaseOn!, time: "", type: "Урок", title: l.title, note: i.title, url: "", call: false }
+    const lessons = items.flatMap((i) => i.lessons.filter((l) => l.releaseOn).map((l): CommunityEvent => (
+      { id: -(i.id * 1000 + l.position), date: l.releaseOn!, time: "", type: "Урок", title: l.title, note: i.title, url: "", call: false,
+        lesson: l.playable || l.kind === "text" ? { item: i.id, key: l.key } : undefined }
     )));
     return [...(data || []), ...lessons].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   }, [data, items]);

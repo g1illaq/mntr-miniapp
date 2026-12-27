@@ -19,20 +19,20 @@ function inline(text: string): ReactNode[] {
   });
 }
 
-// Текст поста канала: эмодзи-маркеры превращаем в аккуратные пункты
-export function Prose({ text }: { text: string }) {
+// Текст поста канала: маркеры и дефисы превращаем в пункты, «1.» в крупный номер, строку с двоеточием в подзаголовок.
+// skip: название, которое уже стоит в шапке экрана
+export function Prose({ text, skip }: { text: string; skip?: string }) {
   const lines = text.split("\n");
   return (
     <div className="prose">
       {lines.map((raw, i) => {
-        const bulletLike = /^\s*([\u{1F000}-\u{1FAFF}\u{2300}-\u{27BF}\u{2B00}-\u{2BFF}]|[—\-–•·])/u.test(raw);
+        const dash = /^\s*[—\-–•·]\s*\S/.test(raw), mark = /^\s*[\u{1F000}-\u{1FAFF}\u{2300}-\u{27BF}\u{2B00}-\u{2BFF}]/u.test(raw);
         const line = stripEmoji(raw).replace(/^[—\-–•·]\s*/, "");
-        if (!line) return null;
-        return (
-          <p key={i} className={bulletLike && i > 0 ? "li" : undefined}>
-            {inline(line)}
-          </p>
-        );
+        if (!line || (i === 0 && skip && line.replace(/[.:]$/, "") === skip)) return null;
+        const no = line.match(/^(\d{1,2})[.)]\s*(?=\D)/);
+        if (no) return <p key={i} className="no"><b>{no[1]}</b><span>{inline(line.slice(no[0].length))}</span></p>;
+        const head = /:$/.test(line) && line.length < 60 && !dash;
+        return <p key={i} className={head ? "head" : dash || (mark && i > 0) ? "li" : undefined}>{inline(line)}</p>;
       })}
     </div>
   );

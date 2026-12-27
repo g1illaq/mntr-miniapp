@@ -178,6 +178,90 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .next b { display: block; font-size: 15px; line-height: 1.3; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .next i { width: 46px; height: 46px; flex: none; border-radius: 23px; background: var(--blue); color: #fff; display: grid; place-items: center; }
 
+/* ── Курс и урок: синяя шапка, ниже светлые листы с тёмным текстом ── */
+.light {
+  --tone: #2360dc; --deep: #153a94;
+  --bg: #fff; --surface: #fff; --m-glass: #fff; --raised: #eef2fb; --line: #dde4f2; --m-line: #dde4f2; --line-strong: #b4c0d8;
+  --text: #101a36; --muted: #26304d; --soft: #46516f; --faint: #525d7a;
+  --blue: var(--tone); --blue-text: var(--tone); --blue-soft: #eef2fb; --ring-dim: #dde4f2; --ring-base: var(--tone);
+  --tint: #ebf0fb; --tint: color-mix(in srgb, var(--tone) 11%, #fff);
+  color: var(--text); color-scheme: light;
+}
+.push.light, .push:has(> .light) { background: #eaeffa; }
+main.light { min-height: 100%; }
+.light :focus-visible { outline-color: var(--tone); }
+.light .panel { border: 0; border-radius: 26px; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 1px 2px rgba(16, 26, 54, .06), 0 10px 26px rgba(16, 26, 54, .06); }
+.app:has(.light) .m-nav { background: rgba(10, 22, 60, .88); }
+.light .topbar button { color: #fff; }
+.hero { margin-top: calc(-66px - var(--top)); padding: calc(78px + var(--top)) 20px 44px; color: #fff; background: linear-gradient(160deg, var(--tone), var(--deep)); }
+.hero small { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: rgba(255, 255, 255, .92); }
+.hero h1 { font-size: min(27px, 6.7vw); line-height: 1.16; font-weight: 700; letter-spacing: -.6px; overflow-wrap: anywhere; }
+.sheet-body { position: relative; margin-top: -24px; padding: 0 16px calc(48px + var(--bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.sheet-body.with-nav { padding-bottom: calc(110px + var(--bottom)); }
+.sheet-body.lesson-body { display: block; }
+.hero:has(+ .lesson-body) h1 { font-size: 22px; line-height: 1.24; }
+.lead { padding: 18px 20px; }
+.lead h2 { font-size: 18px; line-height: 1.3; font-weight: 700; }
+.lead p { font-family: -apple-system, BlinkMacSystemFont, Roboto, "Segoe UI", system-ui, sans-serif; font-size: 16px; line-height: 1.5; color: var(--muted); }
+.lead h2 + p, .lead p + p { margin-top: 6px; }
+.lead h2 + .prose { margin-top: 8px; }
+.light .prose p { font-size: 16px; line-height: 1.5; margin-bottom: 9px; }
+.light .prose .li { padding-left: 18px; margin-bottom: 6px; }
+.light .prose .li::before { top: 9px; width: 7px; height: 7px; }
+.light .prose .head { margin: 16px 0 6px; font-weight: 700; color: var(--text); }
+.light .prose .head:first-child { margin-top: 0; }
+.light .prose a { text-decoration: underline; text-underline-offset: 3px; }
+.light .more { color: var(--tone); text-align: left; }
+.prose .no { display: flex; gap: 11px; align-items: flex-start; }
+.prose .no b { flex: none; min-width: 25px; height: 25px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; background: var(--tint, rgba(255, 255, 255, .16)); color: var(--blue-text); font-size: 14px; font-weight: 700; }
+.prose .no span { min-width: 0; overflow-wrap: anywhere; }
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stat-grid > div { padding: 15px 16px 14px; border-radius: 22px; background: #fff; box-shadow: 0 10px 26px rgba(16, 26, 54, .06); }
+.stat-grid > div:first-child { background: var(--tone); color: #fff; }
+.stat-grid b { display: block; font-size: min(27px, 6.6vw); line-height: 1.15; font-weight: 700; letter-spacing: -.8px; white-space: nowrap; }
+.stat-grid > div:not(:first-child) b { color: var(--tone); }
+.stat-grid small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.35; font-weight: 600; color: var(--soft); }
+.stat-grid > div:first-child small { color: #fff; }
+.split { display: flex; align-items: center; gap: 10px; margin: 10px 4px 0; font-size: 21px; line-height: 1.3; font-weight: 700; }
+.split b { min-width: 30px; height: 28px; padding: 0 9px; border-radius: 14px; display: grid; place-items: center; background: var(--tone); color: #fff; font-size: 14px; }
+.sub-card { display: flex; align-items: flex-start; gap: 14px; width: 100%; padding: 16px; border-radius: 26px; background: #fff; text-align: left; box-shadow: 0 1px 2px rgba(16, 26, 54, .06), 0 10px 26px rgba(16, 26, 54, .06); }
+.sub-card:active { background: var(--tint); }
+.sub-card > span { flex: 1; min-width: 0; }
+.sub-card > svg { flex: none; align-self: center; color: var(--tone); }
+.sub-card b { display: block; font-size: 17px; line-height: 1.3; font-weight: 700; overflow-wrap: anywhere; }
+.sub-card em { font-style: normal; margin-top: 5px; font: 400 15px/1.42 -apple-system, BlinkMacSystemFont, Roboto, "Segoe UI", system-ui, sans-serif; color: var(--soft); }
+.sub-card small { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.sub-card .bar { display: block; margin-top: 12px; }
+.sub-no { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-style: normal; font-size: 19px; font-weight: 700; background: var(--tint); color: var(--tone); }
+.tags { display: flex; flex-wrap: wrap; gap: 7px; }
+.sub-card .tags { margin-top: 11px; }
+.tags > span { padding: 6px 11px; border-radius: 12px; background: var(--tint); color: var(--deep); font-size: 13px; line-height: 1.3; font-weight: 600; }
+.light .bar { height: 6px; }
+.light .bar > i { background: var(--tone); }
+.lessons { padding: 8px; }
+.lessons h3 { display: flex; align-items: center; gap: 12px; margin: -8px -8px 6px; padding: 14px 18px; border-radius: 26px 26px 0 0; background: var(--tone); color: #fff; font-size: 16px; line-height: 1.3; font-weight: 700; }
+.lessons h3 i { flex: none; width: 32px; height: 32px; border-radius: 11px; display: grid; place-items: center; font-style: normal; background: #fff; color: var(--tone); }
+.lessons h3 small { display: block; font-size: 13px; font-weight: 600; color: #fff; }
+.light .lesson + .lesson { position: relative; }
+.light .lesson + .lesson::before { content: ""; position: absolute; top: 0; left: 65px; right: 10px; height: 1px; background: var(--line); }
+.light .lesson[data-next="true"], .light .lesson:active { background: var(--tint); }
+.light .lesson .state { color: var(--tone); }
+.light .lesson .bar { display: block; margin-top: 8px; }
+.lesson-no { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-style: normal; font-size: 16px; font-weight: 700; background: var(--tint); color: var(--tone); }
+.lesson[data-next="true"] .lesson-no { background: #fff; }
+.lesson .lesson-no[data-done="true"] { background: var(--tone); color: #fff; }
+.lesson[data-soon="true"] .lesson-no { background: var(--raised); color: var(--faint); }
+.light .btn-primary, .light .btn-inverse, .light .m-main { background: var(--tone); color: #fff; }
+.light .btn-ghost { background: #fff; border-color: var(--line-strong); }
+.light .segmented button[aria-pressed="true"] { background: var(--tone); color: #fff; }
+.light .code b { background: var(--tint); color: var(--deep); }
+.light .code[aria-current="true"] { background: var(--tint); }
+.light .code[aria-current="true"] b { background: var(--tone); color: #fff; }
+.light textarea.note { background: #f4f7fd; border-color: var(--line-strong); }
+.light textarea.note:focus { border-color: var(--tone); }
+.light textarea.note::placeholder { color: #5d6884; }
+.light .task-file > b { color: var(--tone); }
+
 /* Тепловая карта активности */
 .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 4px; }
 .heat i { aspect-ratio: 1; border-radius: 4px; background: var(--ring-dim); display: block; }

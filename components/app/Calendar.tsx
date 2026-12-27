@@ -9,7 +9,7 @@ import { CallCard } from "./Calls";
 import { Ico, m, MonthPic } from "./dawn";
 
 export function Calendar({ start }: { start?: string }) {
-  const { community, items, push } = useApp();
+  const { community, items, push, openLesson } = useApp();
   const all = useEvents(items);
   const { today } = community.state;
   const [id, setId] = useState(() => {
@@ -25,6 +25,11 @@ export function Calendar({ start }: { start?: string }) {
   const day = picked?.startsWith(id) ? picked : events.find((e) => e.date >= today)?.date || events[0]?.date || `${id}-01`;
   const chosen = events.filter((e) => e.date === day);
   const calls = all.filter((e) => e.call && e.date >= today && !chosen.includes(e));
+  // Урок из плана уже загрузили: из календаря он открывается сразу
+  const openPlanned = ({ item, key }: { item: number; key: string }) => {
+    const course = items.find((i) => i.id === item), lesson = course?.lessons.find((l) => l.key === key);
+    if (course && lesson) openLesson(course, lesson);
+  };
   const ahead = CONTENT_MONTHS.slice(k + 1, k + 5);
 
   return (
@@ -49,7 +54,7 @@ export function Calendar({ start }: { start?: string }) {
             </button>
           );
         })}
-        <p className={m("legend")}><span><i />Контент</span><span><i className={m("call")} />Общий созвон</span></p>
+        <p className={m("legend")}><span><i />Уроки и события</span><span><i className={m("call")} />Общий созвон</span></p>
       </section>
 
       {chosen.map((e) => e.call ? <CallCard key={e.id} call={e} open /> : (
@@ -60,6 +65,7 @@ export function Calendar({ start }: { start?: string }) {
             <h2>{e.title}</h2>
             <small>{e.note}</small>
             {e.type === "Спринт" && <button onClick={() => push({ type: "sprint" })}>Подробнее о спринте</button>}
+            {e.lesson && <button onClick={() => openPlanned(e.lesson!)}>Открыть урок</button>}
             {e.url && <button onClick={() => openLink(e.url)}>Открыть</button>}
           </div>
         </section>

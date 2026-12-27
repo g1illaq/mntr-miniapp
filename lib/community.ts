@@ -1,7 +1,7 @@
 // Общее для сервера и экранов: содержание года, анкета и правила статусов
 
 export interface Month { id: string; theme: string; practices: string[] }
-export interface CommunityEvent { id: number; date: string; time: string; type: string; title: string; note: string; url: string; call: boolean } // call: общий созвон, в календаре красный
+export interface CommunityEvent { id: number; date: string; time: string; type: string; title: string; note: string; url: string; call: boolean; lesson?: { item: number; key: string } } // call: общий созвон, в календаре красный; lesson: урок уже вышел, его можно открыть
 
 export interface MemberProfile {
   name: string; city: string; job: string; project: string;

@@ -9,7 +9,7 @@ type TextKey = keyof typeof LIMITS;
 type ListKey = "spheres" | "ways" | "seek" | "show";
 const EMPTY: ProfileForm = {
   name: "", city: "", job: "", project: "", question: "", help: "", exp: "", goal: "", now: "",
-  spheres: [], ways: [], seek: [], show: [], consent: false,
+  spheres: [], ways: [], seek: [], show: ["Telegram"], consent: false,
 };
 const REQUIRED: (TextKey | "consent")[][] = [["name", "city", "job"], ["question", "help"], [], ["consent"]];
 
@@ -63,7 +63,7 @@ export function Survey({ profile, firstName, username, step, setStep, onBack, on
   const steps = [
     {
       title: "Давайте знакомиться",
-      lead: profile ? "Здесь можно поправить любой ответ." : "После анкеты откроется приложение, а участники увидят, чем вы можете помочь.",
+      lead: profile ? "Здесь можно поправить любой ответ." : "Заполните анкету, и приложение откроется. Это займёт пару минут, поля со звёздочкой обязательны.",
       body: <>
         {field("name", "Имя и фамилия", "Как вас называть", true)}
         {field("city", "Город", "Где вы сейчас", true)}
@@ -103,8 +103,8 @@ export function Survey({ profile, firstName, username, step, setStep, onBack, on
         {many("show", "Показывать ещё", SHOW)}
         <small>
           {username
-            ? `Ваш Telegram: @${username}. Если его скрыть, вам не смогут написать из карточки.`
-            : "В вашем Telegram не задано имя пользователя, поэтому кнопки «Написать» в карточке не будет."}
+            ? `Ваш Telegram: @${username}. По нажатию на вашу карточку участник попадёт в этот профиль. Не хотите, снимите отметку.`
+            : "В вашем Telegram не задано имя пользователя, поэтому перейти к вам из карточки не получится."}
         </small>
         <div>
           <label className={m("agree")}>

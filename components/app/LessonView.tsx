@@ -12,8 +12,7 @@ import { useApp } from "./ctx";
 import { LessonParts } from "./LessonParts";
 import { VideoStage } from "./VideoStage";
 import { Prose } from "./Prose";
-import { TopBar } from "./ItemView";
-import { LessonRing } from "./Ring";
+import { Hero, TopBar } from "./ItemView";
 import { IconCheck, IconChevron, IconFile } from "./icons";
 
 // Урок есть в плане, но смотреть в приложении пока нечего
@@ -67,7 +66,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   // Отметить руками можно видео по ссылке, текст и файл. Видео в приложении засчитывается само
   const free = noPoints(item.messageId), book = lesson.label === BOOK, homework = splitsHomework(item.messageId);
   const byHand = (free && !pendingLesson(lesson)) || lesson.external || (!isVideo && !pendingLesson(lesson));
-  const single = item.lessons.length === 1;
+  const single = item.lessons.length === 1, share = lessonShare(lesson, state);
 
   const { text, chapters } = splitChapters(lesson.description);
   const chapter = chapters.reduce((n, c, i) => (c.at <= at + 0.5 ? i : n), -1);
@@ -132,9 +131,11 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   };
 
   return (
-    <div className="push read" ref={screen}>
+    <div className="push read light" ref={screen}>
       <TopBar item={single ? item : undefined} />
-      <div style={{ padding: "0 16px 48px" }}>
+      <Hero title={single ? item.title : lesson.title}
+        over={single ? undefined : `${lessonName(lesson)}${/\d/.test(lessonName(lesson)) ? ` из ${lessonCount(item)}` : ""}`} />
+      <div className="sheet-body lesson-body">
         {lesson.kind !== "text" && (
         <VideoStage active={!!(source?.embed || inApp)} ratio={ratio}>
           {source?.embed ? (
@@ -183,21 +184,14 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
 
         {gap !== null && !done && <button className="btn btn-ghost btn-sm btn-block" style={{ marginTop: 12 }} onClick={() => jump(gap)}>Вернуться к пропущенному, с {clock(gap)}</button>}
 
-        <section className="panel" style={{ padding: 18, marginTop: 14 }}>
-          {!single && (
-            <button className="t-meta" onClick={() => (depth > 1 ? pop() : push({ type: "item", id: item.id }))} style={{ textAlign: "left", minHeight: 32 }}>
-              {item.title}, {lessonName(lesson).toLowerCase()}{/\d/.test(lessonName(lesson)) && ` из ${lessonCount(item)}`}
-            </button>
-          )}
-          <h1 className="t-h1" style={{ overflowWrap: "anywhere" }}>{single ? item.title : lesson.title}</h1>
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 12 }}>
-            <LessonRing share={lessonShare(lesson, state)} size={30} />
-            <span className="t-meta">{[
-              lesson.duration ? formatDuration(lesson.duration) : "",
-              state && !done ? `начат ${formatDate(state.startedAt, true)}` : "",
-            ].filter(Boolean).join(", ") || (done ? "Пройден" : "Ещё не начат")}</span>
+        <section className="panel lead" style={{ marginTop: 14 }}>
+          <div className="tags">
+            {lesson.duration ? <span>{formatDuration(lesson.duration)}</span> : null}
+            <span>{done ? "Пройден" : state && share > 0 ? `Просмотрено ${Math.round(share * 100)}%` : state ? `Начат ${formatDate(state.startedAt)}` : pendingLesson(lesson) ? "Скоро" : "Ещё не начат"}</span>
           </div>
-          {text ? <div style={{ marginTop: 16 }}><Prose text={text} /></div> : single && item.subtitle && <p className="t-body" style={{ marginTop: 16 }}>{item.subtitle}</p>}
+          {!done && share > 0 && <div className="bar" style={{ marginTop: 12 }}><i style={{ width: `${share * 100}%` }} /></div>}
+          {text ? <><h2 style={{ marginTop: 16 }}>О чём урок</h2><Prose text={text} skip={lesson.title} /></> : single && item.subtitle && <p style={{ marginTop: 14 }}>{item.subtitle}</p>}
+          {!single && <button className="more" onClick={() => (depth > 1 ? pop() : push({ type: "item", id: item.id }))}>Все уроки: {item.title}</button>}
         </section>
 
         {chapters.length > 0 && (
@@ -225,7 +219,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
             </div>
           ) : (
             byHand && (
-              <button className="btn btn-inverse btn-block" disabled={!canPass(lesson, { note })} onClick={() => completeLesson(item, lesson, { note: note.trim() || null })}>
+              <button className="btn btn-primary btn-block" disabled={!canPass(lesson, { note })} onClick={() => completeLesson(item, lesson, { note: note.trim() || null })}>
                 {book ? "Просмотрел" : "Отметить пройденным"}
               </button>
             )

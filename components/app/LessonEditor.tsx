@@ -160,7 +160,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
         position: lesson ? Number(lesson.key.split(":")[1]) : (item.slots ?? item.lessons.length) + 1,
         title,
         description,
-        release: mode === "plan" || (!ready && !source && !external && mode !== "text") ? date : "",
+        release: mode === "plan" || (!ready && !source && !external && mode !== "text") ? date : lesson?.releaseOn || "", // дата остаётся в календаре и после выхода
         duration:
           mode === "text"
             ? null

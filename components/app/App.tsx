@@ -110,7 +110,7 @@ export default function App() {
   const { status, state: person } = community;
   const { mark, saveGoal, saveProfile, removeProfile: remove } = community;
   const hasProfile = !!person.profile;
-  // Без анкеты приложение открывается с нее; если сервер анкет недоступен, не мешаем пользоваться остальным
+  // Без анкеты дальше не пускаем: пока она не заполнена, вместо приложения открыта она
   const step = survey ?? (status === "ready" && !hasProfile ? 0 : null);
 
   const closeSurvey = useCallback(() => { setSurvey(null); window.scrollTo(0, 0); }, []);
@@ -240,6 +240,19 @@ export default function App() {
   const month = currentMonth(person.today);
   if (access === "loading" || status === "loading") {
     return <div className="app"><Backdrop {...monthScene(month.id, 0)} /><main className={m("view bare")}><p className={m("center")}>Загружаем…</p></main></div>;
+  }
+
+  if (status === "off") {
+    return (
+      <div className="app"><Backdrop {...monthScene(month.id, 0)} /><main className={m("view bare")}>
+        <div className={m("grow")} />
+        <section className={m("panel")}>
+          <h2>Не получилось загрузить вашу анкету</h2>
+          <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>Проверьте интернет и попробуйте ещё раз.</p>
+          <button className={m("main")} onClick={community.retry}>Попробовать ещё раз</button>
+        </section>
+      </main></div>
+    );
   }
 
   // Файл открывается поверх урока, сам урок под ним остаётся на месте

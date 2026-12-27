@@ -4,6 +4,7 @@ import { useState } from "react";
 import { haptic, openLink } from "@/lib/client";
 import { SPHERES, STATUS } from "@/lib/community";
 import { useApp } from "./ctx";
+import { IconTelegram } from "./icons";
 import { Avatar, BackButton, Dots, Ico, m } from "./dawn";
 
 const telegramOf = (username: string) => `https://t.me/${encodeURIComponent(username)}`;
@@ -36,19 +37,23 @@ export function People() {
       {!people && peopleFailed && (
         <section className={m("panel")}><h2>Список не загрузился</h2><button className={m("link")} onClick={loadPeople}>Попробовать ещё раз</button></section>
       )}
-      {found.map(({ p, i }) => (
-        <section key={p.id} className={m("panel person")}>
-         <button className={m("open")} onClick={() => push({ type: "person", id: p.id })}>
-          <h2>{p.question}</h2>
-          <span className={m("who")}>
-            <Avatar name={p.name} photo={p.photo} i={i} />
-            <span><b>{p.name}{p.mine && " (вы)"}</b><small>{p.job}</small></span>
-            <Dots level={p.level} />
-          </span>
-         </button>
-         {p.username && !p.mine && <button className={m("pill")} onClick={() => openLink(telegramOf(p.username))}>Открыть в Telegram @{p.username}</button>}
-        </section>
-      ))}
+      {found.map(({ p, i }) => {
+        const chat = !!p.username && !p.mine, more = () => push({ type: "person", id: p.id });
+        return (
+          <section key={p.id} className={m("panel person")}>
+            {/* Нажатие на человека ведёт сразу в его Telegram. Скрыл его или не задал: открываем карточку */}
+            <button className={m("open")} onClick={() => (chat ? openLink(telegramOf(p.username)) : more())}>
+              <h2>{p.question}</h2>
+              <span className={m("who")}>
+                <Avatar name={p.name} photo={p.photo} i={i} />
+                <span><b>{p.name}{p.mine && " (вы)"}</b><small>{p.job}</small>{chat && <small className={m("tg")}><IconTelegram size={15} />@{p.username}</small>}</span>
+                <Dots level={p.level} />
+              </span>
+            </button>
+            {chat && <button className={m("pill")} onClick={more}>Чем может помочь</button>}
+          </section>
+        );
+      })}
       {people && !found.length && (
         <section className={m("panel")}><h2>Пока никто не указал такую тему</h2><small style={{ marginTop: 4 }}>Задайте вопрос в ветке «Нетворкинг»</small></section>
       )}

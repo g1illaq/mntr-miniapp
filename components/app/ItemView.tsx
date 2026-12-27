@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import type { Lesson, LessonState, LibraryItem } from "@/lib/types";
 import { courseProgress, formatDate, formatDuration, lessonShare, plural, studyTime } from "@/lib/gamification";
 import { humanDate } from "@/lib/community";
@@ -9,9 +9,9 @@ import { useApp, unit } from "./ctx";
 import { Bonuses } from "./Bonuses";
 import { BackButton, Layer, m } from "./dawn";
 import { Prose } from "./Prose";
-import { IconBookmark, IconCheck } from "./icons";
+import { IconBookmark, IconCheck, IconNote } from "./icons";
 import { LessonView, pendingLesson } from "./LessonView";
-import { LessonRing } from "./Ring";
+import { topicTitle } from "./topics";
 import { DiscussButton } from "./Tips";
 
 export function TopBar({ item }: { item?: LibraryItem }) {
@@ -42,15 +42,26 @@ export function ItemView({ id }: { id: number }) {
   return item.lessons.length > 0 || item.kind === "course" ? <CourseView item={item} /> : <ArticleView item={item} />;
 }
 
-// Плашки блока: сколько уроков и сколько времени нужно
-export function Facts({ list, count }: { list: LibraryItem[]; count: string[] }) {
+// Синяя шапка экрана: где мы и как называется
+export function Hero({ over, title }: { over?: string; title: string }) {
+  return <header className="hero">{over && <small>{over}</small>}<h1>{title}</h1></header>;
+}
+
+export const releasedCount = (i: LibraryItem) => lessonCount({ ...i, lessons: i.lessons.filter((l) => !pendingLesson(l)) });
+
+// Четыре числа о курсе: сколько уроков, сколько времени, сколько вышло и сколько пройдено
+export function Stats({ list }: { list: LibraryItem[] }) {
+  const { progress } = useApp();
+  const total = list.reduce((n, i) => n + lessonCount(i), 0);
+  const out = list.reduce((n, i) => n + releasedCount(i), 0);
+  const done = list.reduce((n, i) => n + courseProgress(i, progress).done, 0);
   const { sec, more } = studyTime(list);
-  return (
-    <div className="facts">
-      {count.map((c) => <span key={c}>{c}</span>)}
-      {sec > 0 && <span>{more ? "от " : ""}{formatDuration(sec)} на освоение</span>}
-    </div>
-  );
+  const u = list.length === 1 ? unit(list[0].kind) : unit("course");
+  const cells: [string, string][] = [];
+  if (total) cells.push([`${total}`, `${plural(total, u.one, u.few, u.many)} всего`]);
+  if (sec) cells.push([formatDuration(sec), more ? "минимум на весь курс" : "на весь курс"]);
+  if (total) cells.push([`${out}`, out < total ? `уже вышло, впереди ещё ${total - out}` : "вышло, доступны все"], [`${done}`, "пройдено вами"]);
+  return cells.length ? <div className="stat-grid">{cells.map(([n, t]) => <div key={t}><b>{n}</b><small>{t}</small></div>)}</div> : null;
 }
 
 function lessonNote(l: Lesson, s?: LessonState): string {
@@ -61,60 +72,78 @@ function lessonNote(l: Lesson, s?: LessonState): string {
   return `Начат ${formatDate(s.startedAt)}${share ? `, просмотрено ${share}%` : ""}`;
 }
 
+// Уроки подряд с одним разделом собираем в отдельный блок
+function modulesOf(lessons: Lesson[]) {
+  const out: { name: string | null; lessons: Lesson[] }[] = [];
+  for (const l of lessons) {
+    const last = out[out.length - 1];
+    if (last && last.name === (l.module || null)) last.lessons.push(l); else out.push({ name: l.module || null, lessons: [l] });
+  }
+  return out;
+}
+
+function LessonRow({ item, lesson: l, next }: { item: LibraryItem; lesson: Lesson; next: boolean }) {
+  const { progress, openLesson } = useApp();
+  const s = progress.lessons[l.key], pending = pendingLesson(l), note = lessonNote(l, s), share = lessonShare(l, s);
+  const name = lessonName(l, unit(item.kind).Title), no = name.match(/\d+/)?.[0], done = s?.status === "completed";
+  return (
+    <button className="lesson" data-next={next} data-soon={pending} onClick={() => openLesson(item, l)}>
+      <i className="lesson-no" data-done={done} aria-hidden>{done ? <IconCheck size={18} /> : no ?? <IconNote size={20} />}</i>
+      <span>
+        <b>{l.title}</b>
+        <small>{[no ? "" : name, l.kind === "document" ? "Файл" : l.kind === "text" ? "Текст" : "Видео", l.duration ? formatDuration(l.duration) : ""].filter(Boolean).join(", ")}</small>
+        {note && <small className="state">{note}</small>}
+        {!done && share > 0 && <span className="bar"><i style={{ width: `${share * 100}%` }} /></span>}
+      </span>
+    </button>
+  );
+}
+
 function CourseView({ item }: { item: LibraryItem }) {
   const { progress, openLesson } = useApp();
   const [aboutOpen, setAboutOpen] = useState(false);
   const p = courseProgress(item, progress);
   // Продолжаем с урока, который уже можно открыть
   const next = item.lessons.find((l) => !pendingLesson(l) && progress.lessons[l.key]?.status !== "completed");
-  const u = unit(item.kind), total = item.lessons.length, count = lessonCount(item);
+  const u = unit(item.kind), total = item.lessons.length;
   const makhraj = item.lessons.filter((l) => l.label === "Махрадж").length;
+  const groups = modulesOf(item.lessons), split = groups.some((g) => g.name);
 
   return (
-    <div className="push read">
+    <div className="push read light">
       <TopBar item={item} />
-      <div style={{ padding: "0 16px 48px", display: "grid", gap: 14 }}>
-        <section className="panel" style={{ padding: 18 }}>
-          <h1 className="t-h1" style={{ overflowWrap: "anywhere" }}>{item.title}</h1>
-          {item.subtitle && <p className="t-body" style={{ marginTop: 10 }}>{item.subtitle}</p>}
-          <Facts list={[item]} count={[count ? `${count} ${plural(count, u.one, u.few, u.many)}` : "", makhraj ? `${makhraj} о махрадже` : ""].filter(Boolean)} />
-          {!total && <p className="t-body" style={{ marginTop: 14 }}>{u.list} скоро появятся здесь.</p>}
-          {p.done > 0 && (
-            <div style={{ marginTop: 16 }}>
-              <div className="t-meta" style={{ marginBottom: 7 }}>{p.complete ? "Всё пройдено" : `Пройдено ${p.done} из ${p.total}`}</div>
-              <div className="bar"><i style={{ width: `${p.ratio * 100}%` }} /></div>
-            </div>
-          )}
-          {next && <button className="btn btn-primary btn-block" style={{ marginTop: 18 }} onClick={() => openLesson(item, next)}>{p.started ? `Продолжить: ${lessonName(next, u.Title).toLowerCase()}` : "Начать"}</button>}
-          {item.body && (
-            <>
-              <button className="more" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen}>{aboutOpen ? "Свернуть описание" : "Подробнее о блоке"}</button>
-              {aboutOpen && <Prose text={item.body} />}
-            </>
-          )}
-        </section>
-
-        {total > 0 && (
-          <section className="panel" style={{ padding: "18px 8px 8px" }}>
-            <h2 className="t-h2" style={{ padding: "0 10px 6px" }}>{u.list}</h2>
-            {item.lessons.map((l, idx) => {
-              const s = progress.lessons[l.key], pending = pendingLesson(l), note = lessonNote(l, s);
-              return (
-                <Fragment key={l.key}>
-                  {l.module && l.module !== item.lessons[idx - 1]?.module && <h3 className="module">{l.module}</h3>}
-                  <button className="lesson" data-next={next?.key === l.key && p.started} data-soon={pending} onClick={() => openLesson(item, l)}>
-                    <LessonRing share={lessonShare(l, s)} />
-                    <span>
-                      <b>{l.title}</b>
-                      <small>{[lessonName(l, u.Title), l.kind === "document" ? "файл" : l.kind === "text" ? "текст" : "", l.duration ? formatDuration(l.duration) : ""].filter(Boolean).join(", ")}</small>
-                      {note && <small className="state">{note}</small>}
-                    </span>
-                  </button>
-                </Fragment>
-              );
-            })}
+      <Hero over={topicTitle(item.topic)} title={item.title} />
+      <div className="sheet-body">
+        {(item.subtitle || item.body) && (
+          <section className="panel lead">
+            <h2>О чём курс</h2>
+            {item.subtitle && <p>{item.subtitle}</p>}
+            {makhraj > 0 && <p>Кроме уроков внутри <strong>{makhraj}</strong> {plural(makhraj, "видео", "видео", "видео")} о махрадже.</p>}
+            {item.body && (
+              <>
+                <button className="more" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen}>{aboutOpen ? "Свернуть описание" : "Подробнее о курсе"}</button>
+                {aboutOpen && <Prose text={item.body} skip={item.title} />}
+              </>
+            )}
           </section>
         )}
+        {total > 0 && <Stats list={[item]} />}
+        {!total && <section className="panel lead"><p>{u.list} скоро появятся здесь.</p></section>}
+        {p.done > 0 && (
+          <section className="panel lead">
+            <h2>{p.complete ? "Всё пройдено" : `Пройдено ${p.done} из ${p.total}`}</h2>
+            <div className="bar" style={{ marginTop: 10 }}><i style={{ width: `${p.ratio * 100}%` }} /></div>
+          </section>
+        )}
+        {next && <button className="btn btn-primary btn-block" onClick={() => openLesson(item, next)}>{p.started ? `Продолжить: ${lessonName(next, u.Title).toLowerCase()}` : "Начать"}</button>}
+
+        {total > 0 && <h2 className="split">{split ? "Разделы" : u.list}<b>{split ? groups.length : total}</b></h2>}
+        {groups.map((g, k) => (
+          <section key={g.lessons[0].key} className="panel lessons">
+            {split && <h3><i>{k + 1}</i><span>{g.name || u.list}<small>{g.lessons.length} {plural(g.lessons.length, u.one, u.few, u.many)}</small></span></h3>}
+            {g.lessons.map((l) => <LessonRow key={l.key} item={item} lesson={l} next={next?.key === l.key && p.started} />)}
+          </section>
+        ))}
       </div>
     </div>
   );
@@ -124,29 +153,24 @@ function ArticleView({ item }: { item: LibraryItem }) {
   const { progress, setArticleDone } = useApp();
   const doneAt = progress.posts[String(item.id)];
   return (
-    <div className="push read">
+    <div className="push read light">
       <TopBar item={item} />
-      <article style={{ padding: "0 16px 48px" }}>
-        <section className="panel" style={{ padding: 18, marginTop: 14 }}>
-          <h1 className="t-h1" style={{ marginBottom: 14, overflowWrap: "anywhere" }}>{item.title}</h1>
-          <Prose text={item.body} />
-        </section>
-
-        <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
-          {doneAt ? (
-            <div className="panel" style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
-              <span className="node" data-s="completed"><IconCheck size={12} /></span>
-              <span style={{ flex: 1 }}>
-                <span style={{ display: "block", fontWeight: 600 }}>Прочитано</span>
-                <span className="t-meta">{formatDate(doneAt, true)}</span>
-              </span>
-              <button className="t-meta" onClick={() => setArticleDone(item, false)}>Отменить</button>
-            </div>
-          ) : (
-            <button className="btn btn-inverse btn-block" onClick={() => setArticleDone(item, true)}>Отметить прочитанным</button>
-          )}
-          <DiscussButton />
-        </div>
+      <Hero over={topicTitle(item.topic)} title={item.title} />
+      <article className="sheet-body">
+        <section className="panel lead"><Prose text={item.body} skip={item.title} /></section>
+        {doneAt ? (
+          <div className="panel" style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
+            <span className="node" data-s="completed"><IconCheck size={12} /></span>
+            <span style={{ flex: 1 }}>
+              <span style={{ display: "block", fontWeight: 600 }}>Прочитано</span>
+              <span className="t-meta">{formatDate(doneAt, true)}</span>
+            </span>
+            <button className="t-meta" onClick={() => setArticleDone(item, false)}>Отменить</button>
+          </div>
+        ) : (
+          <button className="btn btn-primary btn-block" onClick={() => setArticleDone(item, true)}>Отметить прочитанным</button>
+        )}
+        <DiscussButton />
       </article>
     </div>
   );
