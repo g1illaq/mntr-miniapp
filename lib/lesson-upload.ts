@@ -87,6 +87,7 @@ export function fitsUpload(file: File) {
   return file.size > 0 && (file.size <= SINGLE_BYTES || canSplit(uploadType(file), file.size));
 }
 
+const BIG = "mntr_big_uploads";
 // Read one part at a time. A reselected file must match every part, not just its name and size.
 export async function uploadLesson(file: File, signal: AbortSignal, report: (label: string, percent: number) => void) {
   const size = file.size;
@@ -105,8 +106,12 @@ export async function uploadLesson(file: File, signal: AbortSignal, report: (lab
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", sums)), (b) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
-  const inspect = () => adminRetry<{ path: string; done: number[] }>("lesson.parts", { size, hash }, signal);
-  const { path, done } = await inspect();
+  // session: незаконченная загрузка в Timeweb. Помним её, чтобы продолжить после закрытия страницы
+  const about = { size, hash, name: file.name, type: uploadType(file) }, key = hash + "-" + size;
+  const sessions = () => storageGet<Record<string, string>>(BIG, {});
+  const inspect = () => adminRetry<{ path: string; done: number[]; session?: string }>("lesson.parts", { ...about, session: sessions()[key] }, signal);
+  const { path, done, session } = await inspect();
+  if (session) storageSet(BIG, { ...sessions(), [key]: session });
   const complete = new Set(done);
   let uploaded = done.reduce((sum, i) => sum + partSize(size, i), 0);
   progress(uploaded);
@@ -115,7 +120,7 @@ export async function uploadLesson(file: File, signal: AbortSignal, report: (lab
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
       try {
-        const { url } = await adminRetry<{ url: string }>("lesson.parts", { size, hash, index }, signal);
+        const { url } = await adminRetry<{ url: string }>("lesson.parts", { ...about, session, index }, signal);
         await put(url, part(index), signal, (sent) => progress(uploaded + sent));
         break;
       } catch (e) {
@@ -128,6 +133,10 @@ export async function uploadLesson(file: File, signal: AbortSignal, report: (lab
     }
     uploaded += partSize(size, index);
     progress(uploaded);
+  }
+  if (session !== undefined) {
+    await adminRetry("lesson.finish", { path, size, session }, signal);
+    storageSet(BIG, Object.fromEntries(Object.entries(sessions()).filter(([k]) => k !== key)));
   }
   return path;
 }

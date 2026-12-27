@@ -3,6 +3,7 @@ import { playParts } from "@/lib/part-stream";
 import { getServiceClient } from "@/lib/supabase";
 import { readTask } from "@/lib/homework-store";
 import { isPlayable } from "@/lib/library";
+import { isS3, viewUrl } from "@/lib/media-s3";
 import { fileKind } from "@/lib/homework";
 import { LINK_TTL, mediaAllowed } from "@/lib/video";
 
@@ -31,9 +32,11 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     if (splitSize(file.path)) return playParts(req, file.path, "application/pdf");
     const inline = /\.pdf$/i.test(file.name) || fileKind(file.name) !== "file";
     const seconds = ["video", "audio"].includes(fileKind(file.name)) ? LINK_TTL : 300; // длинную запись смотрят с паузами
+    if (isS3(file.path)) return new Response(null,{status:302, headers:{Location:await viewUrl(file.path, LINK_TTL, inline ? undefined : file.name),"Cache-Control":"private, no-store"}});
     const {data} = await db.storage.from("lessons").createSignedUrl(file.path, seconds, inline ? {} : {download:file.name});
     return data ? new Response(null,{status:302, headers:{Location:data.signedUrl,"Cache-Control":"private, no-store"}}) : new Response(null,{status:503});
   }
+  if (isS3(lesson?.storage_path)) return new Response(null, { status: 302, headers: { Location: await viewUrl(lesson.storage_path, LINK_TTL), "Cache-Control": "private, no-store" } });
   if (lesson?.storage_path && splitSize(lesson.storage_path)) return playParts(req, lesson.storage_path, lesson.mime_type);
   if (!lesson?.file_id) return new Response("Урок не найден", { status: 404 });
 

@@ -8,6 +8,7 @@ import { useApp } from "./ctx";
 import { Ico } from "./dawn";
 import { Mark } from "./Ring";
 import { Hidden } from "./Admin";
+import { MoveFiles } from "./MoveFiles";
 import { MemberStats } from "./Stats";
 import { Chips, GoalsPage, Head, isQuiet, Meter, number, PanelIco, PeoplePage, QuestionsPage, RankingPage, Seen, SprintPage, Table, Tiles, TipsPage, Who, type PageIcon, type PeopleFilter } from "./PanelPages";
 import { EventsAdmin } from "./EventsAdmin";
@@ -500,7 +501,7 @@ export function Workspace({ member, account }: { member?: number; account: React
               {failed ? <button onClick={load}>Не удалось загрузить сводку. Повторить</button> : "Загружаем сводку…"}
             </section>
           ) : page === "overview" && data ? (
-            <Summary data={data} events={events} questions={asked} go={go} select={select} />
+            <><MoveFiles /><Summary data={data} events={events} questions={asked} go={go} select={select} /></>
           ) : page === "courses" || page === "library" ? (
             <>
               <div className="mn-line">

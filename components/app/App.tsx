@@ -27,6 +27,7 @@ import { Survey, Welcome } from "./Survey";
 import { Library } from "./Library";
 import { PathScreen } from "./Path";
 import { ItemView } from "./ItemView";
+import { FileView } from "./FileView";
 import { LessonView, pendingLesson } from "./LessonView";
 import { NotesView } from "./NotesView";
 import { Gate } from "./Gate";
@@ -241,7 +242,9 @@ export default function App() {
     return <div className="app"><Backdrop {...monthScene(month.id, 0)} /><main className={m("view bare")}><p className={m("center")}>Загружаем…</p></main></div>;
   }
 
-  const top = stack[stack.length - 1];
+  // Файл открывается поверх урока, сам урок под ним остаётся на месте
+  const last = stack[stack.length - 1], file = last?.type === "file" ? last : null;
+  const top = file ? stack[stack.length - 2] : last;
 
   const deep = top && ["item", "lesson", "notes", "admin", "goal"].includes(top.type); // на этих экранах навигация не нужна
   const scene: Scene =
@@ -293,6 +296,7 @@ export default function App() {
             {top?.type === "item" && <ItemView key={`i${top.id}`} id={top.id} />}
             {top?.type === "lesson" && <LessonView key={`l${top.key}`} id={top.id} lessonKey={top.key} />}
             {top?.type === "notes" && <NotesView />}
+            {file && <FileView key={file.src} src={file.src} name={file.name} kind={file.kind} />}
             {!deep && <TabBar />}
           </>
         )}

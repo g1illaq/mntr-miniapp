@@ -5,6 +5,8 @@ import { isPlayable, MAX_BOT_BYTES, UPLOADED } from "@/lib/library";
 import { getServiceClient } from "@/lib/supabase";
 import { canSplit, countParts, partName, partsRoot, SINGLE_BYTES, splitSize } from "@/lib/parts";
 import { storedParts } from "@/lib/part-storage";
+import { bigKey, finishBig, isS3, newKey, openBig, partUrl, putUrl, s3Ready, s3Remove, s3Size } from "@/lib/media-s3";
+import { copyPart, leftToMove, relink } from "@/lib/media-move";
 import { embedOf } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
@@ -39,6 +41,7 @@ export async function GET(req: Request) {
   return NextResponse.json({ lessons: (lessons.data || []).map((l) => ({ id: l.id, title: l.title || "Урок", item: home.get(l.post_message_id) || "" })), hidden: (hidden.data || []).map((p) => ({ id: p.id, title: p.title_own || (p.caption || "").split("\n")[0].slice(0, 80) })), big: big.count || 0 });
 }
 
+export const maxDuration = 60; // копирование куска в 32 МБ между хранилищами
 export async function POST(req: Request) {
   const user = requireAdmin(req);
   if (user instanceof NextResponse) return user;
@@ -72,32 +75,54 @@ export async function POST(req: Request) {
     case "lesson.parts": {
       const root = partsRoot(text(b.hash, 65), Number(b.size));
       if (!root) return fail("size", 413);
+      const n = Number(b.index);
+      if (b.index !== undefined && (!Number.isInteger(n) || n < 0 || n >= countParts(Number(b.size)))) return fail("fields", 400);
+      if (s3Ready()) {
+        const key = bigKey(text(b.hash, 65), Number(b.size), text(b.name, 200)), session = text(b.session, 1000);
+        try {
+          if (b.index === undefined) return NextResponse.json({ path: key, ...(await openBig(key, Number(b.size), text(b.type, 80) || "video/mp4", session)) });
+          return session ? NextResponse.json({ url: await partUrl(key, session, n) }) : fail("fields", 400);
+        } catch (e) { console.error("lesson.parts", e); return fail("storage", 503); }
+      }
       if (b.index === undefined) {
         try { return NextResponse.json({ path: root, done: await storedParts(root) }); }
         catch { return fail("storage", 503); }
       }
-      const n = Number(b.index);
-      if (!Number.isInteger(n) || n < 0 || n >= countParts(Number(b.size))) return fail("fields", 400);
       const { data, error } = await db.storage.from("lessons").createSignedUploadUrl(root + "/" + partName(n));
       return error ? dbFail("lesson.parts", error) : NextResponse.json({ url: data.signedUrl });
+    }
+    // Все части загружены: хранилище собирает их в один файл
+    case "lesson.finish": {
+      const path = text(b.path, 150);
+      if (!isS3(path)) return fail("fields", 400);
+      try { return (await finishBig(path, Number(b.size), text(b.session, 1000))) ? NextResponse.json({ ok: true }) : fail("incomplete", 409); }
+      catch (e) { console.error("lesson.finish", e); return fail("storage", 503); }
     }
     case "lesson.upload": {
       const size = Number(b.size);
       if (!(size > 0)) return fail("fields", 400);
       if (size > SINGLE_BYTES) return fail("size", 413);
+      if (s3Ready()) {
+        const path = newKey(text(b.name, 200));
+        return NextResponse.json({ path, url: await putUrl(path) });
+      }
       const ext = text(b.name, 200).match(/\.([a-z0-9]{1,5})$/i)?.[1].toLowerCase() || "bin";
       const { data, error } = await db.storage.from("lessons").createSignedUploadUrl(`${crypto.randomUUID()}.${ext}`);
       return error ? dbFail("lesson.upload", error) : NextResponse.json({ path: data.path, url: data.signedUrl });
     }
     // Дошёл ли файл целиком: ответ хранилища мог потеряться по дороге
     case "lesson.arrived": {
-      const path = text(b.path, 100);
+      const path = text(b.path, 150);
+      if (isS3(path)) {
+        try { return NextResponse.json({ ok: (await s3Size(path)) === Number(b.size) }); }
+        catch (e) { console.error("lesson.arrived", e); return fail("storage", 503); }
+      }
       if (!/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
       const { data } = await db.storage.from("lessons").info(path);
       return NextResponse.json({ ok: !!data && Number(data.size ?? data.metadata?.size) === Number(b.size) });
     }
     case "lesson.save": {
-      const url = text(b.url, 1500), embed = url ? embedOf(url) : null, path = text(b.path, 100);
+      const url = text(b.url, 1500), embed = url ? embedOf(url) : null, path = text(b.path, 150);
       if (url && !embed) return fail("link", 400);
       const size = splitSize(path);
       if (size) {
@@ -106,7 +131,12 @@ export async function POST(req: Request) {
           if ((await storedParts(path)).length !== countParts(size)) return fail("incomplete", 409);
         } catch { return fail("storage", 503); }
       }
-      if (!size && !embed && !/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
+      if (!embed && isS3(path)) {
+        const bytes = Number(b.size);
+        if (bytes > SINGLE_BYTES && !canSplit(text(b.type, 80), bytes)) return fail("fields", 400);
+        try { if (!(bytes > 0) || (await s3Size(path)) !== bytes) return fail("incomplete", 409); }
+        catch (e) { console.error("lesson.save", e); return fail("storage", 503); }
+      } else if (!size && !embed && !/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
       const type = text(b.type, 80), own = details(b);
       const source = {
         file_size: embed ? null : Number(b.size) || null,
@@ -119,7 +149,10 @@ export async function POST(req: Request) {
         const first = old && !isPlayable(old) ? { published_at: new Date().toISOString() } : {}; // урок ждал видео и вышел сейчас
         const { error } = await db.from("lessons").update({ ...source, ...own, ...first }).eq("id", Number(b.id));
         if (error) return dbFail("lesson.save", error);
-        if (old?.storage_path && !splitSize(old.storage_path) && old.storage_path !== source.storage_path) await db.storage.from("lessons").remove([old.storage_path]);
+        // Большие файлы не трогаем: тот же файл может стоять и в другом уроке
+        if (isS3(old.storage_path)) {
+          if (!old.storage_path.startsWith("tw/big/") && old.storage_path !== source.storage_path) await s3Remove(old.storage_path).catch((e) => console.error("remove", e));
+        } else if (old?.storage_path && !splitSize(old.storage_path) && old.storage_path !== source.storage_path) await db.storage.from("lessons").remove([old.storage_path]);
         return NextResponse.json({ ok: true });
       }
       if (!Number(b.post) || !(Number(b.position) > 0)) return fail("fields", 400);
@@ -151,6 +184,17 @@ export async function POST(req: Request) {
       const { error } = await db.from("lessons").update(patch).eq("id", Number(b.id));
       return error ? dbFail("lesson.update", error) : NextResponse.json({ ok: true });
     }
+    // Переезд в Timeweb: что осталось, копирование по частям, замена адреса в уроках
+    case "storage.left":
+    case "storage.copy":
+    case "storage.relink":
+      if (!s3Ready()) return NextResponse.json({ ready: false, left: [] });
+      try {
+        if (b.action === "storage.left") return NextResponse.json({ ready: true, left: await leftToMove(new URL(req.url).origin) });
+        const from = text(b.from, 150);
+        if (b.action === "storage.copy") return NextResponse.json(await copyPart(from, Number(b.index) || 0, text(b.session, 1000)));
+        return (await relink(from)) ? NextResponse.json({ ok: true }) : fail("incomplete", 409);
+      } catch (e) { console.error(b.action, e); return fail("storage", 503); }
   }
   return fail("action", 400);
 }

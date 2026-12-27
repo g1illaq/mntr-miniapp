@@ -45,7 +45,7 @@ const mock = async (path, opts) => {
     body.index == null ? { path: root, done: await storedParts(root) } : { url: String(body.index) },
   );
 };
-const { uploadLesson, fitsUpload } = unit("lesson-upload", { "./parts": parts, "./client": { api: mock } });
+const { uploadLesson, fitsUpload } = unit("lesson-upload", { "./parts": parts, "./client": { api: mock, storageGet: (_, d) => d, storageSet() {} } });
 global.XMLHttpRequest = class {
   upload = {};
   open(method, url) {
@@ -92,6 +92,7 @@ const file = {
     "./parts": parts,
     "./homework": hw,
     "./part-storage": { storedParts },
+    "./media-s3": { isS3: (p) => p.startsWith("tw/"), s3Size: async () => 3000 },
     "./supabase": { getServiceClient: () => ({ storage: { from: () => bucket } }) },
   });
   const task = {
@@ -109,6 +110,10 @@ const file = {
   assert.equal(await tasks.checkedTask({ ...task, files: Array(21).fill(task.files[0]) }), null);
   assert.deepEqual(await tasks.checkedTask({ ...task, order: ["l12", "f1", "f0"] }), { ...task, order: ["l12", "f1", "f0"] });
   assert.equal(await tasks.checkedTask({ ...task, order: ["../x"] }), null);
+  const cloud = { text: "", files: [{ name: "Слайд.jpg", path: "tw/12345678-1234-1234-1234-123456789012.jpg", size: 3000 }] };
+  assert.deepEqual(await tasks.checkedTask(cloud), cloud);
+  assert.equal(await tasks.checkedTask({ text: "", files: [{ ...cloud.files[0], size: 3001 }] }), null);
+  assert.equal(await tasks.checkedTask({ text: "", files: [{ ...cloud.files[0], name: "Слайд.pdf" }] }), null);
   assert.deepEqual(hw.inTaskOrder([{ id: "l1" }, { id: "l2" }, { id: "f0" }], ["f0", "l1"]).map((x) => x.id), ["f0", "l1", "l2"]);
   await tasks.writeTask(5, task);
   assert.deepEqual(await tasks.readTask(5), task);

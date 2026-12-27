@@ -3,7 +3,9 @@ import { requireAdmin, requireMember, fail } from "@/lib/community-server";
 import { EDITOR_IDS } from "@/lib/auth";
 import { getServiceClient } from "@/lib/supabase";
 import { readTask, checkedTask, writeTask, countTasks } from "@/lib/homework-store";
-import { mediaLink } from "@/lib/video";
+import { LINK_TTL, mediaLink } from "@/lib/video";
+import { isS3, viewUrl } from "@/lib/media-s3";
+import { fileKind } from "@/lib/homework";
 import { isPlayable } from "@/lib/library";
 
 export const dynamic = "force-dynamic";
@@ -44,12 +46,13 @@ async function handle(req: Request) {
       return NextResponse.json({ ok: true });
     }
     const task = await readTask(id);
-    const files = task.files.map(({ name, size, path }) => ({
+    const files = await Promise.all(task.files.map(async ({ name, size, path }) => ({
       name,
       size,
       ...(editor ? { path } : {}),
-      url: mediaLink(id, path),
-    }));
+      // Из Timeweb файл идёт прямо в приложение, без пересадки через наш сервер
+      url: isS3(path) ? await viewUrl(path, LINK_TTL, /\.pdf$/i.test(name) || fileKind(name) !== "file" ? undefined : name) : mediaLink(id, path),
+    })));
     return NextResponse.json({ text: task.text, files, order: task.order }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return fail("storage", 503);

@@ -15,7 +15,8 @@ export type Route =
   | { type: "topic"; key: Topic; chat?: boolean }
   | { type: "bonus"; key: string }
   | { type: "admin"; post?: number; topic?: Topic; chat?: boolean; member?: number }
-  | { type: "person"; id: number };
+  | { type: "person"; id: number }
+  | { type: "file"; src: string; name: string; kind: "pdf" | "image" };
 export interface LibraryFilter { kind: string; status: string; query: string }
 
 export interface AppCtx {

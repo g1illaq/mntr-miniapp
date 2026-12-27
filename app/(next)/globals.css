@@ -248,3 +248,18 @@ textarea.note::placeholder { color: #c3d2f5; }
 .task-file > b { font-size:13px; color:#aaccff; }
 .read .task-file:first-of-type { margin-top:14px; }
 .read .task-file:last-child { padding-bottom:0; }
+
+/* Файл поверх урока: PDF и картинки */
+.file-view { z-index: 60; overflow: hidden; display: flex; flex-direction: column; background: #0b1430; }
+.file-view .topbar { flex: none; gap: 12px; }
+.file-name { flex: 1; min-width: 0; text-align: center; line-height: 1.3; }
+.file-name b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-name small { font-size: 13px; font-weight: 600; color: #BEEBFE; }
+.file-zoom { display: flex; gap: 6px; }
+.file-zoom button { font-size: 22px; line-height: 1; }
+.file-zoom button:disabled { opacity: .35; }
+.file-box { position: relative; flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; }
+.file-box img { display: block; width: 100%; background: #fff; }
+.file-page { width: 100%; margin-bottom: 8px; background: #fff; overflow: hidden; }
+.file-page canvas { display: block; width: 100%; height: 100%; }
+.file-note { padding: 40px 24px; text-align: center; display: grid; gap: 16px; justify-items: center; }

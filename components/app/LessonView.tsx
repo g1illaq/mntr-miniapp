@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { canPass, formatDate, formatDuration, lessonShare, NOTE_MIN, points, seenOf, XP } from "@/lib/gamification";
 import { covered, embedAt, firstGap, joinRanges, splitChapters, WATCH_ENOUGH, type Range } from "@/lib/watch";
 import { humanDate } from "@/lib/community";
-import { api, openLink } from "@/lib/client";
+import { api } from "@/lib/client";
+import { useOpenFile } from "./FileView";
 import type { Lesson } from "@/lib/types";
 import { BOOK, lessonCount, lessonName, noPoints, splitsHomework } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
@@ -27,6 +28,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const lesson = item?.lessons.find((l) => l.key === lessonKey);
   const state = lesson ? progress.lessons[lesson.key] : undefined;
 
+  const open = useOpenFile();
   const video = useRef<HTMLVideoElement>(null);
   const screen = useRef<HTMLDivElement>(null);
   const lastSync = useRef(0);
@@ -169,7 +171,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
         )}
 
         {problem && lesson.playable && isVideo && <button className="btn btn-ghost btn-block" style={{ marginTop: 12 }} onClick={() => setTry(tries + 1)}>Попробовать ещё раз</button>}
-        {!isVideo && source?.src && <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={() => openLink(new URL(source.src!, location.origin).href)}><IconFile size={20} /> Открыть файл</button>}
+        {!isVideo && source?.src && <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={() => open(source.src!, lesson.title, lesson.media === "image" ? "image" : "pdf")}><IconFile size={20} /> Открыть файл</button>}
 
         {inApp && (
           <div className="segmented" style={{ marginTop: 12 }} role="group" aria-label="Скорость">

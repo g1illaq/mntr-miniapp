@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
-import { api, openLink } from "@/lib/client";
+import { api } from "@/lib/client";
+import { useOpenFile } from "./FileView";
 import { type VisibleTask, type Task, MAX_FILES, formats, validFile, displaySize, fileKind, inTaskOrder } from "@/lib/homework";
 import { isExtra, partsText } from "@/lib/lesson-parts";
 import type { Lesson } from "@/lib/types";
@@ -37,6 +38,7 @@ export function useTask(id?: number | null) {
 }
 
 export function Homework({ id }: { id: number }) {
+  const open = useOpenFile();
   const { result, failed, again } = useTask(id);
   if (failed)
     return (
@@ -54,7 +56,7 @@ export function Homework({ id }: { id: number }) {
         </div>
       )}
       {result.files.map((file, i) => (
-        <button key={i} className="task-file" onClick={() => openLink(new URL(file.url, location.origin).href)}>
+        <button key={i} className="task-file" onClick={() => open(file.url, file.name)}>
           <IconFile size={22} />
           <span>
             {file.name}

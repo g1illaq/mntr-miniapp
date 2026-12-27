@@ -1,6 +1,7 @@
 import { getServiceClient } from "./supabase";
 import { type Task, type TaskSize, type Resource, validFile, MAX_FILES } from "./homework";
 import { countParts, splitSize, SINGLE_BYTES } from "./parts";
+import { isS3, s3Size } from "./media-s3";
 import { storedParts } from "./part-storage";
 
 const bucket = () => getServiceClient().storage.from("lessons");
@@ -17,10 +18,14 @@ export async function readTask(id: number): Promise<Task> {
 }
 
 // Сколько файлов добавлено к каждому уроку: для списка уроков в админке
-export async function countTasks(): Promise<Record<number, TaskSize>> {
+export async function taskIds(): Promise<number[]> {
   const { data, error } = await bucket().list("homework-v1", { limit: 1000 });
   if (error) throw error;
-  const ids = (data || []).map((f) => parseInt(f.name)).filter((id) => id > 0);
+  return (data || []).map((f) => parseInt(f.name)).filter((id) => id > 0);
+}
+
+export async function countTasks(): Promise<Record<number, TaskSize>> {
+  const ids = await taskIds();
   return Object.fromEntries(
     await Promise.all(ids.map(async (id) => {
       const task = await readTask(id);
@@ -46,7 +51,9 @@ export async function checkedTask(value: unknown): Promise<Task | null> {
     if (!file || !validFile(file) || typeof file.path !== "string") return null;
     const { name, path, size } = file;
     const split = splitSize(path);
-    if (split) {
+    if (isS3(path)) {
+      if (!name.toLowerCase().endsWith(path.slice(path.lastIndexOf("."))) || (await s3Size(path)) !== size) return null;
+    } else if (split) {
       if (
         split !== size ||
         !name.toLowerCase().endsWith(".pdf") ||

@@ -5,15 +5,15 @@ import type { Lesson } from "@/lib/types";
 import { displaySize, fileKind, inTaskOrder, type VisibleTask } from "@/lib/homework";
 import { isExtra, isSheet, partName, partsText } from "@/lib/lesson-parts";
 import { formatDuration } from "@/lib/gamification";
-import { api, openLink } from "@/lib/client";
+import { api } from "@/lib/client";
+import { useOpenFile } from "./FileView";
 import { Homework, useTask } from "./Homework";
 import { Prose } from "./Prose";
 import { IconFile } from "./icons";
 
-const full = (src: string) => openLink(new URL(src, location.origin).href);
-
 // Один файл внутри урока: лист показываем картинкой, чтение видео или аудио
 function Part({ part, title, plain }: { part: Lesson; title?: string; plain?: boolean }) {
+  const open = useOpenFile();
   const [media, setMedia] = useState<{ src?: string; embed?: string }>({});
   const [failed, setFailed] = useState(false), [tries, setTry] = useState(0);
   const id = part.playable ? part.lessonId : null;
@@ -38,33 +38,33 @@ function Part({ part, title, plain }: { part: Lesson; title?: string; plain?: bo
         : embed ? <iframe src={embed} title={name} allow="encrypted-media; fullscreen; picture-in-picture" allowFullScreen />
         : !src ? <p className="t-meta" role="status">Загружаем…</p>
         : part.media === "image" ? (
-          <button onClick={() => full(src)} aria-label={`${name}: открыть крупно`}>
+          <button onClick={() => open(src, name, "image")} aria-label={`${name}: открыть крупно`}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={src} alt={name} onError={broken} />
           </button>
         )
         : part.media === "audio" ? <audio src={src} controls preload="none" />
         : part.kind === "video" ? <video src={src} poster={part.thumb || undefined} controls playsInline preload="metadata" onError={broken} />
-        : <button className="btn btn-ghost btn-sm btn-block" onClick={() => full(src)}><IconFile size={18} /> Открыть файл</button>}
+        : <button className="btn btn-ghost btn-sm btn-block" onClick={() => open(src, name, "pdf")}><IconFile size={18} /> Открыть файл</button>}
     </div>
   );
 }
 
 // Вложение из админки: фото, видео и аудио открываются прямо в уроке
 function Attachment({ file, title }: { file: VisibleTask["files"][number]; title: string }) {
-  const kind = fileKind(file.name);
+  const kind = fileKind(file.name), open = useOpenFile();
   return (
     <div className="part">
       <h3>{title}</h3>
       {kind === "image" ? (
-        <button onClick={() => full(file.url)} aria-label={`${title}: открыть крупно`}>
+        <button onClick={() => open(file.url, title, "image")} aria-label={`${title}: открыть крупно`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={file.url} alt={title} loading="lazy" />
         </button>
       )
         : kind === "video" ? <video src={file.url} controls playsInline preload="metadata" />
         : kind === "audio" ? <audio src={file.url} controls preload="none" />
-        : <button className="btn btn-ghost btn-sm btn-block" onClick={() => full(file.url)}><IconFile size={18} /> Открыть файл, {displaySize(file.size)}</button>}
+        : <button className="btn btn-ghost btn-sm btn-block" onClick={() => open(file.url, file.name)}><IconFile size={18} /> Открыть файл, {displaySize(file.size)}</button>}
     </div>
   );
 }
