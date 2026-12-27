@@ -30,7 +30,7 @@ export interface LibraryItem {
   subtitle: string;
   body: string;
   tags: string[];
-  topic: string | null;    // одна из девяти тем
+  topic: string | null;    // ключ темы из TOPICS
   fromChat: boolean;       // лежит в теме в блоке «Материалы из чата»
   publishedAt: string;
   tgLink: string | null;

@@ -10,6 +10,9 @@ export const splitsHomework = (messageId: number) => messageId === TAJWID;
 // Пока в этом курсе нет баллов: уроки только отмечают пройденными. Чтобы вернуть баллы, уберите курс отсюда
 export const noPoints = (messageId: number) => messageId === TAJWID;
 
+// Маркетинг и Фундамент: домашнего задания нет, внутри урока видео и PDF
+export const materialsOnly = (topic: string | null) => topic === "marketing" || topic === "foundation";
+
 export const BOOK = "Учебник";
 const PART = /^(домаш|чтение|прочитать|иллюстрац|на этой странице|видео к материалу|сура\s|голосовое|основн)/i;
 const EXTRA = /^(иллюстрац|видео к материалу|голосовое|основн)/i;

@@ -70,10 +70,10 @@ function Attachment({ file, title }: { file: VisibleTask["files"][number]; title
 }
 
 // Задание одним разделом: сначала текст, потом листы и файлы подряд
-function Task({ tasks, taskId }: { tasks: Lesson[]; taskId?: number | null }) {
+function Task({ tasks, taskId, materials }: { tasks: Lesson[]; taskId?: number | null; materials?: boolean }) {
   const { result, failed, again } = useTask(taskId);
-  if (taskId && !result && !failed) return tasks.length ? <section className="panel" style={{ padding: 18, marginTop: 14 }}><p className="t-meta" role="status">Загружаем задание…</p></section> : null;
-  const files = result?.files ?? [], text = result?.order ? result.text : result?.text || partsText(tasks);
+  if (taskId && !result && !failed) return tasks.length ? <section className="panel" style={{ padding: 18, marginTop: 14 }}><p className="t-meta" role="status">{materials ? "Загружаем материалы…" : "Загружаем задание…"}</p></section> : null;
+  const files = result?.files ?? [], text = result?.order || materials ? result?.text : result?.text || partsText(tasks);
   const list = inTaskOrder<{ id: string; part?: Lesson; file?: VisibleTask["files"][number] }>(
     [...tasks.map((part) => ({ id: "l" + part.lessonId, part })), ...files.map((file, i) => ({ id: "f" + i, file }))], result?.order);
   if (!text && !list.length && !failed) return null;
@@ -81,18 +81,19 @@ function Task({ tasks, taskId }: { tasks: Lesson[]; taskId?: number | null }) {
   const sheet = (x: (typeof list)[number]) => (sheets.includes(x) ? `Лист ${sheets.indexOf(x) + 1}` : undefined);
   return (
     <section className="panel" style={{ padding: 18, marginTop: 14 }}>
-      <h2 className="t-h2">Домашнее задание</h2>
+      <h2 className="t-h2">{materials ? "Материалы к уроку" : "Домашнее задание"}</h2>
       {text && <div style={{ marginTop: 10 }}><Prose text={text} /></div>}
       {list.map((x) => x.part
-        ? <Part key={x.id} part={x.part} title={sheet(x)} plain />
+        ? <Part key={x.id} part={x.part} title={sheet(x)} plain={!materials} />
         : <Attachment key={x.id} file={x.file!} title={sheet(x) ?? x.file!.name.replace(/\.\w+$/, "")} />)}
-      {failed && <button className="btn btn-ghost btn-block" style={{ marginTop: 14 }} onClick={again}>Повторить загрузку задания</button>}
+      {failed && <button className="btn btn-ghost btn-block" style={{ marginTop: 14 }} onClick={again}>{materials ? "Повторить загрузку материалов" : "Повторить загрузку задания"}</button>}
     </section>
   );
 }
 
-// slides: курс, где задание показываем листами. В остальных вложения остаются списком файлов
-export function LessonParts({ list, taskId, slides }: { list: Lesson[]; taskId?: number | null; slides: boolean }) {
+// slides: курс, где задание показываем листами. materials: вместо задания материалы к уроку. В остальных вложения остаются списком файлов
+export function LessonParts({ list, taskId, slides, materials }: { list: Lesson[]; taskId?: number | null; slides: boolean; materials: boolean }) {
+  if (materials) return <Task key={taskId} tasks={list} taskId={taskId} materials />;
   if (!slides) return taskId ? <Homework key={taskId} id={taskId} /> : null;
   const extras = list.filter(isExtra);
   return (

@@ -60,6 +60,13 @@ const ART: Record<Topic, ReactNode> = {
       <path strokeOpacity={0.5} d="M4 62H146" /><path strokeWidth={2.4} d="M45 62V46C45 32 62 29 75 18c13 11 30 14 30 28v16" /><path d="M67 62V51a8 8 0 0116 0v11" /><path strokeOpacity={0.7} d="M26 62V32l5-7 5 7v30M114 62V32l5-7 5 7v30" /><path d="M77 2a6.5 6.5 0 103 11 7.5 7.5 0 01-3-11z" fill="#fff" stroke="none" />
     </svg>
   ),
+  // Спираль ДНК
+  biohacking: (
+    <svg width="100%" height="64" viewBox="0 0 150 64" {...LINE}>
+      <path strokeOpacity={0.5} d="M17 20V44M29 13V51M41 20V44M65 20V44M77 13V51M89 20V44M113 20V44M125 13V51M137 20V44" />
+      <path strokeWidth={2.6} d="M5 32C17 4 41 4 53 32S89 60 101 32 137 4 149 32" /><path strokeOpacity={0.7} strokeWidth={2.6} d="M5 32C17 60 41 60 53 32S89 4 101 32 137 60 149 32" />
+    </svg>
+  ),
 };
 
 // Пара строк «О чём курс» на экране темы
@@ -73,6 +80,7 @@ const ABOUT: Record<Topic, string> = {
   learning: "Как читать, говорить и запоминать лучше. Здесь же библиотека книг комьюнити.",
   marketing: "Профессии и навыки, на которых зарабатывают онлайн: реклама, продажи, маркетплейсы, монтаж.",
   values: "Коран, правильное чтение и внутренняя опора: уроки таджвида с нуля и полезные материалы о религии.",
+  biohacking: "Как поддерживать тело и голову в форме: анализы, питание, сон, восстановление и полезные привычки.",
 };
 export const topicArt = (key: Topic) => ART[key];
 export const topicAbout = (key: Topic) => ABOUT[key];

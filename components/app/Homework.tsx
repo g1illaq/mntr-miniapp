@@ -97,15 +97,17 @@ function Thumb({ entry: { image, local, url, part } }: { entry: Entry }) {
 /*
   parts: файлы урока, которые лежат в программе отдельными строками. Здесь они в одном списке с вложениями.
   open: раздел открыт сразу, без кнопки «Добавить»
+  materials: домашнего задания в курсе нет, прикрепляют только PDF и видео
 */
-export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = false) {
+const MATERIALS = ".pdf,.mp4,.mov";
+export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = false, materials = false) {
   const { result, failed, again } = useTask(id);
   const [draft, change] = useState<Draft | null>(null);
   const [warning, warn] = useState("");
   const sent = useRef(new WeakMap<File, string>()), count = useRef(0);
   const [folded, fold] = useState(!open);
   const saved: Draft = {
-    text: result?.order ? result.text : result?.text || partsText(parts),
+    text: result?.order || materials ? result?.text ?? "" : result?.text || partsText(parts),
     removed: [],
     list: inTaskOrder(
       [
@@ -123,6 +125,8 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = f
     const files = Array.from(picked || []).sort((a, b) => a.name.localeCompare(b.name, "ru", { numeric: true }));
     if (!files.length) return;
     if (own + files.length > MAX_FILES) return warn("Можно прикрепить до " + MAX_FILES + " файлов.");
+    const other = materials && files.find((f) => !/\.(pdf|mp4|mov)$/i.test(f.name));
+    if (other) return warn("Сюда можно добавить только PDF и видео. Файл «" + other.name + "» не подходит.");
     const invalid = files.find((f) => !validFile(f));
     if (invalid)
       return warn("Проверьте размер и формат файла «" + invalid.name + "». PDF до 512 МБ, остальные файлы до 50 МБ.");
@@ -147,8 +151,8 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = f
     change({ ...current, list });
   };
   const remove = () => {
-    if ((current.text.trim() || current.list.length) && !confirm("Удалить всё домашнее задание из этого урока? Это произойдёт после сохранения.")) return;
-    const task = current.list.filter((x) => !x.part || !isExtra(x.part)); // иллюстрации к уроку остаются
+    if ((current.text.trim() || current.list.length) && !confirm(`Удалить ${materials ? "все материалы" : "всё домашнее задание"} из этого урока? Это произойдёт после сохранения.`)) return;
+    const task = current.list.filter((x) => materials || !x.part || !isExtra(x.part)); // иллюстрации к уроку остаются
     change({ text: "", list: current.list.filter((x) => !task.includes(x)), removed: [...current.removed, ...task.flatMap((x) => x.part?.lessonId ?? [])] });
     fold(!open);
     warn("");
@@ -183,7 +187,7 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = f
     id && !result ? (
       failed ? (
         <button className={m("pill")} onClick={again}>
-          Повторить загрузку задания
+          {materials ? "Повторить загрузку материалов" : "Повторить загрузку задания"}
         </button>
       ) : (
         <small>Проверяем вложения…</small>
@@ -194,9 +198,9 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = f
       </button>
     ) : (
       <section className={m("panel stack")} id="homework">
-        <h2>Домашнее задание</h2>
-        <label className={m("f")}>
-          Что нужно сделать
+        <h2>{materials ? "Материалы к уроку" : "Домашнее задание"}</h2>
+        {(!materials || current.text) && <label className={m("f")}>
+          {materials ? "Пояснение к материалам" : "Что нужно сделать"}
           <textarea
             rows={4}
             maxLength={4000}
@@ -204,7 +208,7 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = f
             placeholder="Коротко, например: прочитать слова, страницы 12–13"
             onChange={(e) => change({ ...current, text: e.target.value })}
           />
-        </label>
+        </label>}
         {current.list.length > 0 && (
           <div>
             {current.list.map((f, i) => (
@@ -212,7 +216,7 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = f
                 <Thumb entry={f} />
                 <span>
                   {f.name}
-                  <small>{[f.part && isExtra(f.part) ? "Участник видит в разделе «К уроку»" : "", f.local ? "Загрузится при сохранении" : "", f.size ? displaySize(f.size) : ""].filter(Boolean).join(" · ")}</small>
+                  <small>{[!materials && f.part && isExtra(f.part) ? "Участник видит в разделе «К уроку»" : "", f.local ? "Загрузится при сохранении" : "", f.size ? displaySize(f.size) : ""].filter(Boolean).join(" · ")}</small>
                 </span>
                 <button type="button" className="task-move" disabled={!i} aria-label={"Поднять " + f.name} onClick={() => move(i, -1)}>↑</button>
                 <button type="button" className="task-move" disabled={i === current.list.length - 1} aria-label={"Опустить " + f.name} onClick={() => move(i, 1)}>↓</button>
@@ -230,13 +234,13 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = f
               if (!e.currentTarget.closest("fieldset:disabled")) add(e.dataTransfer.files);
             }}
           >
-            <b>＋ Добавить слайды или файлы</b>
-            <small>Можно выбрать сразу несколько. Фото, видео, аудио и документы до 50 МБ, PDF до 512 МБ</small>
+            <b>{materials ? "＋ Добавить PDF или видео" : "＋ Добавить слайды или файлы"}</b>
+            <small>Можно выбрать сразу несколько. {materials ? "PDF до 512 МБ, видео до 50 МБ" : "Фото, видео, аудио и документы до 50 МБ, PDF до 512 МБ"}</small>
             <input
               type="file"
               multiple
-              accept={formats}
-              aria-label="Добавить слайды или файлы"
+              accept={materials ? MATERIALS : formats}
+              aria-label={materials ? "Добавить PDF или видео" : "Добавить слайды или файлы"}
               onChange={(e) => {
                 add(e.target.files);
                 e.target.value = "";
@@ -249,10 +253,10 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], open = f
             {warning}
           </small>
         )}
-        <small>Участник увидит задание под видео в этом же порядке, когда вы сохраните урок.</small>
+        <small>Участник увидит {materials ? "материалы" : "задание"} под видео в этом же порядке, когда вы сохраните урок.</small>
         {(current.text || current.list.length > 0) && (
           <button className="mn-delete" type="button" onClick={remove}>
-            Удалить всё задание
+            {materials ? "Удалить все материалы" : "Удалить всё задание"}
           </button>
         )}
       </section>

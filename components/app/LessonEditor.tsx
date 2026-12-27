@@ -7,7 +7,7 @@ import { adminCall, adminRetry, fitsUpload, forgetFiles, setUploading, uploadLes
 import { useApp } from "./ctx";
 import { Ico, m } from "./dawn";
 import { useTaskEditor } from "./Homework";
-import { splitsHomework } from "@/lib/lesson-parts";
+import { materialsOnly, splitsHomework } from "@/lib/lesson-parts";
 import { Prose } from "./Prose";
 
 const messages: Record<string, string> = {
@@ -30,7 +30,8 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   const canAttach = !lesson?.parent && !/^домашнее задание/i.test(name);
   const parts = lesson ? item.lessons.filter((p) => p.parent === lesson.key) : [];
   const slides = splitsHomework(item.messageId); // здесь у каждого урока есть задание, раздел открыт сразу
-  const homework = useTaskEditor(canAttach ? lesson?.lessonId : null, parts, slides);
+  const materials = materialsOnly(item.topic); // только видео и PDF, без домашнего задания
+  const homework = useTaskEditor(canAttach ? lesson?.lessonId : null, parts, slides || materials, materials);
   const [savedId, setSavedId] = useState<number | null>(null);
   const { items, reload } = useApp();
   const [title, setTitle] = useState(lesson?.title || name);
@@ -117,6 +118,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   }, []);
   const choose = (f?: File) => {
     if (!f) return;
+    if (materials && !f.type.startsWith("video/") && uploadType(f) !== "application/pdf") return setError("В этом курсе можно загрузить только видео или PDF.");
     if (!fitsUpload(f)) {
       setError(messages.size);
       setFile(null);
@@ -210,7 +212,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           () => null,
         );
         if (!r?.ok) {
-          setError("Урок сохранён. Домашнее задание не сохранилось. Повторите сохранение задания.");
+          setError(materials ? "Урок сохранён. Материалы не сохранились. Повторите сохранение материалов." : "Урок сохранён. Домашнее задание не сохранилось. Повторите сохранение задания.");
           return;
         }
         forgetFiles(task.files.map((f) => f.path));
@@ -239,7 +241,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
     ["file", "Файл"],
     ["link", "Ссылка"],
   ];
-  if (!lesson?.playable) options.push(["text", "Текст"]);
+  if (!lesson?.playable && (!materials || lesson?.kind === "text")) options.push(["text", "Текст"]);
   if (!ready) options.push(["plan", "План"]);
   return (
     <div className="lesson-editor">
@@ -288,10 +290,11 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
               <small>
                 {file
                   ? (file.size / 1048576).toFixed(1) + " МБ"
-                  : "Видео до 64 ГБ · PDF до 512 МБ · другие файлы до 50 МБ"}
+                  : "Видео до 64 ГБ · PDF до 512 МБ" + (materials ? "" : " · другие файлы до 50 МБ")}
               </small>
               <input
                 type="file"
+                accept={materials ? "video/*,.mkv,.pdf" : undefined}
                 aria-label="Выбрать файл"
                 onChange={(e) => {
                   choose(e.target.files?.[0]);
@@ -338,7 +341,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             </label>
           )}
         </section>
-        {canAttach && slides && homework.editor}
+        {canAttach && (slides || materials) && homework.editor}
         <section className={m("panel stack")}>
           <label className={m("f")}>
             {mode === "text" ? "Текст урока" : isDocument ? "Описание материала" : "Что будет в уроке и таймкоды"}
@@ -358,7 +361,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             {description.length} / 8000{!isDocument && ` · Таймкодов найдено ${chapters.chapters.length}`}
           </small>
         </section>
-        {canAttach && !slides && homework.editor}
+        {canAttach && !slides && !materials && homework.editor}
         <section className={m("panel stack")}>
           <h2>Предпросмотр</h2>
           <b>{title || "Название урока"}</b>
@@ -459,7 +462,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
                 ? "Сохраняем…"
                 : busy + " " + percent + "%"
               : savedId
-                ? "Повторить сохранение задания"
+                ? materials ? "Повторить сохранение материалов" : "Повторить сохранение задания"
                 : error && (source || homework.dirty)
                   ? "Продолжить"
                   : source

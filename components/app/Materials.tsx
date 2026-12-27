@@ -33,7 +33,7 @@ export function Materials() {
       <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
         <button className={m("item")} onClick={() => push({ type: "tips" })}><span><b>Польза из чата</b><small>Находки участников. Добавьте свою</small></span><Ico n="next" size={20} /></button>
       </section>
-      <h2 className={m("sub")}>Девять тем</h2>
+      <h2 className={m("sub")}>Темы</h2>
       <div className={m("two")}>
         {TOPICS.map((t, i) => {
           const n = items.filter((x) => x.topic === t.key).length;

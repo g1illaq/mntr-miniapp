@@ -15,7 +15,7 @@ import { EventsAdmin } from "./EventsAdmin";
 import { LessonOrder } from "./LessonOrder";
 import { LessonEditor } from "./LessonEditor";
 import { pendingLesson } from "./LessonView";
-import { isExtra, lessonName, teaser } from "@/lib/lesson-parts";
+import { isExtra, lessonName, materialsOnly, teaser } from "@/lib/lesson-parts";
 import { plural } from "@/lib/gamification";
 import type { TaskSize } from "@/lib/homework";
 
@@ -38,6 +38,10 @@ const inside = (i: LibraryItem, l: Lesson, tasks: Record<number, TaskSize> | nul
   const parts = i.lessons.filter((p) => p.parent === l.key), extra = parts.filter(isExtra).length;
   const task = tasks?.[l.lessonId ?? 0], n = parts.length - extra + (task?.files ?? 0);
   const files = (k: number) => `${k} ${plural(k, "файл", "файла", "файлов")}`;
+  if (materialsOnly(i.topic)) {
+    const all = parts.length + (task?.files ?? 0);
+    return [!tasks || l.parent ? "" : all ? "Материалы к уроку: " + files(all) : l.kind === "video" ? "Материалов к уроку нет" : ""];
+  }
   return [
     // Пока сводка не пришла, число неполное: молчим
     !tasks || l.parent ? "" : n ? "Домашнее задание: " + files(n) : task?.text ? "Домашнее задание: текст" : l.label?.startsWith("Урок") ? "Домашнего задания нет" : "",
@@ -575,7 +579,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                               filter(false);
                             }}
                           >
-                            {i.title} <span>{i.lessons.length}</span>
+                            {i.title} <span>{i.lessons.filter((l) => !l.parent).length}</span>
                           </button>
                         ))
                       ) : (
