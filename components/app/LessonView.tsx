@@ -11,6 +11,7 @@ import { BOOK, lessonCount, lessonName, noPoints, splitsHomework } from "@/lib/l
 import { useApp } from "./ctx";
 import { LessonParts } from "./LessonParts";
 import { VideoStage } from "./VideoStage";
+import { LessonRing } from "./Ring";
 import { Prose } from "./Prose";
 import { Hero, TopBar } from "./ItemView";
 import { IconCheck, IconChevron, IconFile } from "./icons";
@@ -185,11 +186,11 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
         {gap !== null && !done && <button className="btn btn-ghost btn-sm btn-block" style={{ marginTop: 12 }} onClick={() => jump(gap)}>Вернуться к пропущенному, с {clock(gap)}</button>}
 
         <section className="panel lead" style={{ marginTop: 14 }}>
-          <div className="tags">
+          <div className="tags" style={{ alignItems: "center" }}>
+            <LessonRing share={done ? 1 : share} size={42} />
             {lesson.duration ? <span>{formatDuration(lesson.duration)}</span> : null}
             <span>{done ? "Пройден" : state && share > 0 ? `Просмотрено ${Math.round(share * 100)}%` : state ? `Начат ${formatDate(state.startedAt)}` : pendingLesson(lesson) ? "Скоро" : "Ещё не начат"}</span>
           </div>
-          {!done && share > 0 && <div className="bar" style={{ marginTop: 12 }}><i style={{ width: `${share * 100}%` }} /></div>}
           {text ? <><h2 style={{ marginTop: 16 }}>О чём урок</h2><Prose text={text} skip={lesson.title} /></> : single && item.subtitle && <p style={{ marginTop: 14 }}>{item.subtitle}</p>}
           {!single && <button className="more" onClick={() => (depth > 1 ? pop() : push({ type: "item", id: item.id }))}>Все уроки: {item.title}</button>}
         </section>

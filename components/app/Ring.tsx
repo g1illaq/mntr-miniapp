@@ -74,13 +74,13 @@ export function LessonRing({ share, size = 34 }: { share: number; size?: number 
   const C = 2 * Math.PI * 12, full = share >= 1;
   return (
     <svg width={size} height={size} viewBox="0 0 34 34" role="img" aria-label={full ? "Пройден" : share > 0 ? `Просмотрено ${Math.round(share * 100)}%` : "Не начат"} style={{ flex: "none" }}>
-      <circle cx={17} cy={17} r={12} fill="none" stroke="rgba(255,255,255,.28)" strokeWidth={3} />
-      {share > 0 && <circle className="ring-arc" cx={17} cy={17} r={12} fill="none" stroke="#fff" strokeWidth={3} strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, share))} transform="rotate(-90 17 17)" />}
+      <circle cx={17} cy={17} r={12} fill="none" stroke="var(--ring-dim)" strokeWidth={3} />
+      {share > 0 && <circle className="ring-arc" cx={17} cy={17} r={12} fill="none" stroke="var(--ring-base)" strokeWidth={3} strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, share))} transform="rotate(-90 17 17)" />}
       {[-90, 30, 150].map((a, i) => {
         const x = 17 + 12 * Math.cos((a * Math.PI) / 180), y = 17 + 12 * Math.sin((a * Math.PI) / 180), lit = full || share >= [2, 1 / 3, 2 / 3][i];
-        return <circle key={a} cx={x} cy={y} r={3.4} fill={lit ? "#2577ff" : "#5d74ab"} stroke="#0f1f4c" strokeWidth={1.6} />;
+        return <circle key={a} cx={x} cy={y} r={3.4} fill={lit ? "var(--blue)" : "#9fb0d3"} stroke="var(--bg)" strokeWidth={1.6} />;
       })}
-      {full && <path d="M12.5 17.5l3.2 3.2 6-6.4" fill="none" stroke="#fff" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />}
+      {full && <path d="M12.5 17.5l3.2 3.2 6-6.4" fill="none" stroke="var(--blue)" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />}
     </svg>
   );
 }

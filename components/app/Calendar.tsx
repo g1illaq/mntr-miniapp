@@ -24,7 +24,7 @@ export function Calendar({ start }: { start?: string }) {
   const events = all.filter((e) => e.date.startsWith(id));
   const day = picked?.startsWith(id) ? picked : events.find((e) => e.date >= today)?.date || events[0]?.date || `${id}-01`;
   const chosen = events.filter((e) => e.date === day);
-  const calls = all.filter((e) => e.call && e.date >= today && !chosen.includes(e));
+  const calls = events.filter((e) => e.call && e.date >= today && !chosen.includes(e));
   // Урок из плана уже загрузили: из календаря он открывается сразу
   const openPlanned = ({ item, key }: { item: number; key: string }) => {
     const course = items.find((i) => i.id === item), lesson = course?.lessons.find((l) => l.key === key);
@@ -79,7 +79,7 @@ export function Calendar({ start }: { start?: string }) {
 
       {calls.length > 0 && (
         <>
-          <h2 className={m("sub")}>Общие созвоны</h2>
+          <h2 className={m("sub")}>{calls.length > 1 ? "Общие созвоны" : "Общий созвон"}</h2>
           {calls.map((e) => <CallCard key={e.id} call={e} />)}
         </>
       )}

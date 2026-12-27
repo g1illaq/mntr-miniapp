@@ -244,13 +244,8 @@ main.light { min-height: 100%; }
 .lessons h3 small { display: block; font-size: 13px; font-weight: 600; color: #fff; }
 .light .lesson + .lesson { position: relative; }
 .light .lesson + .lesson::before { content: ""; position: absolute; top: 0; left: 65px; right: 10px; height: 1px; background: var(--line); }
-.light .lesson[data-next="true"], .light .lesson:active { background: var(--tint); }
+.light .lesson[data-next="true"], .light .lesson:active { background: var(--tint); --ring-dim: #c3d2f0; --bg: var(--tint); }
 .light .lesson .state { color: var(--tone); }
-.light .lesson .bar { display: block; margin-top: 8px; }
-.lesson-no { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; font-style: normal; font-size: 16px; font-weight: 700; background: var(--tint); color: var(--tone); }
-.lesson[data-next="true"] .lesson-no { background: #fff; }
-.lesson .lesson-no[data-done="true"] { background: var(--tone); color: #fff; }
-.lesson[data-soon="true"] .lesson-no { background: var(--raised); color: var(--faint); }
 .light .btn-primary, .light .btn-inverse, .light .m-main { background: var(--tone); color: #fff; }
 .light .btn-ghost { background: #fff; border-color: var(--line-strong); }
 .light .segmented button[aria-pressed="true"] { background: var(--tone); color: #fff; }

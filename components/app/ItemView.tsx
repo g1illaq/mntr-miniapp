@@ -9,9 +9,10 @@ import { useApp, unit } from "./ctx";
 import { Bonuses } from "./Bonuses";
 import { BackButton, Layer, m } from "./dawn";
 import { Prose } from "./Prose";
-import { IconBookmark, IconCheck, IconNote } from "./icons";
+import { IconBookmark, IconCheck } from "./icons";
 import { LessonView, pendingLesson } from "./LessonView";
 import { topicTitle } from "./topics";
+import { LessonRing } from "./Ring";
 import { DiscussButton } from "./Tips";
 
 export function TopBar({ item }: { item?: LibraryItem }) {
@@ -85,15 +86,14 @@ function modulesOf(lessons: Lesson[]) {
 function LessonRow({ item, lesson: l, next }: { item: LibraryItem; lesson: Lesson; next: boolean }) {
   const { progress, openLesson } = useApp();
   const s = progress.lessons[l.key], pending = pendingLesson(l), note = lessonNote(l, s), share = lessonShare(l, s);
-  const name = lessonName(l, unit(item.kind).Title), no = name.match(/\d+/)?.[0], done = s?.status === "completed";
+  const name = lessonName(l, unit(item.kind).Title);
   return (
     <button className="lesson" data-next={next} data-soon={pending} onClick={() => openLesson(item, l)}>
-      <i className="lesson-no" data-done={done} aria-hidden>{done ? <IconCheck size={18} /> : no ?? <IconNote size={20} />}</i>
+      <LessonRing share={share} size={42} />
       <span>
         <b>{l.title}</b>
-        <small>{[no ? "" : name, l.kind === "document" ? "Файл" : l.kind === "text" ? "Текст" : "Видео", l.duration ? formatDuration(l.duration) : ""].filter(Boolean).join(", ")}</small>
+        <small>{[name, l.kind === "document" ? "файл" : l.kind === "text" ? "текст" : "видео", l.duration ? formatDuration(l.duration) : ""].filter(Boolean).join(", ")}</small>
         {note && <small className="state">{note}</small>}
-        {!done && share > 0 && <span className="bar"><i style={{ width: `${share * 100}%` }} /></span>}
       </span>
     </button>
   );
