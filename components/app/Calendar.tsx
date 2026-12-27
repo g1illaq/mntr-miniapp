@@ -30,7 +30,7 @@ export function Calendar({ start }: { start?: string }) {
   return (
     <main className={m("view")}>
       <div className={m("bar")}>
-        <h1 className={m("big")} style={{ fontSize: 34 }}>{MONTHS[mo - 1]}<b>{month.theme || "Тема скоро"}</b></h1>
+        <h1 className={m("big")} style={{ fontSize: "min(34px, 7.4vw)" }}>{MONTHS[mo - 1]}<b>{month.theme || "Тема скоро"}</b></h1>
         <span style={{ display: "flex", gap: 8, flex: "none" }}>
           <button className={m("round")} disabled={k === 0} onClick={() => setId(CONTENT_MONTHS[k - 1].id)} aria-label="Предыдущий месяц"><Ico n="back" size={20} /></button>
           <button className={m("round")} disabled={k === CONTENT_MONTHS.length - 1} onClick={() => setId(CONTENT_MONTHS[k + 1].id)} aria-label="Следующий месяц"><Ico n="next" size={20} /></button>
