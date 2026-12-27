@@ -172,7 +172,7 @@ function Manage({ item }: { item: LibraryItem }) {
         ))}
         {open === "new" ? <LessonEditor item={item} onDone={() => setOpen(null)} /> : <button className={m("main")} style={{ marginTop: 14 }} onClick={() => setOpen("new")}>Добавить урок</button>}
       </section>
-      <button className={m("link")} onClick={async () => { if (await run(() => call("post.update", { id: item.id, hidden: true }))) pop(); }}>Скрыть материал</button>
+      <button className={m("link")} onClick={async () => { if (confirm("Удалить материал и его уроки? Вернуть можно в списке «Удалённые».") && await run(() => call("post.update", { id: item.id, hidden: true }))) pop(); }}>Удалить материал</button>
     </>
   );
 }
@@ -207,24 +207,25 @@ function BlockForm({ item, run }: { item: LibraryItem; run: (fn: () => Promise<u
 
 export function Hidden({ empty = false }: { empty?: boolean }) {
   const { reload } = useApp();
-  const [list, setList] = useState<{ id: number; title: string }[] | null>(null);
+  const [list, setList] = useState<{ id: number; title: string; item?: string }[] | null>(null); // item: из какого блока урок
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     try {
       const r = await api("/api/community/admin");
       if (!r.ok) throw new Error();
-      setList((await r.json()).hidden); setFailed(false);
+      const d = await r.json();
+      setList([...d.hidden, ...d.lessons]); setFailed(false);
     } catch { setFailed(true); }
   }, []);
   useEffect(() => { const task = setTimeout(load, 0); return () => clearTimeout(task); }, [load]);
   if (failed) return <button className={m("pill")} onClick={load}>Не удалось загрузить архив. Повторить</button>;
-  if (!list || !list.length) return empty ? <section className={m("panel")}>{list ? "Скрытых блоков нет" : "Загружаем…"}</section> : null;
+  if (!list || !list.length) return empty ? <section className={m("panel")}>{list ? "Удалённых уроков и блоков нет" : "Загружаем…"}</section> : null;
   return (
     <section className={m("panel")}>
-      <h2>Скрытые</h2>
+      <h2>Удалённые</h2>
       {list.map((p) => (
-        <button key={p.id} className={m("item")} onClick={() => { if (confirm("Вернуть блок в программу?")) void call("post.update", { id: p.id, hidden: false }).then(() => Promise.all([load(), reload()])).catch(() => setFailed(true)); }}>
-          <span><b>{p.title}</b><small>Нажмите, чтобы вернуть</small></span>
+        <button key={`${p.item}${p.id}`} className={m("item")} onClick={() => { if (confirm(p.item === undefined ? "Вернуть блок в программу?" : "Вернуть урок на прежнее место?")) void call(p.item === undefined ? "post.update" : "lesson.update", { id: p.id, hidden: false }).then(() => Promise.all([load(), reload()])).catch(() => setFailed(true)); }}>
+          <span><b>{p.title}</b><small>{p.item === undefined ? "Блок" : p.item || "Урок"} · Нажмите, чтобы вернуть</small></span>
         </button>
       ))}
     </section>

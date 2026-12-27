@@ -26,13 +26,17 @@ export async function GET(req: Request) {
   const user = requireAdmin(req);
   if (user instanceof NextResponse) return user;
   const db = getServiceClient();
-  const [hidden, big] = await Promise.all([
+  const [hidden, big, lessons] = await Promise.all([
     db.from("posts").select("id, caption, title_own").eq("hidden", true),
     db.from("lessons").select("id", { count: "exact", head: true }).gt("file_size", MAX_BOT_BYTES).is("storage_path", null).is("video_url", null).not("hidden", "is", true),
+    db.from("lessons").select("id, title, post_message_id").eq("hidden", true).order("id", { ascending: false }),
   ]);
-  const error = hidden.error || big.error;
+  const error = hidden.error || big.error || lessons.error;
   if (error) return dbFail("admin", error);
-  return NextResponse.json({ hidden: (hidden.data || []).map((p) => ({ id: p.id, title: p.title_own || (p.caption || "").split("\n")[0].slice(0, 80) })), big: big.count || 0 });
+  const homes = [...new Set((lessons.data || []).map((l) => l.post_message_id))];
+  const { data: posts } = homes.length ? await db.from("posts").select("message_id, caption, title_own").in("message_id", homes) : { data: [] };
+  const home = new Map((posts || []).map((p) => [p.message_id, p.title_own || (p.caption || "").split("\n")[0].slice(0, 80)]));
+  return NextResponse.json({ lessons: (lessons.data || []).map((l) => ({ id: l.id, title: l.title || "Урок", item: home.get(l.post_message_id) || "" })), hidden: (hidden.data || []).map((p) => ({ id: p.id, title: p.title_own || (p.caption || "").split("\n")[0].slice(0, 80) })), big: big.count || 0 });
 }
 
 export async function POST(req: Request) {
@@ -134,7 +138,7 @@ export async function POST(req: Request) {
         if (!patch.description) return fail("lesson", 400);
         patch.kind = "text";
       }
-      if (b.hidden === true) patch.hidden = true;
+      if (typeof b.hidden === "boolean") patch.hidden = b.hidden;
       if (Number(b.post)) Object.assign(patch, { post_message_id: Number(b.post), position: null });
       if (!Object.keys(patch).length) return fail("fields", 400);
       const { error } = await db.from("lessons").update(patch).eq("id", Number(b.id));

@@ -39,7 +39,7 @@ async function handle(req: Request) {
       ...(editor ? { path } : {}),
       url: mediaLink(id, path),
     }));
-    return NextResponse.json({ text: task.text, files }, { headers: { "Cache-Control": "private, no-store" } });
+    return NextResponse.json({ text: task.text, files, order: task.order }, { headers: { "Cache-Control": "private, no-store" } });
   } catch {
     return fail("storage", 503);
   }

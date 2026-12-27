@@ -695,3 +695,4 @@ body:has(.mn-office) {
 .mn-table td:first-child { min-width: 170px; }
 .mn-office .mn-row[data-part] { padding-block: 9px; font-weight: 400; }
 .mn-office .mn-homework { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: 2px 0 6px 38px; font-size: 13px; font-weight: 500; color: var(--blue-text); }
+.mn-office .mn-delete { color: #c62f3b; }

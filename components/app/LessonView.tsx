@@ -209,7 +209,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
           </section>
         )}
 
-        <LessonParts list={lesson.parts ?? []} taskId={pendingLesson(lesson) ? null : lesson.lessonId} />
+        <LessonParts list={lesson.parts ?? []} taskId={pendingLesson(lesson) ? null : lesson.lessonId} slides={homework} />
 
         <div style={{ marginTop: 14 }}>
           {done ? (

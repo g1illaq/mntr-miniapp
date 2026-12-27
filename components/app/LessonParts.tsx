@@ -2,17 +2,18 @@
 
 import { useEffect, useState } from "react";
 import type { Lesson } from "@/lib/types";
-import { isExtra, partName } from "@/lib/lesson-parts";
+import { displaySize, fileKind, inTaskOrder, type VisibleTask } from "@/lib/homework";
+import { isExtra, isSheet, partName, partsText } from "@/lib/lesson-parts";
 import { formatDuration } from "@/lib/gamification";
 import { api, openLink } from "@/lib/client";
-import { Homework } from "./Homework";
+import { Homework, useTask } from "./Homework";
 import { Prose } from "./Prose";
 import { IconFile } from "./icons";
 
 const full = (src: string) => openLink(new URL(src, location.origin).href);
 
 // Один файл внутри урока: лист показываем картинкой, чтение видео или аудио
-function Part({ part }: { part: Lesson }) {
+function Part({ part, title, plain }: { part: Lesson; title?: string; plain?: boolean }) {
   const [media, setMedia] = useState<{ src?: string; embed?: string }>({});
   const [failed, setFailed] = useState(false), [tries, setTry] = useState(0);
   const id = part.playable ? part.lessonId : null;
@@ -26,11 +27,11 @@ function Part({ part }: { part: Lesson }) {
     return () => { live = false; };
   }, [id, tries]);
 
-  const name = partName(part.title), { src, embed } = media, broken = () => { setMedia({}); setFailed(true); };
+  const name = title ?? partName(part.title), { src, embed } = media, broken = () => { setMedia({}); setFailed(true); };
   return (
     <div className="part">
       <h3>{name}{part.duration ? <small>{formatDuration(part.duration)}</small> : null}</h3>
-      {part.description && <Prose text={part.description} />}
+      {!plain && part.description && <Prose text={part.description} />}
       {part.kind === "text" ? null
         : !id ? <p className="t-meta">{part.kind === "document" ? "Файл" : "Видео"} скоро появится</p>
         : failed ? <button className="btn btn-ghost btn-sm btn-block" onClick={() => setTry(tries + 1)}>Не загрузилось. Попробовать ещё раз</button>
@@ -49,25 +50,60 @@ function Part({ part }: { part: Lesson }) {
   );
 }
 
-export function LessonParts({ list, taskId }: { list: Lesson[]; taskId?: number | null }) {
+// Вложение из админки: фото, видео и аудио открываются прямо в уроке
+function Attachment({ file, title }: { file: VisibleTask["files"][number]; title: string }) {
+  const kind = fileKind(file.name);
+  return (
+    <div className="part">
+      <h3>{title}</h3>
+      {kind === "image" ? (
+        <button onClick={() => full(file.url)} aria-label={`${title}: открыть крупно`}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={file.url} alt={title} loading="lazy" />
+        </button>
+      )
+        : kind === "video" ? <video src={file.url} controls playsInline preload="metadata" />
+        : kind === "audio" ? <audio src={file.url} controls preload="none" />
+        : <button className="btn btn-ghost btn-sm btn-block" onClick={() => full(file.url)}><IconFile size={18} /> Открыть файл, {displaySize(file.size)}</button>}
+    </div>
+  );
+}
+
+// Задание одним разделом: сначала текст, потом листы и файлы подряд
+function Task({ tasks, taskId }: { tasks: Lesson[]; taskId?: number | null }) {
+  const { result, failed, again } = useTask(taskId);
+  if (taskId && !result && !failed) return tasks.length ? <section className="panel" style={{ padding: 18, marginTop: 14 }}><p className="t-meta" role="status">Загружаем задание…</p></section> : null;
+  const files = result?.files ?? [], text = result?.order ? result.text : result?.text || partsText(tasks);
+  const list = inTaskOrder<{ id: string; part?: Lesson; file?: VisibleTask["files"][number] }>(
+    [...tasks.map((part) => ({ id: "l" + part.lessonId, part })), ...files.map((file, i) => ({ id: "f" + i, file }))], result?.order);
+  if (!text && !list.length && !failed) return null;
+  const sheets = list.filter(({ part, file }) => (part ? isSheet(part) : fileKind(file!.name) === "image"));
+  const sheet = (x: (typeof list)[number]) => (sheets.includes(x) ? `Лист ${sheets.indexOf(x) + 1}` : undefined);
+  return (
+    <section className="panel" style={{ padding: 18, marginTop: 14 }}>
+      <h2 className="t-h2">Домашнее задание</h2>
+      {text && <div style={{ marginTop: 10 }}><Prose text={text} /></div>}
+      {list.map((x) => x.part
+        ? <Part key={x.id} part={x.part} title={sheet(x)} plain />
+        : <Attachment key={x.id} file={x.file!} title={sheet(x) ?? x.file!.name.replace(/\.\w+$/, "")} />)}
+      {failed && <button className="btn btn-ghost btn-block" style={{ marginTop: 14 }} onClick={again}>Повторить загрузку задания</button>}
+    </section>
+  );
+}
+
+// slides: курс, где задание показываем листами. В остальных вложения остаются списком файлов
+export function LessonParts({ list, taskId, slides }: { list: Lesson[]; taskId?: number | null; slides: boolean }) {
+  if (!slides) return taskId ? <Homework key={taskId} id={taskId} /> : null;
   const extras = list.filter(isExtra);
-  const tasks = list.filter((l) => !isExtra(l));
-  const task = taskId ? <Homework key={taskId} id={taskId} inline={tasks.length > 0} /> : null;
   return (
     <>
+      <Task key={taskId} tasks={list.filter((l) => !isExtra(l))} taskId={taskId} />
       {extras.length > 0 && (
         <section className="panel" style={{ padding: 18, marginTop: 14 }}>
           <h2 className="t-h2">К уроку</h2>
           {extras.map((p) => <Part key={p.key} part={p} />)}
         </section>
       )}
-      {tasks.length > 0 ? (
-        <section className="panel" style={{ padding: 18, marginTop: 14 }}>
-          <h2 className="t-h2">Домашнее задание</h2>
-          {task}
-          {tasks.map((p) => <Part key={p.key} part={p} />)}
-        </section>
-      ) : task}
     </>
   );
 }

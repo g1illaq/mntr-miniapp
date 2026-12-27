@@ -23,7 +23,9 @@ export async function checkedTask(value: unknown): Promise<Task | null> {
     typeof task.text !== "string" ||
     task.text.length > 4000 ||
     !Array.isArray(task.files) ||
-    task.files.length > MAX_FILES
+    task.files.length > MAX_FILES ||
+    (task.order !== undefined &&
+      (!Array.isArray(task.order) || task.order.length > 100 || !task.order.every((x) => /^[lf]\d{1,12}$/.test(String(x)))))
   )
     return null;
   const files: Resource[] = [];
@@ -50,7 +52,7 @@ export async function checkedTask(value: unknown): Promise<Task | null> {
     }
     files.push({ name, path, size });
   }
-  return { text: task.text.trim(), files };
+  return { text: task.text.trim(), files, ...(task.order ? { order: task.order.map(String) } : {}) };
 }
 
 export async function writeTask(id: number, task: Task) {

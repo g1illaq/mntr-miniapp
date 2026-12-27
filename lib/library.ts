@@ -178,7 +178,10 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
 
   const visible = rows.filter((r) => !r.hidden);
   const planned = plannedLessons(caption);
-  const all = arrange(visible, planned).map(({ row, plan }, i): Lesson => ({
+  // Удалённый урок держит своё место, иначе ключи следующих сдвинутся и чужие отметки «пройден» попадут на них
+  const placed = arrange(rows, planned);
+  const removed = new Set(placed.flatMap(({ row }, i) => (row?.hidden ? [`${post.message_id}:${i + 1}`] : [])));
+  const all = placed.map(({ row, plan }, i): Lesson => ({
     key: `${post.message_id}:${i + 1}`,
     postMessageId: post.message_id,
     position: i + 1,
@@ -196,7 +199,10 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     publishedAt: row?.published_at ?? row?.created_at ?? null,
     media: (row?.mime_type?.match(/^(image|audio)\//)?.[1] as Lesson["media"]) ?? null,
   }));
-  const lessons = splitsHomework(post.message_id) ? markParts(all) : all;
+  // Вместе с уроком уходят и файлы внутри него
+  const lessons = (splitsHomework(post.message_id) ? markParts(all, removed) : all)
+    .filter((l) => !removed.has(l.key) && !(l.parent && removed.has(l.parent)))
+    .map((l, i) => ({ ...l, position: i + 1 }));
 
   return {
     id: post.id,
@@ -212,6 +218,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     publishedAt: post.published_at,
     tgLink: postLink(post.message_id),
     lessons,
+    slots: all.length,
     learners,
     totalDuration: lessons.reduce((s, l) => s + (l.duration || 0), 0),
   };

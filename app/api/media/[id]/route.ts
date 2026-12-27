@@ -3,7 +3,8 @@ import { playParts } from "@/lib/part-stream";
 import { getServiceClient } from "@/lib/supabase";
 import { readTask } from "@/lib/homework-store";
 import { isPlayable } from "@/lib/library";
-import { mediaAllowed } from "@/lib/video";
+import { fileKind } from "@/lib/homework";
+import { LINK_TTL, mediaAllowed } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
 
@@ -28,8 +29,9 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
     const file = task?.files.find(f=>f.path===attachment);
     if (!file) return new Response(null,{status:404});
     if (splitSize(file.path)) return playParts(req, file.path, "application/pdf");
-    const inline = /\.(pdf|jpg|jpeg|png|webp)$/i.test(file.name);
-    const {data} = await db.storage.from("lessons").createSignedUrl(file.path, 300, inline ? {} : {download:file.name});
+    const inline = /\.pdf$/i.test(file.name) || fileKind(file.name) !== "file";
+    const seconds = ["video", "audio"].includes(fileKind(file.name)) ? LINK_TTL : 300; // длинную запись смотрят с паузами
+    const {data} = await db.storage.from("lessons").createSignedUrl(file.path, seconds, inline ? {} : {download:file.name});
     return data ? new Response(null,{status:302, headers:{Location:data.signedUrl,"Cache-Control":"private, no-store"}}) : new Response(null,{status:503});
   }
   if (lesson?.storage_path && splitSize(lesson.storage_path)) return playParts(req, lesson.storage_path, lesson.mime_type);

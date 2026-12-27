@@ -16,7 +16,7 @@ const LESSON_NO = /^урок\s*№?\s*(\d+)/i;
 const PART_OF = /(?:задани\S*|урок\S*)\s*№?\s*(\d+)/i; // «Домашнее задание №5», «Чтение задания к уроку №5»
 
 // Подписи «Урок 5», «Учебник», «Махрадж» и к какому уроку относится файл. Ключи и порядок строк не меняются
-export function markParts(lessons: Lesson[]): Lesson[] {
+export function markParts(lessons: Lesson[], removed = new Set<string>()): Lesson[] {
   const byNo = new Map<number, string>();
   let no = 0, last: string | null = null;
   const marked = lessons.map((l) => {
@@ -25,7 +25,7 @@ export function markParts(lessons: Lesson[]): Lesson[] {
     if (/^махрадж/i.test(l.title)) return { ...l, label: "Махрадж" };
     if (l.kind === "document" && /учебник/i.test(l.title)) return { ...l, label: BOOK };
     no = Number(l.title.match(LESSON_NO)?.[1]) || no + 1;
-    byNo.set(no, l.key);
+    if (!removed.has(l.key) || !byNo.has(no)) byNo.set(no, l.key); // удалённый урок не забирает файлы у живого
     return { ...l, label: `Урок ${no}` };
   });
   // Номер в названии важнее места: задание, добавленное в админке в конец, попадает к своему уроку
@@ -44,6 +44,11 @@ const numbered = (l: Lesson) => !l.label || /\d/.test(l.label);
 // Учебник и махрадж в число уроков не входят, чтобы оно совпадало с номером последнего урока
 export const lessonCount = (i: LibraryItem) => i.lessons.filter((l) => !l.parent && numbered(l)).length;
 export const isExtra = (l: Lesson) => EXTRA.test(l.title);
+// Обычный лист задания: в уроке такие листы просто нумеруются подряд
+export const isSheet = (l: Lesson) => l.media === "image" && /^(домашнее задание|прочитать)/i.test(l.title);
+// Текст задания, пока его не написали в новом редакторе: подписи к листам
+export const partsText = (list: Lesson[]) =>
+  [...new Set(list.filter((l) => !isExtra(l)).map((l) => l.description?.trim()).filter(Boolean))].join("\n\n");
 
 // Внутри урока его номер уже виден: «Домашнее задание №5, лист 2» → «Лист 2»
 export function partName(title: string): string {

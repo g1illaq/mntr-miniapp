@@ -35,6 +35,7 @@ export interface LibraryItem {
   publishedAt: string;
   tgLink: string | null;
   lessons: Lesson[];
+  slots?: number;          // сколько мест занято вместе с удалёнными уроками: новый урок встаёт после них
   learners: number;
   totalDuration: number;
   studyMin: number | null; // время на освоение из админки

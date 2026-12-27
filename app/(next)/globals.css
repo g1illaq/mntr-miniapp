@@ -239,6 +239,12 @@ textarea.note::placeholder { color: #c3d2f5; }
 .task-file { width:100%; display:flex; align-items:center; gap:12px; text-align:left; padding:13px 0; border-top:1px solid var(--m-line,var(--line)); font-size:14px; }
 .task-file > span { flex:1; min-width:0; overflow-wrap:anywhere; }
 .task-file > svg { flex:none; }
+.task-file small { display:block; }
+.task-thumb { flex:none !important; width:48px; height:48px; display:grid; place-items:center; border-radius:10px; overflow:hidden; background:rgba(120,140,190,.16); }
+.task-thumb img { width:100%; height:100%; object-fit:cover; object-position:top; }
+.task-move { flex:none; display:grid; place-items:center; padding:0; width:36px; height:36px; border-radius:10px; font-size:17px; background:rgba(120,140,190,.16); }
+.task-move:disabled { opacity:.3; }
+.mn-delete { flex:none; min-height:36px; padding:0 8px; font-size:14px; font-weight:500; color:#ff8a8a; }
 .task-file > b { font-size:13px; color:#aaccff; }
 .read .task-file:first-of-type { margin-top:14px; }
 .read .task-file:last-child { padding-bottom:0; }

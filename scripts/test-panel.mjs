@@ -105,7 +105,10 @@ const file = {
   assert.deepEqual(await tasks.readTask(5), empty);
   assert.deepEqual(await tasks.checkedTask(task), task);
   assert.equal(await tasks.checkedTask({ ...task, files: [{ ...task.files[0], path: "../file.pdf" }] }), null);
-  assert.equal(await tasks.checkedTask({ ...task, files: Array(11).fill(task.files[0]) }), null);
+  assert.equal(await tasks.checkedTask({ ...task, files: Array(21).fill(task.files[0]) }), null);
+  assert.deepEqual(await tasks.checkedTask({ ...task, order: ["l12", "f1", "f0"] }), { ...task, order: ["l12", "f1", "f0"] });
+  assert.equal(await tasks.checkedTask({ ...task, order: ["../x"] }), null);
+  assert.deepEqual(hw.inTaskOrder([{ id: "l1" }, { id: "l2" }, { id: "f0" }], ["f0", "l1"]).map((x) => x.id), ["f0", "l1", "l2"]);
   await tasks.writeTask(5, task);
   assert.deepEqual(await tasks.readTask(5), task);
   assert.deepEqual(await tasks.readTask(6), empty);

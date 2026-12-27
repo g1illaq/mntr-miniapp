@@ -17,7 +17,7 @@ import { lessonName } from "@/lib/lesson-parts";
 
 const groups: [string, [PageIcon, string][]][] = [
   ["Обзор", [["overview", "Сводка"], ["analytics", "Поведение"]]],
-  ["Обучение", [["courses", "Курсы"], ["library", "Материалы"], ["events", "Расписание"], ["archive", "Скрытые"]]],
+  ["Обучение", [["courses", "Курсы"], ["library", "Материалы"], ["events", "Расписание"], ["archive", "Удалённые"]]],
   ["Участники", [["members", "Люди"], ["rating", "Рейтинг"], ["goals", "Цели"], ["sprint", "Спринт"]]],
   ["Общение", [["questions", "Вопросы к созвону"], ["tips", "Польза из чата"]]],
 ];
@@ -29,11 +29,7 @@ const topicName = (item: LibraryItem) => TOPICS.find((t) => t.key === item.topic
 const editorName = (l: Lesson) => (l.parent ? "Файл к уроку" : lessonName(l));
 // Файлы урока сразу под ним, даже если их добавили в конец
 const inOrder = (i: LibraryItem) => i.lessons.filter((l) => !l.parent).flatMap((l) => [l, ...i.lessons.filter((p) => p.parent === l.key)]);
-// Следующий лист задания к уроку: по номеру в названии он сам встанет в свой урок
-const homeworkName = (i: LibraryItem, l: Lesson) => {
-  const n = i.lessons.filter((p) => p.parent === l.key && /^домашнее задание/i.test(p.title)).length;
-  return `Домашнее задание №${l.label!.slice(5)}${n ? `, лист ${n + 1}` : ""}`;
-};
+const partsOf = (i: LibraryItem, l: Lesson) => i.lessons.filter((p) => p.parent === l.key);
 const missing = (i: LibraryItem) => i.lessons.filter(pendingLesson).length;
 const date = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 const status = (l: Lesson) =>
@@ -177,7 +173,7 @@ function BlockEditor({
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
   async function save(hide = false) {
-    if (hide && !confirm("Скрыть блок и его уроки? Вернуть его можно в разделе «Скрытые».")) return;
+    if (hide && !confirm("Удалить блок и его уроки? Вернуть его можно в разделе «Удалённые».")) return;
     wait(true);
     fail("");
     try {
@@ -275,7 +271,7 @@ function BlockEditor({
         </button>
         {item && (
           <button type="button" className="m-link" disabled={busy} onClick={() => save(true)}>
-            Скрыть блок
+            Удалить блок
           </button>
         )}
       </form>
@@ -693,12 +689,13 @@ export function Workspace({ member, account }: { member?: number; account: React
                     </div>
                     <div className="m-panel">
                       {!i.lessons.length && <p>{i.subtitle || i.body?.slice(0, 160) || "В блоке пока нет уроков"}</p>}
-                      {inOrder(i).map(
+                      {/* Файлы урока правят внутри урока. Отдельной строкой видно только то, что ждёт загрузки */}
+                      {inOrder(i).filter((l) => !l.parent || pendingLesson(l)).map(
                         (l, n) =>
                           (!only || pendingLesson(l)) &&
                           (matches(l.title) || matches(i.title)) && (
                             <div key={l.key}>
-                              {l.module && l.module !== inOrder(i)[n - 1]?.module && <h3>{l.module}</h3>}
+                              {l.module && l.module !== inOrder(i).filter((x) => !x.parent || pendingLesson(x))[n - 1]?.module && <h3>{l.module}</h3>}
                               <button className="mn-row" data-part={!!l.parent || undefined} onClick={() => open(i, l)}>
                                 <span className="mn-index">{l.parent ? "" : l.label ? l.label.match(/\d+/)?.[0] ?? "•" : l.position}</span>
                                 <span className="mn-grow">
@@ -707,6 +704,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                                     {[
                                       l.duration ? Math.ceil(l.duration / 60) + " мин" : "",
                                       data?.completions && !l.parent ? "Прошли " + (data.completions[l.key] || 0) : "",
+                                      partsOf(i, l).length ? "Файлов внутри: " + partsOf(i, l).length : "",
                                     ]
                                       .filter(Boolean)
                                       .join(" · ")}
@@ -716,8 +714,8 @@ export function Workspace({ member, account }: { member?: number; account: React
                                 <Ico n="next" size={16} />
                               </button>
                               {l.label?.startsWith("Урок") && (
-                                <button className="mn-homework" onClick={() => open(i, "new", homeworkName(i, l))}>
-                                  <Ico n="add" size={14} /> Домашнее задание к уроку {l.label.slice(5)}
+                                <button className="mn-homework" onClick={() => { open(i, l); setTimeout(() => document.getElementById("homework")?.scrollIntoView({ block: "start" }), 80); }}>
+                                  <Ico n="add" size={14} /> Домашнее задание
                                 </button>
                               )}
                             </div>

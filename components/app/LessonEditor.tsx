@@ -7,6 +7,7 @@ import { adminCall, fitsUpload, uploadLesson, uploadType } from "@/lib/lesson-up
 import { useApp } from "./ctx";
 import { Ico, m } from "./dawn";
 import { useTaskEditor } from "./Homework";
+import { splitsHomework } from "@/lib/lesson-parts";
 import { Prose } from "./Prose";
 
 const messages: Record<string, string> = {
@@ -26,7 +27,9 @@ type Media = { src?: string; embed?: string };
 
 export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   const canAttach = !lesson?.parent && !/^домашнее задание/i.test(name);
-  const homework = useTaskEditor(canAttach ? lesson?.lessonId : null);
+  const parts = lesson ? item.lessons.filter((p) => p.parent === lesson.key) : [];
+  const slides = splitsHomework(item.messageId); // здесь у каждого урока есть задание, раздел открыт сразу
+  const homework = useTaskEditor(canAttach ? lesson?.lessonId : null, parts, slides);
   const [savedId, setSavedId] = useState<number | null>(null);
   const { items, reload } = useApp();
   const [title, setTitle] = useState(lesson?.title || name);
@@ -110,7 +113,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   };
   const submit = async (operation: "save" | "hide" | "move") => {
     if (busy) return;
-    if (operation === "hide" && !confirm("Скрыть урок из программы?")) return;
+    if (operation === "hide" && !confirm(`Удалить ${lesson?.parent ? "файл" : "урок"} «${lesson?.title}»${parts.length ? ` и файлы внутри него (${parts.length})` : ""}? Вернуть можно в разделе «Удалённые».`)) return;
     if (operation === "move" && !confirm("Перенести урок в конец выбранного блока? Сначала сохраните изменения урока."))
       return;
     const abort = new AbortController();
@@ -135,7 +138,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
       const target = {
         id: lesson?.lessonId,
         post: item.messageId,
-        position: lesson?.position ?? item.lessons.length + 1,
+        position: lesson ? Number(lesson.key.split(":")[1]) : (item.slots ?? item.lessons.length) + 1,
         title,
         description,
         release: mode === "plan" || (!ready && !source && !external && mode !== "text") ? date : "",
@@ -190,6 +193,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           setError("Урок сохранён. Домашнее задание не сохранилось. Повторите сохранение задания.");
           return;
         }
+        for (const old of homework.removed) await adminCall("lesson.update", { id: old, hidden: true });
       }
       await reload();
       onDone();
@@ -313,6 +317,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             </label>
           )}
         </section>
+        {canAttach && slides && homework.editor}
         <section className={m("panel stack")}>
           <label className={m("f")}>
             {mode === "text" ? "Текст урока" : isDocument ? "Описание материала" : "Что будет в уроке и таймкоды"}
@@ -332,7 +337,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             {description.length} / 8000{!isDocument && ` · Таймкодов найдено ${chapters.chapters.length}`}
           </small>
         </section>
-        {canAttach && homework.editor}
+        {canAttach && !slides && homework.editor}
         <section className={m("panel stack")}>
           <h2>Предпросмотр</h2>
           <b>{title || "Название урока"}</b>
@@ -373,9 +378,9 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
         </section>
         {lesson?.lessonId && (
           <details className={m("panel")}>
-            <summary>Перенос и видимость</summary>
+            <summary>Перенести в другой блок</summary>
             <label className={m("f")}>
-              Перенести в другой блок
+              Куда перенести
               <select value={transfer} onChange={(e) => setTransfer(e.target.value)}>
                 <option value="">Выберите блок</option>
                 {items
@@ -392,10 +397,12 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
                 Перенести
               </button>
             )}
-            <button className={m("link")} onClick={() => submit("hide")}>
-              Скрыть урок
-            </button>
           </details>
+        )}
+        {lesson?.lessonId && (
+          <button type="button" className="mn-delete" onClick={() => submit("hide")}>
+            {lesson.parent ? "Удалить файл" : "Удалить урок"}
+          </button>
         )}
       </fieldset>
       <div className="mn-save">
