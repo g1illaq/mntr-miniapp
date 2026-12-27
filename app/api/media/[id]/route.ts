@@ -1,6 +1,8 @@
 import { splitSize } from "@/lib/parts";
 import { playParts } from "@/lib/part-stream";
 import { getServiceClient } from "@/lib/supabase";
+import { readTask } from "@/lib/homework-store";
+import { isPlayable } from "@/lib/library";
 import { mediaAllowed } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
@@ -12,10 +14,24 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!mediaAllowed(Number(id), new URL(req.url).searchParams)) return new Response("Ссылка устарела", { status: 403 });
   const { data: lesson } = await getServiceClient()
     .from("lessons")
-    .select("file_id, mime_type, storage_path, hidden")
+    .select("file_id, mime_type, storage_path, hidden, post_message_id, kind, file_size, video_url")
     .eq("id", Number(id))
     .single();
   if (lesson?.hidden) return new Response(null, { status: 404 });
+  const attachment = new URL(req.url).searchParams.get("attachment");
+  if (attachment) {
+    if (!lesson || (lesson.kind !== "text" && !isPlayable(lesson))) return new Response(null,{status:404});
+    const db = getServiceClient();
+    const { data: post } = await db.from("posts").select("hidden").eq("message_id", lesson.post_message_id).maybeSingle();
+    if (!post || post.hidden) return new Response(null,{status:404});
+    const task = await readTask(Number(id)).catch(()=>null);
+    const file = task?.files.find(f=>f.path===attachment);
+    if (!file) return new Response(null,{status:404});
+    if (splitSize(file.path)) return playParts(req, file.path, "application/pdf");
+    const inline = /\.(pdf|jpg|jpeg|png|webp)$/i.test(file.name);
+    const {data} = await db.storage.from("lessons").createSignedUrl(file.path, 300, inline ? {} : {download:file.name});
+    return data ? new Response(null,{status:302, headers:{Location:data.signedUrl,"Cache-Control":"private, no-store"}}) : new Response(null,{status:503});
+  }
   if (lesson?.storage_path && splitSize(lesson.storage_path)) return playParts(req, lesson.storage_path, lesson.mime_type);
   if (!lesson?.file_id) return new Response("Урок не найден", { status: 404 });
 

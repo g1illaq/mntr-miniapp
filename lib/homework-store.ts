@@ -1,0 +1,63 @@
+import { getServiceClient } from "./supabase";
+import { type Task, type Resource, validFile, MAX_FILES } from "./homework";
+import { countParts, splitSize, SINGLE_BYTES } from "./parts";
+import { storedParts } from "./part-storage";
+
+const bucket = () => getServiceClient().storage.from("lessons");
+const key = (id: number) => "homework-v1/" + id + ".json";
+
+// One private manifest per stable lesson id, independent of the order of lessons.
+export async function readTask(id: number): Promise<Task> {
+  const { data, error } = await bucket().download(key(id), {}, { cache: "no-store" });
+  if (error) {
+    if (String(error.statusCode) === "404" || error.message === "Object not found") return { text: "", files: [] };
+    throw error;
+  }
+  return JSON.parse(await data.text());
+}
+
+export async function checkedTask(value: unknown): Promise<Task | null> {
+  const task = value as Task;
+  if (
+    !task ||
+    typeof task.text !== "string" ||
+    task.text.length > 4000 ||
+    !Array.isArray(task.files) ||
+    task.files.length > MAX_FILES
+  )
+    return null;
+  const files: Resource[] = [];
+  for (const file of task.files) {
+    if (!file || !validFile(file) || typeof file.path !== "string") return null;
+    const { name, path, size } = file;
+    const split = splitSize(path);
+    if (split) {
+      if (
+        split !== size ||
+        !name.toLowerCase().endsWith(".pdf") ||
+        (await storedParts(path)).length !== countParts(size)
+      )
+        return null;
+    } else {
+      if (
+        !/^[a-f0-9-]{36}\.[a-z0-9]{1,5}$/.test(path) ||
+        size > SINGLE_BYTES ||
+        !name.toLowerCase().endsWith(path.slice(36))
+      )
+        return null;
+      const { data, error } = await bucket().info(path);
+      if (error || Number(data?.size ?? data?.metadata?.size) !== size) return null;
+    }
+    files.push({ name, path, size });
+  }
+  return { text: task.text.trim(), files };
+}
+
+export async function writeTask(id: number, task: Task) {
+  const { error } = await bucket().upload(key(id), Buffer.from(JSON.stringify(task)), {
+    upsert: true,
+    contentType: "application/json",
+    cacheControl: "0",
+  });
+  if (error) throw error;
+}

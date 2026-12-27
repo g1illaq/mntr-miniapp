@@ -1,0 +1,48 @@
+import { NextResponse } from "next/server";
+import { requireAdmin, requireMember, fail } from "@/lib/community-server";
+import { EDITOR_IDS } from "@/lib/auth";
+import { getServiceClient } from "@/lib/supabase";
+import { readTask, checkedTask, writeTask } from "@/lib/homework-store";
+import { mediaLink } from "@/lib/video";
+import { isPlayable } from "@/lib/library";
+
+export const dynamic = "force-dynamic";
+async function handle(req: Request) {
+  const writing = req.method === "POST";
+  const user = writing ? requireAdmin(req) : await requireMember(req);
+  if (user instanceof NextResponse) return user;
+  const editor = EDITOR_IDS.includes(user.id);
+  const id = Number(new URL(req.url).searchParams.get("id"));
+  if (!Number.isSafeInteger(id) || id < 1) return fail("lesson", 400);
+  const db = getServiceClient();
+  const { data: lesson, error } = await db
+    .from("lessons")
+    .select("post_message_id,hidden,kind,file_id,file_size,video_url,storage_path")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) return fail("server", 503);
+  if (!lesson || lesson.hidden || (!editor && lesson.kind !== "text" && !isPlayable(lesson)))
+    return fail("lesson", 404);
+  const { data: post } = await db.from("posts").select("hidden").eq("message_id", lesson.post_message_id).maybeSingle();
+  if (!post || post.hidden) return fail("lesson", 404);
+  try {
+    if (writing) {
+      const task = await checkedTask(await req.json());
+      if (!task) return fail("files", 400);
+      await writeTask(id, task);
+      return NextResponse.json({ ok: true });
+    }
+    const task = await readTask(id);
+    const files = task.files.map(({ name, size, path }) => ({
+      name,
+      size,
+      ...(editor ? { path } : {}),
+      url: mediaLink(id, path),
+    }));
+    return NextResponse.json({ text: task.text, files }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch {
+    return fail("storage", 503);
+  }
+}
+export const GET = handle;
+export const POST = handle;

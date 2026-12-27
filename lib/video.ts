@@ -2,16 +2,16 @@ import crypto from "crypto";
 
 // Подпись ссылки на видео: плеер не умеет слать заголовки, поэтому право смотреть лежит в самой ссылке
 const TTL = 6 * 3600;
-const mac = (id: number, exp: number) =>
-  crypto.createHmac("sha256", process.env.BOT_TOKEN!).update(`media:${id}:${exp}`).digest("hex");
+const mac = (id: number, exp: number, attachment = "") =>
+  crypto.createHmac("sha256", process.env.BOT_TOKEN!).update(`media:${id}:${exp}` + (attachment ? ":task:"+attachment : "")).digest("hex");
 
-export function mediaLink(id: number): string {
+export function mediaLink(id: number, attachment = ""): string {
   const exp = Math.floor(Date.now() / 1000) + TTL;
-  return `/api/media/${id}?exp=${exp}&sig=${mac(id, exp)}`;
+  return `/api/media/${id}?exp=${exp}&sig=${mac(id, exp, attachment)}` + (attachment ? "&attachment="+encodeURIComponent(attachment) : "");
 }
 export function mediaAllowed(id: number, params: URLSearchParams): boolean {
   const exp = Number(params.get("exp")), sig = Buffer.from(params.get("sig") || "");
-  const good = Buffer.from(mac(id, exp));
+  const good = Buffer.from(mac(id, exp, params.get("attachment") || ""));
   return exp > Date.now() / 1000 && sig.length === good.length && crypto.timingSafeEqual(sig, good);
 }
 export const LINK_TTL = TTL;

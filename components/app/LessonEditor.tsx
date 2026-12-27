@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { adminCall, fitsUpload, uploadLesson, uploadType } from "@/lib/lesson-upload";
 import { useApp } from "./ctx";
 import { Ico, m } from "./dawn";
+import { useTaskEditor } from "./Homework";
 import { Prose } from "./Prose";
 
 const messages: Record<string, string> = {
@@ -24,6 +25,9 @@ type Props = { item: LibraryItem; lesson?: Lesson; name?: string; onDone: () => 
 type Media = { src?: string; embed?: string };
 
 export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
+  const canAttach = !lesson?.parent && !/^домашнее задание/i.test(name);
+  const homework = useTaskEditor(canAttach ? lesson?.lessonId : null);
+  const [savedId, setSavedId] = useState<number | null>(null);
   const { items, reload } = useApp();
   const [title, setTitle] = useState(lesson?.title || name);
   const [description, setDescription] = useState(lesson?.description || "");
@@ -115,6 +119,19 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
     setError("");
     setPercent(0);
     try {
+      const task =
+        operation === "save"
+          ? await homework.prepare(abort.signal, (label, pct) => {
+              setBusy(label);
+              setPercent(pct);
+            })
+          : null;
+      setBusy("Сохранение");
+      let id = savedId || lesson?.lessonId;
+      const save = async (action: string, payload: Record<string, unknown>) => {
+        const result = await adminCall<{ id?: number }>(action, payload);
+        id = result.id || id;
+      };
       const target = {
         id: lesson?.lessonId,
         post: item.messageId,
@@ -136,7 +153,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           id: lesson?.lessonId,
           ...(operation === "move" ? { post: Number(transfer) } : { hidden: true }),
         });
-      else if (source) {
+      else if (!savedId && source) {
         const path = await uploadLesson(source, abort.signal, (label, pct) => {
           setBusy(label);
           setPercent(pct);
@@ -144,7 +161,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
         abort.signal.throwIfAborted();
         setBusy("Сохранение");
         const length = player.current?.duration;
-        await adminCall("lesson.save", {
+        await save("lesson.save", {
           ...target,
           path,
           size: source.size,
@@ -152,16 +169,27 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           name: source.name,
           duration: length && Number.isFinite(length) ? Math.round(length) : target.duration,
         });
-      } else if (external) {
+      } else if (!savedId && external) {
         const url = /^[\w-]{8,40}$/.test(external) ? "https://kinescope.io/" + external : external;
-        await adminCall("lesson.save", { ...target, url });
-      } else {
+        await save("lesson.save", { ...target, url });
+      } else if (!savedId) {
         const { post, position, ...details } = target;
         const data = lesson?.lessonId ? details : { ...details, post, position };
-        await adminCall(lesson?.lessonId ? "lesson.update" : "lesson.plan", {
+        await save(lesson?.lessonId ? "lesson.update" : "lesson.plan", {
           ...data,
           ...(mode === "text" ? { kind: "text" } : {}),
         });
+      }
+      if (task) {
+        if (!id) throw Error("lesson");
+        setSavedId(id);
+        const r = await api("/api/community/homework?id=" + id, { method: "POST", body: JSON.stringify(task) }).catch(
+          () => null,
+        );
+        if (!r?.ok) {
+          setError("Урок сохранён. Домашнее задание не сохранилось. Повторите сохранение задания.");
+          return;
+        }
       }
       await reload();
       onDone();
@@ -190,7 +218,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   if (!ready) options.push(["plan", "План"]);
   return (
     <div className="lesson-editor">
-      <fieldset disabled={!!busy} className={m("stack")}>
+      <fieldset disabled={!!busy || !!savedId} className={m("stack")}>
         <section className={m("panel stack")}>
           <label className={m("f")}>
             {isDocument ? "Название материала" : "Название урока"}
@@ -304,6 +332,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             {description.length} / 8000{!isDocument && ` · Таймкодов найдено ${chapters.chapters.length}`}
           </small>
         </section>
+        {canAttach && homework.editor}
         <section className={m("panel stack")}>
           <h2>Предпросмотр</h2>
           <b>{title || "Название урока"}</b>
@@ -388,7 +417,10 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             className={m("pill")}
             disabled={!!busy}
             onClick={() => {
-              if (confirm("Закрыть без сохранения?")) onDone();
+              if (confirm("Закрыть без сохранения?")) {
+                if (savedId) void reload();
+                onDone();
+              }
             }}
           >
             Назад
@@ -398,13 +430,15 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
               ? busy === "Сохранение"
                 ? "Сохраняем…"
                 : busy + " " + percent + "%"
-              : error && source
-                ? "Продолжить"
-                : source
-                  ? "Загрузить и сохранить"
-                  : mode === "plan"
-                    ? "Запланировать"
-                    : "Сохранить"}
+              : savedId
+                ? "Повторить сохранение задания"
+                : error && (source || homework.dirty)
+                  ? "Продолжить"
+                  : source
+                    ? "Загрузить и сохранить"
+                    : mode === "plan"
+                      ? "Запланировать"
+                      : "Сохранить"}
           </button>
         </div>
       </div>

@@ -77,6 +77,41 @@ const file = {
   }),
 };
 (async () => {
+  const hw = unit("homework", { "./parts": parts });
+  const stored = new Map();
+  const bucket = {
+    info: async () => ({ data: { size: 3000 } }),
+    upload: async (k, b) => {
+      stored.set(k, b);
+      return { error: null };
+    },
+    download: async (k) => (stored.has(k) ? { data: new Blob([stored.get(k)]) } : { error: { statusCode: 404 } }),
+  };
+  const tasks = unit("homework-store", {
+    "./parts": parts,
+    "./homework": hw,
+    "./part-storage": { storedParts },
+    "./supabase": { getServiceClient: () => ({ storage: { from: () => bucket } }) },
+  });
+  const task = {
+    text: "Упражнение",
+    files: ["pdf", "docx"].map((ext) => ({
+      name: "Задание." + ext,
+      path: "12345678-1234-1234-1234-123456789012." + ext,
+      size: 3000,
+    })),
+  };
+  const empty = { text: "", files: [] };
+  assert.deepEqual(await tasks.readTask(5), empty);
+  assert.deepEqual(await tasks.checkedTask(task), task);
+  assert.equal(await tasks.checkedTask({ ...task, files: [{ ...task.files[0], path: "../file.pdf" }] }), null);
+  assert.equal(await tasks.checkedTask({ ...task, files: Array(11).fill(task.files[0]) }), null);
+  await tasks.writeTask(5, task);
+  assert.deepEqual(await tasks.readTask(5), task);
+  assert.deepEqual(await tasks.readTask(6), empty);
+  await tasks.writeTask(5, empty);
+  assert.deepEqual(await tasks.readTask(5), empty);
+  console.log("OK optional homework, two files, isolation by lesson, removal");
   assert.ok(fitsUpload({ name: "book.pdf", type: "", size: 225788448 }));
   assert.ok(fitsUpload({ type: "application/pdf", size: parts.PDF_BYTES }));
   assert.ok(!fitsUpload({ type: "application/pdf", size: parts.PDF_BYTES + 1 }));

@@ -5,6 +5,7 @@ import type { Lesson } from "@/lib/types";
 import { isExtra, partName } from "@/lib/lesson-parts";
 import { formatDuration } from "@/lib/gamification";
 import { api, openLink } from "@/lib/client";
+import { Homework } from "./Homework";
 import { Prose } from "./Prose";
 import { IconFile } from "./icons";
 
@@ -48,12 +49,25 @@ function Part({ part }: { part: Lesson }) {
   );
 }
 
-export function LessonParts({ list }: { list: Lesson[] }) {
-  const groups: [string, Lesson[]][] = [["К уроку", list.filter(isExtra)], ["Домашнее задание", list.filter((l) => !isExtra(l))]];
-  return groups.map(([title, parts]) => parts.length > 0 && (
-    <section key={title} className="panel" style={{ padding: 18, marginTop: 14 }}>
-      <h2 className="t-h2">{title}</h2>
-      {parts.map((p) => <Part key={p.key} part={p} />)}
-    </section>
-  ));
+export function LessonParts({ list, taskId }: { list: Lesson[]; taskId?: number | null }) {
+  const extras = list.filter(isExtra);
+  const tasks = list.filter((l) => !isExtra(l));
+  const task = taskId ? <Homework key={taskId} id={taskId} inline={tasks.length > 0} /> : null;
+  return (
+    <>
+      {extras.length > 0 && (
+        <section className="panel" style={{ padding: 18, marginTop: 14 }}>
+          <h2 className="t-h2">К уроку</h2>
+          {extras.map((p) => <Part key={p.key} part={p} />)}
+        </section>
+      )}
+      {tasks.length > 0 ? (
+        <section className="panel" style={{ padding: 18, marginTop: 14 }}>
+          <h2 className="t-h2">Домашнее задание</h2>
+          {task}
+          {tasks.map((p) => <Part key={p.key} part={p} />)}
+        </section>
+      ) : task}
+    </>
+  );
 }

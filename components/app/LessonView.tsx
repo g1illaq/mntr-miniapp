@@ -9,6 +9,7 @@ import type { Lesson } from "@/lib/types";
 import { BOOK, lessonCount, lessonName, noPoints } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
 import { LessonParts } from "./LessonParts";
+import { VideoStage } from "./VideoStage";
 import { Prose } from "./Prose";
 import { TopBar } from "./ItemView";
 import { LessonRing } from "./Ring";
@@ -33,6 +34,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const last = useRef<number | null>(null);    // откуда продолжается текущий отрезок
   const [at, setAt] = useState(state?.positionSec || 0);
   const [gap, setGap] = useState<number | null>(null); // пропущенное место, если перескочили вперёд
+  const [ratio, setRatio] = useState(16/9);
   const [speed, setSpeed] = useState(1);
   const [source, setSource] = useState<{ src?: string; embed?: string } | null>(null);
   const [problem, setProblem] = useState("");
@@ -92,6 +94,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   };
   const onMeta = () => {
     const v = video.current, pos = state?.positionSec || 0;
+    if (v?.videoWidth && v.videoHeight) setRatio(v.videoWidth / v.videoHeight);
     if (v && pos > 5 && pos < v.duration - 10) v.currentTime = pos;
     else last.current = v?.currentTime ?? 0;
   };
@@ -131,7 +134,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
       <TopBar item={single ? item : undefined} />
       <div style={{ padding: "0 16px 48px" }}>
         {lesson.kind !== "text" && (
-        <div style={{ borderRadius: 22, overflow: "hidden", background: "#000", aspectRatio: "16 / 9", position: "relative" }}>
+        <VideoStage active={!!(source?.embed || inApp)} ratio={ratio}>
           {source?.embed ? (
             <iframe src={source.embed} title={lesson.title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
           ) : isVideo && source?.src ? (
@@ -162,7 +165,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
               </span>
             </span>
           )}
-        </div>
+        </VideoStage>
         )}
 
         {problem && lesson.playable && isVideo && <button className="btn btn-ghost btn-block" style={{ marginTop: 12 }} onClick={() => setTry(tries + 1)}>Попробовать ещё раз</button>}
@@ -206,7 +209,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
           </section>
         )}
 
-        {lesson.parts && <LessonParts list={lesson.parts} />}
+        <LessonParts list={lesson.parts ?? []} taskId={pendingLesson(lesson) ? null : lesson.lessonId} />
 
         <div style={{ marginTop: 14 }}>
           {done ? (
