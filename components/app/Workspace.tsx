@@ -12,6 +12,7 @@ import { MoveFiles } from "./MoveFiles";
 import { MemberStats } from "./Stats";
 import { Chips, GoalsPage, Head, isQuiet, Meter, number, PanelIco, PeoplePage, QuestionsPage, RankingPage, Seen, SprintPage, Table, Tiles, TipsPage, Who, type PageIcon, type PeopleFilter } from "./PanelPages";
 import { EventsAdmin } from "./EventsAdmin";
+import { LessonOrder } from "./LessonOrder";
 import { LessonEditor } from "./LessonEditor";
 import { pendingLesson } from "./LessonView";
 import { isExtra, lessonName } from "@/lib/lesson-parts";
@@ -331,7 +332,8 @@ export function Workspace({ member, account }: { member?: number; account: React
   const [topic, filterTopic] = useState(""),
     [focus, focusBlock] = useState(0),
     [find, search] = useState(""),
-    [only, filter] = useState(false);
+    [only, filter] = useState(false),
+    [ordering, order] = useState(0); // в каком блоке сейчас переставляют уроки
   const [editing, edit] = useState<"settings" | "create" | Lesson | "new" | null>(null);
   const [draft, setDraft] = useState(""); // название нового урока, если его уже знаем
   const [libraryFilter, setLibraryFilter] = useState("Все");
@@ -695,6 +697,11 @@ export function Workspace({ member, account }: { member?: number; account: React
                         </small>
                       </div>
                       <div className="mn-actions">
+                        {ordering !== i.id && i.lessons.filter((l) => !l.parent).length > 1 && (
+                          <button className="mn-action" onClick={() => order(i.id)}>
+                            Порядок уроков
+                          </button>
+                        )}
                         <button className="mn-action" onClick={() => open(i, "settings")}>
                           Настройки
                         </button>
@@ -703,7 +710,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                         </button>
                       </div>
                     </div>
-                    <div className="m-panel">
+                    {ordering === i.id ? <LessonOrder item={i} onDone={() => order(0)} /> : <div className="m-panel">
                       {!i.lessons.length && <p>{i.subtitle || i.body?.slice(0, 160) || "В блоке пока нет уроков"}</p>}
                       {/* Файлы урока правят внутри урока. Отдельной строкой видно только то, что ждёт загрузки */}
                       {inOrder(i).filter((l) => !l.parent || pendingLesson(l)).map(
@@ -732,7 +739,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                             </div>
                           ),
                       )}
-                    </div>
+                    </div>}
                   </section>
                 ))
               )}

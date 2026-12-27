@@ -2,7 +2,7 @@ import { getServiceClient } from "@/lib/supabase";
 import type { ItemKind, Lesson, LibraryItem } from "@/lib/types";
 import { stripEmoji } from "@/lib/text";
 import { topicOf } from "@/lib/community";
-import { groupParts, markParts, splitsHomework } from "@/lib/lesson-parts";
+import { groupParts, inPlace, markParts, splitsHomework } from "@/lib/lesson-parts";
 export { stripEmoji };
 
 export const CHANNEL_ID = -1003555330551;
@@ -28,6 +28,7 @@ interface PostRow {
   summary?: string | null;
   body_own?: string | null;
   study_min?: number | null;
+  lesson_order?: number[] | null;
 }
 
 export interface LessonRow {
@@ -203,8 +204,9 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     media: (row?.mime_type?.match(/^(image|audio)\//)?.[1] as Lesson["media"]) ?? null,
   }));
   // Вместе с уроком уходят и файлы внутри него
-  const lessons = (splitsHomework(post.message_id) ? markParts(all, removed) : all)
-    .filter((l) => !removed.has(l.key) && !(l.parent && removed.has(l.parent)))
+  const alive = (splitsHomework(post.message_id) ? markParts(all, removed) : all)
+    .filter((l) => !removed.has(l.key) && !(l.parent && removed.has(l.parent)));
+  const lessons = inPlace(alive, post.lesson_order)
     .map((l, i) => ({ ...l, position: i + 1 }));
 
   return {

@@ -32,6 +32,33 @@ export function markParts(lessons: Lesson[], removed = new Set<string>()): Lesso
   return marked.map((l) => (l.parent ? { ...l, parent: byNo.get(Number(l.title.match(PART_OF)?.[1])) ?? l.parent } : l));
 }
 
+// Имя урока в сохранённом порядке: id, а у места без файла минус его номер. Когда файл загрузят, место узнаётся по номеру
+const slotOf = (l: Lesson) => -Number(l.key.split(":")[1]);
+export const orderId = (l: Lesson) => l.lessonId ?? slotOf(l);
+
+// Порядок из админки. Урок переезжает вместе со своими файлами, новые уроки встают в конец. Ключи не меняются
+export function inPlace(lessons: Lesson[], order?: number[] | null): Lesson[] {
+  if (!order?.length) return lessons;
+  const at = new Map(order.map((id, i) => [Number(id), i]));
+  const place = (l: Lesson) => at.get(orderId(l)) ?? at.get(slotOf(l)) ?? order.length;
+  const heads = lessons.filter((l) => !l.parent).sort((a, b) => place(a) - place(b));
+
+  // Раздел остаётся цельным: урок, попавший между уроками другого раздела, становится его частью
+  const main = new Map<string | null, [start: number, size: number]>();
+  for (let i = 0, end = 0; i < heads.length; i = end) {
+    while (end < heads.length && heads[end].module === heads[i].module) end++;
+    if (end - i > (main.get(heads[i].module)?.[1] ?? 0)) main.set(heads[i].module, [i, end - i]);
+  }
+  const home = heads.map((l, i) => { const [start, size] = main.get(l.module)!; return i >= start && i < start + size; });
+  let no = 0, part = heads[home.indexOf(true)]?.module ?? null;
+  return heads.flatMap((l, i) => {
+    if (home[i]) part = l.module;
+    const counted = !!l.label?.startsWith("Урок");
+    if (counted) no = Number(l.title.match(LESSON_NO)?.[1]) || no + 1;
+    return [{ ...l, module: part, ...(counted ? { label: `Урок ${no}` } : {}) }, ...lessons.filter((p) => p.parent === l.key)];
+  });
+}
+
 // Для участника: файлы урока лежат внутри урока, в списке и в счёте остаются только сами уроки
 export function groupParts(item: LibraryItem): LibraryItem {
   if (!item.lessons.some((l) => l.parent)) return item;

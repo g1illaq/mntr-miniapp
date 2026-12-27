@@ -695,3 +695,26 @@ body:has(.mn-office) {
 .mn-table td:first-child { min-width: 170px; }
 .mn-office .mn-row[data-part] { padding-block: 9px; font-weight: 400; }
 .mn-office .mn-delete { color: #c62f3b; }
+
+/* Перестановка уроков */
+.mn-order-bar { position: sticky; top: 0; z-index: 2; padding: 10px 0; background: #fff; border-bottom: 1px solid var(--m-line); }
+.mn-block .mn-order > div + div { border-top: 0; margin-top: 0; }
+.mn-order .mn-row { gap: 10px; padding: 9px 0; cursor: grab; background: #fff; }
+.mn-order .mn-row[data-moved] { background: #eaf1ff; box-shadow: 0 0 0 4px #eaf1ff; border-radius: 6px; }
+.mn-order .mn-row[data-drag] { opacity: .55; }
+.mn-grip { color: #8992a4; font-size: 18px; line-height: 1; }
+.mn-order .mn-row select { flex: none; width: 132px; min-height: 36px; margin: 0; padding: 0 8px; font-size: 13px; }
+.mn-order .mn-row .mn-action { flex: none; width: 36px; min-height: 36px; padding: 0; justify-content: center; }
+.mn-order .mn-row .mn-action:disabled { opacity: .35; }
+.mn-order-bar > small { flex: 1; }
+.mn-order-bar .mn-actions { flex: none; }
+.mn-up, .mn-down { display: grid; }
+.mn-up { transform: rotate(90deg); }
+.mn-down { transform: rotate(-90deg); }
+@media (max-width: 700px) {
+  .mn-order-bar { flex-wrap: wrap; }
+  .mn-order-bar > small { flex-basis: 100%; }
+  .mn-order .mn-row { flex-wrap: wrap; }
+  .mn-order .mn-row .mn-grow { flex: 1 1 calc(100% - 40px); }
+  .mn-order .mn-row select { flex: 1; }
+}

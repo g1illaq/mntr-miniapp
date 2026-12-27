@@ -162,6 +162,13 @@ export async function POST(req: Request) {
       }).select("id").single();
       return error ? dbFail("lesson.save", error) : NextResponse.json({ ok: true, id: data.id });
     }
+    // Порядок уроков в блоке: полный список, как он стоит в админке
+    case "lesson.order": {
+      const order = Array.isArray(b.order) ? b.order.map(Number) : [];
+      if (!order.length || order.length > 1000 || !order.every((n) => Number.isSafeInteger(n) && n) || new Set(order).size !== order.length) return fail("fields", 400);
+      const { data, error } = await db.from("posts").update({ lesson_order: order }).eq("id", Number(b.id)).select("id").maybeSingle();
+      return error ? dbFail("lesson.order", error) : data ? NextResponse.json({ ok: true }) : fail("fields", 404);
+    }
     // Урок без файла: текстовый или запланированный, с описанием и датой выхода
     case "lesson.plan": {
       const own = details(b);
