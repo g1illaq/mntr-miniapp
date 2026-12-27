@@ -1,3 +1,4 @@
+import { stripEmoji } from "@/lib/text";
 import type { Lesson, LibraryItem } from "@/lib/types";
 
 /*
@@ -86,4 +87,16 @@ export function partName(title: string): string {
   if (hw) return `${hw[1] ? "Дополнительно, лист" : "Лист"} ${hw[2] || 1}`;
   if (/^на этой странице/i.test(title)) return "На этой странице проверяйте себя";
   return title.replace(/^иллюстрация к уроку/i, "Иллюстрация");
+}
+
+// Описание под уроком в списке: первые строки без ссылок, тайм-кодов и слов вроде «Содержание урока:»
+export function teaser(l: Lesson): string {
+  return (l.description || "")
+    .replace(/https?:\/\/\S+/g, "")
+    .split("\n")
+    .map((x) => stripEmoji(x).replace(/^([—\-–•·]|\d{1,2}[.)])\s*/, "").replace(/\s*[.;,]$/, ""))
+    .filter((x) => /[a-zа-яё]{2}/i.test(x) && !/:$/.test(x) && !/\d:\d\d/.test(x) && x.toLowerCase() !== l.title.toLowerCase())
+    .slice(0, 3)
+    .join(". ")
+    .slice(0, 220);
 }

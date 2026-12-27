@@ -15,7 +15,7 @@ import { EventsAdmin } from "./EventsAdmin";
 import { LessonOrder } from "./LessonOrder";
 import { LessonEditor } from "./LessonEditor";
 import { pendingLesson } from "./LessonView";
-import { isExtra, lessonName } from "@/lib/lesson-parts";
+import { isExtra, lessonName, teaser } from "@/lib/lesson-parts";
 import { plural } from "@/lib/gamification";
 import type { TaskSize } from "@/lib/homework";
 
@@ -741,6 +741,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                                 <span className="mn-index">{l.parent ? "" : l.label ? l.label.match(/\d+/)?.[0] ?? "•" : l.position}</span>
                                 <span className="mn-grow">
                                   {l.title}
+                                  {teaser(l) && <small className="mn-about">{teaser(l)}</small>}
                                   <small>
                                     {[
                                       l.duration ? Math.ceil(l.duration / 60) + " мин" : "",
