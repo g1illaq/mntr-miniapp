@@ -334,6 +334,7 @@ export function Workspace({ member, account }: { member?: number; account: React
     [find, search] = useState(""),
     [only, filter] = useState(false),
     [ordering, order] = useState(0); // в каком блоке сейчас переставляют уроки
+  const [removing, setRemoving] = useState<string | null>(null), [notice, setNotice] = useState("");
   const [editing, edit] = useState<"settings" | "create" | Lesson | "new" | null>(null);
   const [draft, setDraft] = useState(""); // название нового урока, если его уже знаем
   const [libraryFilter, setLibraryFilter] = useState("Все");
@@ -370,6 +371,21 @@ export function Workspace({ member, account }: { member?: number; account: React
     focusBlock(i.id);
     edit(q);
     top();
+  };
+  // Урок прячется, а не стирается: его возвращают в разделе «Удалённые»
+  const remove = async (l: Lesson) => {
+    if (!confirm(`Удалить «${l.title}»?\n\n${l.parent ? "Файл исчезнет" : "Урок исчезнет у участников вместе с файлами и домашним заданием"}. Вернуть можно в разделе «Удалённые».`)) return;
+    setRemoving(l.key);
+    setNotice("");
+    try {
+      await adminCall("lesson.update", { id: l.lessonId, hidden: true });
+      await reload();
+      setNotice(`«${l.title}» удалён. Вернуть можно в разделе «Удалённые».`);
+    } catch {
+      setNotice(`«${l.title}» не удалился. Проверьте интернет и попробуйте ещё раз.`);
+    }
+    setRemoving(null);
+    setTimeout(() => setNotice(""), 7000);
   };
   const heading = tabs.find(([id]) => id === page)![1];
   const matches = (text: string) => text.toLowerCase().includes(find.trim().toLowerCase());
@@ -619,6 +635,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                   </button>
                 </div>
               </section>
+              {notice && <p role="status" className="mn-notice">{notice}</p>}
               {page === "courses" && (
                 <Tiles
                   list={[
@@ -719,6 +736,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                           (matches(l.title) || matches(i.title)) && (
                             <div key={l.key}>
                               {l.module && l.module !== inOrder(i).filter((x) => !x.parent || pendingLesson(x))[n - 1]?.module && <h3>{l.module}</h3>}
+                              <div className="mn-pair">
                               <button className="mn-row" data-part={!!l.parent || undefined} onClick={() => open(i, l)}>
                                 <span className="mn-index">{l.parent ? "" : l.label ? l.label.match(/\d+/)?.[0] ?? "•" : l.position}</span>
                                 <span className="mn-grow">
@@ -736,6 +754,13 @@ export function Workspace({ member, account }: { member?: number; account: React
                                 <span className={"mn-badge " + (pendingLesson(l) ? "warn" : "ok")}>{status(l)}</span>
                                 <Ico n="next" size={16} />
                               </button>
+                              {/* Место из программы без загруженного урока удалять нечего */}
+                              {l.lessonId && (
+                                <button className="mn-bin" title="Удалить" aria-label={`Удалить: ${l.title}`} disabled={!!removing} onClick={() => remove(l)}>
+                                  <Ico n="bin" size={18} />
+                                </button>
+                              )}
+                              </div>
                             </div>
                           ),
                       )}

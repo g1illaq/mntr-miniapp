@@ -50,12 +50,15 @@ export function inPlace(lessons: Lesson[], order?: number[] | null): Lesson[] {
     if (end - i > (main.get(heads[i].module)?.[1] ?? 0)) main.set(heads[i].module, [i, end - i]);
   }
   const home = heads.map((l, i) => { const [start, size] = main.get(l.module)!; return i >= start && i < start + size; });
+  // Номера пересчитываем, только если сами уроки поменялись местами: после удаления соседа номер у урока прежний
+  const counted = (l: Lesson) => !!l.label?.startsWith("Урок");
+  const was = lessons.filter((l) => !l.parent && counted(l)), renumber = heads.filter(counted).some((l, i) => l !== was[i]);
   let no = 0, part = heads[home.indexOf(true)]?.module ?? null;
   return heads.flatMap((l, i) => {
     if (home[i]) part = l.module;
-    const counted = !!l.label?.startsWith("Урок");
-    if (counted) no = Number(l.title.match(LESSON_NO)?.[1]) || no + 1;
-    return [{ ...l, module: part, ...(counted ? { label: `Урок ${no}` } : {}) }, ...lessons.filter((p) => p.parent === l.key)];
+    const fresh = renumber && counted(l);
+    if (fresh) no = Number(l.title.match(LESSON_NO)?.[1]) || no + 1;
+    return [{ ...l, module: part, ...(fresh ? { label: `Урок ${no}` } : {}) }, ...lessons.filter((p) => p.parent === l.key)];
   });
 }
 

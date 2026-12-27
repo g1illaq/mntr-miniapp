@@ -718,3 +718,11 @@ body:has(.mn-office) {
   .mn-order .mn-row .mn-grow { flex: 1 1 calc(100% - 40px); }
   .mn-order .mn-row select { flex: 1; }
 }
+
+/* Удаление урока прямо из списка */
+.mn-pair { display: flex; align-items: center; gap: 6px; }
+.mn-office .mn-pair .mn-row { flex: 1; min-width: 0; border-bottom: 0; }
+.mn-bin { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: #8992a4; }
+.mn-bin:hover, .mn-bin:focus-visible { background: #fdecec; color: #b3261e; }
+.mn-bin:disabled { opacity: .4; }
+.mn-notice { position: fixed; z-index: 20; right: 24px; bottom: 24px; max-width: min(420px, calc(100vw - 48px)); padding: 14px 18px; border-radius: 12px; background: #0b1430; color: #fff; font-weight: 500; box-shadow: 0 10px 30px rgba(11, 20, 48, .25); }

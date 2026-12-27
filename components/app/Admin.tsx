@@ -224,7 +224,7 @@ export function Hidden({ empty = false }: { empty?: boolean }) {
     <section className={m("panel")}>
       <h2>Удалённые</h2>
       {list.map((p) => (
-        <button key={`${p.item}${p.id}`} className={m("item")} onClick={() => { if (confirm(p.item === undefined ? "Вернуть блок в программу?" : "Вернуть урок на прежнее место?")) void call(p.item === undefined ? "post.update" : "lesson.update", { id: p.id, hidden: false }).then(() => Promise.all([load(), reload()])).catch(() => setFailed(true)); }}>
+        <button key={`${p.item}${p.id}`} className={m("item")} onClick={() => { if (confirm(p.item === undefined ? "Вернуть блок в программу?" : "Вернуть урок в курс?")) void call(p.item === undefined ? "post.update" : "lesson.update", { id: p.id, hidden: false }).then(() => Promise.all([load(), reload()])).catch(() => setFailed(true)); }}>
           <span><b>{p.title}</b><small>{p.item === undefined ? "Блок" : p.item || "Урок"} · Нажмите, чтобы вернуть</small></span>
         </button>
       ))}
