@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdmin, requireMember, fail } from "@/lib/community-server";
 import { EDITOR_IDS } from "@/lib/auth";
 import { getServiceClient } from "@/lib/supabase";
-import { readTask, checkedTask, writeTask } from "@/lib/homework-store";
+import { readTask, checkedTask, writeTask, countTasks } from "@/lib/homework-store";
 import { mediaLink } from "@/lib/video";
 import { isPlayable } from "@/lib/library";
 
@@ -12,7 +12,18 @@ async function handle(req: Request) {
   const user = writing ? requireAdmin(req) : await requireMember(req);
   if (user instanceof NextResponse) return user;
   const editor = EDITOR_IDS.includes(user.id);
-  const id = Number(new URL(req.url).searchParams.get("id"));
+  const asked = new URL(req.url).searchParams.get("id");
+  // Без номера урока: сводка по всем заданиям, только для админки
+  if (!writing && asked === null) {
+    const admin = requireAdmin(req);
+    if (admin instanceof NextResponse) return admin;
+    try {
+      return NextResponse.json(await countTasks(), { headers: { "Cache-Control": "private, no-store" } });
+    } catch {
+      return fail("storage", 503);
+    }
+  }
+  const id = Number(asked);
   if (!Number.isSafeInteger(id) || id < 1) return fail("lesson", 400);
   const db = getServiceClient();
   const { data: lesson, error } = await db

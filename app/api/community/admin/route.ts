@@ -89,6 +89,13 @@ export async function POST(req: Request) {
       const { data, error } = await db.storage.from("lessons").createSignedUploadUrl(`${crypto.randomUUID()}.${ext}`);
       return error ? dbFail("lesson.upload", error) : NextResponse.json({ path: data.path, url: data.signedUrl });
     }
+    // Дошёл ли файл целиком: ответ хранилища мог потеряться по дороге
+    case "lesson.arrived": {
+      const path = text(b.path, 100);
+      if (!/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
+      const { data } = await db.storage.from("lessons").info(path);
+      return NextResponse.json({ ok: !!data && Number(data.size ?? data.metadata?.size) === Number(b.size) });
+    }
     case "lesson.save": {
       const url = text(b.url, 1500), embed = url ? embedOf(url) : null, path = text(b.path, 100);
       if (url && !embed) return fail("link", 400);

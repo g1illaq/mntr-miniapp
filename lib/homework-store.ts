@@ -1,5 +1,5 @@
 import { getServiceClient } from "./supabase";
-import { type Task, type Resource, validFile, MAX_FILES } from "./homework";
+import { type Task, type TaskSize, type Resource, validFile, MAX_FILES } from "./homework";
 import { countParts, splitSize, SINGLE_BYTES } from "./parts";
 import { storedParts } from "./part-storage";
 
@@ -14,6 +14,19 @@ export async function readTask(id: number): Promise<Task> {
     throw error;
   }
   return JSON.parse(await data.text());
+}
+
+// Сколько файлов добавлено к каждому уроку: для списка уроков в админке
+export async function countTasks(): Promise<Record<number, TaskSize>> {
+  const { data, error } = await bucket().list("homework-v1", { limit: 1000 });
+  if (error) throw error;
+  const ids = (data || []).map((f) => parseInt(f.name)).filter((id) => id > 0);
+  return Object.fromEntries(
+    await Promise.all(ids.map(async (id) => {
+      const task = await readTask(id);
+      return [id, { files: task.files.length, text: !!task.text }] as const;
+    })),
+  );
 }
 
 export async function checkedTask(value: unknown): Promise<Task | null> {

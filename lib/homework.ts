@@ -5,6 +5,7 @@ export type Resource = { name: string; size: number; path: string };
 // order: порядок листов в уроке. «l12» это файл из программы с таким id, «f0» вложение по номеру в files.
 // Есть order, значит задание собрали в новом редакторе и текст в нём полный
 export type Task = { text: string; files: Resource[]; order?: string[] };
+export type TaskSize = { files: number; text: boolean };
 export type VisibleTask = { text: string; order?: string[]; files: { name: string; size: number; url: string; path?: string }[] };
 export function validFile({ name, size }: { name: string; size: number }) {
   if (typeof name !== "string" || name.length > 200 || /[\\/\u0000-\u001f]/.test(name)) return false;

@@ -2,8 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Lesson, LibraryItem } from "@/lib/types";
 import { splitChapters, embedAt } from "@/lib/watch";
-import { api } from "@/lib/client";
-import { adminCall, fitsUpload, uploadLesson, uploadType } from "@/lib/lesson-upload";
+import { api, tgApp } from "@/lib/client";
+import { adminCall, adminRetry, fitsUpload, forgetFiles, setUploading, uploadLesson, uploadType } from "@/lib/lesson-upload";
 import { useApp } from "./ctx";
 import { Ico, m } from "./dawn";
 import { useTaskEditor } from "./Homework";
@@ -16,7 +16,8 @@ const messages: Record<string, string> = {
     "Хранилище не приняло файл. Проверьте свободное место и соединение. Загрузку большого файла можно продолжить с места остановки.",
   incomplete: "Загружены не все части. Выберите этот же файл и продолжите.",
   link: "Проверьте ссылку на YouTube, VK Видео, Rutube или Kinescope.",
-  auth: "Войдите в админку заново.",
+  auth: "Вход в админку закончился. Откройте её в новой вкладке, войдите и нажмите здесь «Продолжить». Загруженное сохранится.",
+  lost: "Связь прервалась. Нажмите «Продолжить»: то, что уже загружено, второй раз не загружается.",
   admin: "Доступно только редактору.",
   lesson: "Проверьте название и содержание урока.",
 };
@@ -94,9 +95,26 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
       e.preventDefault();
       e.returnValue = true;
     };
+    const tg = tgApp();
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    setUploading(true);
+    try { tg?.enableClosingConfirmation?.(); } catch {}
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      setUploading(false);
+      try { tg?.disableClosingConfirmation?.(); } catch {}
+    };
   }, [busy]);
+  // Файл, брошенный мимо рамки, браузер открывает вместо админки
+  useEffect(() => {
+    const stay = (e: DragEvent) => e.preventDefault();
+    window.addEventListener("dragover", stay);
+    window.addEventListener("drop", stay);
+    return () => {
+      window.removeEventListener("dragover", stay);
+      window.removeEventListener("drop", stay);
+    };
+  }, []);
   const choose = (f?: File) => {
     if (!f) return;
     if (!fitsUpload(f)) {
@@ -132,7 +150,8 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
       setBusy("Сохранение");
       let id = savedId || lesson?.lessonId;
       const save = async (action: string, payload: Record<string, unknown>) => {
-        const result = await adminCall<{ id?: number }>(action, payload);
+        // Новый урок не повторяем сами: если потерялся только ответ, получилось бы два урока
+        const result = await (payload.id ? adminRetry : adminCall)<{ id?: number }>(action, payload);
         id = result.id || id;
       };
       const target = {
@@ -172,6 +191,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           name: source.name,
           duration: length && Number.isFinite(length) ? Math.round(length) : target.duration,
         });
+        forgetFiles([path]);
       } else if (!savedId && external) {
         const url = /^[\w-]{8,40}$/.test(external) ? "https://kinescope.io/" + external : external;
         await save("lesson.save", { ...target, url });
@@ -193,6 +213,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           setError("Урок сохранён. Домашнее задание не сохранилось. Повторите сохранение задания.");
           return;
         }
+        forgetFiles(task.files.map((f) => f.path));
         for (const old of homework.removed) await adminCall("lesson.update", { id: old, hidden: true });
       }
       await reload();

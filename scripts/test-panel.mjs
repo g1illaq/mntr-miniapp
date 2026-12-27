@@ -85,6 +85,7 @@ const file = {
       stored.set(k, b);
       return { error: null };
     },
+    list: async (dir) => ({ data: [...stored.keys()].filter((k) => k.startsWith(dir + "/")).map((k) => ({ name: k.slice(dir.length + 1) })) }),
     download: async (k) => (stored.has(k) ? { data: new Blob([stored.get(k)]) } : { error: { statusCode: 404 } }),
   };
   const tasks = unit("homework-store", {
@@ -112,6 +113,7 @@ const file = {
   await tasks.writeTask(5, task);
   assert.deepEqual(await tasks.readTask(5), task);
   assert.deepEqual(await tasks.readTask(6), empty);
+  assert.deepEqual(await tasks.countTasks(), { 5: { files: 2, text: true } });
   await tasks.writeTask(5, empty);
   assert.deepEqual(await tasks.readTask(5), empty);
   console.log("OK optional homework, two files, isolation by lesson, removal");

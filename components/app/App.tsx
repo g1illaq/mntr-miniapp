@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
 import { api, useProgress, tgApp, initData, haptic } from "@/lib/client";
+import { mayLeave } from "@/lib/lesson-upload";
 import { achievements, activities, bestStreak, levelOf, newsOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
 import { BOOK, groupParts, noPoints } from "@/lib/lesson-parts";
 import { currentMonth, lightOf, type GoalPlan } from "@/lib/community";
@@ -101,8 +102,8 @@ export default function App() {
 
   /* ── Навигация + системная кнопка «Назад» ───────────────────────── */
   const push = useCallback((r: Route) => { haptic("light"); setStack((s) => [...s, r]); }, []);
-  const pop = useCallback(() => setStack((s) => s.slice(0, -1)), []);
-  const setTab = useCallback((t: Tab) => { haptic("select"); setStack([]); setCalendarDay(undefined); setTabState(t); window.scrollTo(0, 0); }, []);
+  const pop = useCallback(() => { if (mayLeave()) setStack((s) => s.slice(0, -1)); }, []);
+  const setTab = useCallback((t: Tab) => { if (!mayLeave()) return; haptic("select"); setStack([]); setCalendarDay(undefined); setTabState(t); window.scrollTo(0, 0); }, []);
 
   /* ── Анкета ─────────────────────────────────────────────────────── */
   const { status, state: person } = community;

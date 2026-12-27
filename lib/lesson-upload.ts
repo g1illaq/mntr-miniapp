@@ -1,4 +1,4 @@
-import { api } from "./client";
+import { api, storageGet, storageSet } from "./client";
 import { canSplit, countParts, PART_BYTES, partSize, SINGLE_BYTES } from "./parts";
 
 export async function adminCall<T = unknown>(
@@ -12,22 +12,72 @@ export async function adminCall<T = unknown>(
   return result;
 }
 
+// Повтор безопасен только там, где второй такой же запрос ничего не испортит
+export async function adminRetry<T = unknown>(action: string, data: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await adminCall<T>(action, data, signal);
+    } catch (e) {
+      // TypeError: запрос не дошёл или ответ потерялся. Отказ сервера повторять незачем
+      if (signal?.aborted || !(e instanceof TypeError) || attempt === 3) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+    }
+  }
+}
+
+// Идёт ли загрузка: приложение спрашивает перед уходом со страницы
+let active = false;
+export const setUploading = (on: boolean) => { active = on; };
+export const mayLeave = () => !active || confirm("Идёт загрузка. Если уйти, урок не сохранится. Всё равно выйти?");
+
+// Файл, который уже ушёл в хранилище, но ещё не сохранён в уроке. После обрыва второй раз его не загружаем
+const SENT = "mntr_sent_files", SENT_MS = 86400000;
+type Sent = Record<string, { path: string; at: number }>;
+const sentFiles = () => Object.fromEntries(Object.entries(storageGet<Sent>(SENT, {})).filter(([, x]) => Date.now() - x.at < SENT_MS));
+const sentKey = (f: File) => [f.name, f.size, f.lastModified].join("|");
+export const forgetFiles = (paths: (string | undefined)[]) =>
+  storageSet(SENT, Object.fromEntries(Object.entries(sentFiles()).filter(([, x]) => !paths.includes(x.path))));
+
+const QUIET_MS = 120000; // столько ждём без единого байта или ответа, потом считаем связь потерянной
 function put(url: string, body: Blob, signal: AbortSignal, progress: (bytes: number) => void) {
   return new Promise<void>((resolve, reject) => {
     signal.throwIfAborted();
     const x = new XMLHttpRequest();
     const cancel = () => x.abort();
+    const lost = () => reject(new Error("lost"));
+    let quiet: ReturnType<typeof setTimeout>;
+    const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => { lost(); x.abort(); }, QUIET_MS); };
     x.open("PUT", url);
-    x.timeout = 900000;
     x.setRequestHeader("Content-Type", body.type || "application/octet-stream");
-    x.upload.onprogress = (e) => progress(e.loaded);
+    x.upload.onprogress = (e) => { alive(); progress(e.loaded); };
     x.onload = () => (x.status >= 200 && x.status < 300 ? resolve() : reject(new Error("storage")));
-    x.onerror = x.ontimeout = () => reject(new Error("Связь прервалась. Попробуйте продолжить загрузку."));
+    x.onerror = lost;
     x.onabort = () => reject(new DOMException("Пауза", "AbortError"));
-    x.onloadend = () => signal.removeEventListener("abort", cancel);
+    x.onloadend = () => { clearTimeout(quiet); signal.removeEventListener("abort", cancel); };
     signal.addEventListener("abort", cancel, { once: true });
+    alive();
     x.send(body);
   });
+}
+
+async function uploadWhole(file: File, signal: AbortSignal, progress: (bytes: number) => void) {
+  const { size, name } = file, key = sentKey(file);
+  const arrived = async (path: string) => (await adminRetry<{ ok: boolean }>("lesson.arrived", { path, size }, signal)).ok;
+  const before = sentFiles()[key]?.path;
+  if (before && (await arrived(before))) return before;
+  for (let attempt = 0; ; attempt++) {
+    const { path, url } = await adminRetry<{ path: string; url: string }>("lesson.upload", { size, name }, signal);
+    storageSet(SENT, { ...sentFiles(), [key]: { path, at: Date.now() } });
+    try {
+      await put(url, file, signal, progress);
+      return path;
+    } catch (e) {
+      signal.throwIfAborted();
+      // Файл мог дойти целиком, а потерялся только ответ
+      if (await arrived(path)) return path;
+      if (attempt === 2) throw e;
+    }
+  }
 }
 
 export const uploadType = (file: File) =>
@@ -42,15 +92,7 @@ export async function uploadLesson(file: File, signal: AbortSignal, report: (lab
   const size = file.size;
   if (!fitsUpload(file)) throw new Error("size");
   const progress = (bytes: number) => report("Загрузка", Math.min(99, Math.floor((100 * bytes) / size)));
-  if (size <= SINGLE_BYTES) {
-    const { path, url } = await adminCall<{ path: string; url: string }>(
-      "lesson.upload",
-      { size, name: file.name },
-      signal,
-    );
-    await put(url, file, signal, progress);
-    return path;
-  }
+  if (size <= SINGLE_BYTES) return uploadWhole(file, signal, progress);
   const total = countParts(size);
   const part = (i: number) => file.slice(i * PART_BYTES, (i + 1) * PART_BYTES);
   const sums = new Uint8Array(total * 32);
@@ -63,7 +105,7 @@ export async function uploadLesson(file: File, signal: AbortSignal, report: (lab
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", sums)), (b) =>
     b.toString(16).padStart(2, "0"),
   ).join("");
-  const inspect = () => adminCall<{ path: string; done: number[] }>("lesson.parts", { size, hash }, signal);
+  const inspect = () => adminRetry<{ path: string; done: number[] }>("lesson.parts", { size, hash }, signal);
   const { path, done } = await inspect();
   const complete = new Set(done);
   let uploaded = done.reduce((sum, i) => sum + partSize(size, i), 0);
@@ -73,7 +115,7 @@ export async function uploadLesson(file: File, signal: AbortSignal, report: (lab
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
       try {
-        const { url } = await adminCall<{ url: string }>("lesson.parts", { size, hash, index }, signal);
+        const { url } = await adminRetry<{ url: string }>("lesson.parts", { size, hash, index }, signal);
         await put(url, part(index), signal, (sent) => progress(uploaded + sent));
         break;
       } catch (e) {

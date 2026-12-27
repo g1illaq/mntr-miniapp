@@ -5,7 +5,7 @@ import { api } from "@/lib/client";
 import { TOPICS, type Topic } from "@/lib/community";
 import type { LibraryItem } from "@/lib/types";
 import { LessonEditor } from "./LessonEditor";
-import { adminCall as call } from "@/lib/lesson-upload";
+import { adminCall as call, mayLeave } from "@/lib/lesson-upload";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
 import { pendingLesson } from "./LessonView";
@@ -74,7 +74,7 @@ function Hub() {
   return (
     <>
       <h1 className={m("big")} style={{ fontSize: 34 }}><b>Админка</b></h1>
-      <div className={m("seg")} role="group" aria-label="Раздел">{ADMIN_PARTS.map(([k, t]) => <button key={k} aria-pressed={part === k} onClick={() => setPart(k)}>{t}</button>)}</div>
+      <div className={m("seg")} role="group" aria-label="Раздел">{ADMIN_PARTS.map(([k, t]) => <button key={k} aria-pressed={part === k} onClick={() => mayLeave() && setPart(k)}>{t}</button>)}</div>
       <AdminPart part={part} />
     </>
   );
@@ -160,17 +160,17 @@ function Manage({ item }: { item: LibraryItem }) {
       <section className={m("panel")}>
         <h2>Уроки</h2>
         <small>{missing ? `Не загружено: ${missing} из ${item.lessons.length}. Нажмите на урок и добавьте файл или ссылку` : item.lessons.length ? "Все уроки открываются в приложении" : "Пока пусто"}</small>
-        {missing > 0 && missing < item.lessons.length && <button className={m("pill")} style={{ margin: "12px 0 4px" }} aria-pressed={!only} onClick={() => setOnly(!only)}>{only ? "Показать все уроки" : "Только незагруженные"}</button>}
+        {missing > 0 && missing < item.lessons.length && <button className={m("pill")} style={{ margin: "12px 0 4px" }} aria-pressed={!only} onClick={() => mayLeave() && setOnly(!only)}>{only ? "Показать все уроки" : "Только незагруженные"}</button>}
         {shown.map((l) => (
           <div key={l.key}>
-            <button className={m("item")} aria-expanded={open === l.key} onClick={() => setOpen(open === l.key ? null : l.key)}>
+            <button className={m("item")} aria-expanded={open === l.key} onClick={() => mayLeave() && setOpen(open === l.key ? null : l.key)}>
               <span><b>{l.position}. {l.title}</b><small>{l.kind === "text" ? "Текст" : pendingLesson(l) ? (l.kind === "document" ? "Нет файла" : "Нет видео") : l.kind === "document" ? "Файл загружен" : "Видео в приложении"}</small></span>
               <Ico n={pendingLesson(l) ? "next" : "ok"} size={20} />
             </button>
             {open === l.key && <LessonEditor item={item} lesson={l} onDone={() => setOpen(null)} />}
           </div>
         ))}
-        {open === "new" ? <LessonEditor item={item} onDone={() => setOpen(null)} /> : <button className={m("main")} style={{ marginTop: 14 }} onClick={() => setOpen("new")}>Добавить урок</button>}
+        {open === "new" ? <LessonEditor item={item} onDone={() => setOpen(null)} /> : <button className={m("main")} style={{ marginTop: 14 }} onClick={() => mayLeave() && setOpen("new")}>Добавить урок</button>}
       </section>
       <button className={m("link")} onClick={async () => { if (confirm("Удалить материал и его уроки? Вернуть можно в списке «Удалённые».") && await run(() => call("post.update", { id: item.id, hidden: true }))) pop(); }}>Удалить материал</button>
     </>

@@ -13,7 +13,9 @@ import { Chips, GoalsPage, Head, isQuiet, Meter, number, PanelIco, PeoplePage, Q
 import { EventsAdmin } from "./EventsAdmin";
 import { LessonEditor } from "./LessonEditor";
 import { pendingLesson } from "./LessonView";
-import { lessonName } from "@/lib/lesson-parts";
+import { isExtra, lessonName } from "@/lib/lesson-parts";
+import { plural } from "@/lib/gamification";
+import type { TaskSize } from "@/lib/homework";
 
 const groups: [string, [PageIcon, string][]][] = [
   ["Обзор", [["overview", "Сводка"], ["analytics", "Поведение"]]],
@@ -29,7 +31,17 @@ const topicName = (item: LibraryItem) => TOPICS.find((t) => t.key === item.topic
 const editorName = (l: Lesson) => (l.parent ? "Файл к уроку" : lessonName(l));
 // Файлы урока сразу под ним, даже если их добавили в конец
 const inOrder = (i: LibraryItem) => i.lessons.filter((l) => !l.parent).flatMap((l) => [l, ...i.lessons.filter((p) => p.parent === l.key)]);
-const partsOf = (i: LibraryItem, l: Lesson) => i.lessons.filter((p) => p.parent === l.key);
+// Что лежит внутри урока: прежние листы вместе с тем, что добавили в разделе «Домашнее задание»
+const inside = (i: LibraryItem, l: Lesson, tasks: Record<number, TaskSize> | null) => {
+  const parts = i.lessons.filter((p) => p.parent === l.key), extra = parts.filter(isExtra).length;
+  const task = tasks?.[l.lessonId ?? 0], n = parts.length - extra + (task?.files ?? 0);
+  const files = (k: number) => `${k} ${plural(k, "файл", "файла", "файлов")}`;
+  return [
+    // Пока сводка не пришла, число неполное: молчим
+    !tasks || l.parent ? "" : n ? "Домашнее задание: " + files(n) : task?.text ? "Домашнее задание: текст" : l.label?.startsWith("Урок") ? "Домашнего задания нет" : "",
+    extra ? "К уроку: " + files(extra) : "",
+  ];
+};
 const missing = (i: LibraryItem) => i.lessons.filter(pendingLesson).length;
 const date = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 const status = (l: Lesson) =>
@@ -309,6 +321,7 @@ function Schedule() {
 export function Workspace({ member, account }: { member?: number; account: ReactNode }) {
   const { items, loading, error, reload, pop } = useApp();
   const { data, load, failed } = useCommunityData<StatsState>("stats");
+  const { data: tasks, load: loadTasks } = useCommunityData<Record<number, TaskSize>>("homework");
   const { data: questions } = useCommunityData<QuestionsState>("questions");
   const events = useEvents(items), { today } = useApp().community.state;
   const [page, setPage] = useState<Page>("overview"), [people, setPeople] = useState<PeopleFilter>("all");
@@ -367,6 +380,7 @@ export function Workspace({ member, account }: { member?: number; account: React
   const refresh = () => {
     void reload();
     load();
+    loadTasks();
   };
   const sub =
     editing === "create"
@@ -476,6 +490,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                   filter(false);
                   search("");
                   load();
+                  loadTasks();
                   top();
                 }}
               />
@@ -704,7 +719,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                                     {[
                                       l.duration ? Math.ceil(l.duration / 60) + " мин" : "",
                                       data?.completions && !l.parent ? "Прошли " + (data.completions[l.key] || 0) : "",
-                                      partsOf(i, l).length ? "Файлов внутри: " + partsOf(i, l).length : "",
+                                      ...inside(i, l, tasks),
                                     ]
                                       .filter(Boolean)
                                       .join(" · ")}
@@ -713,11 +728,6 @@ export function Workspace({ member, account }: { member?: number; account: React
                                 <span className={"mn-badge " + (pendingLesson(l) ? "warn" : "ok")}>{status(l)}</span>
                                 <Ico n="next" size={16} />
                               </button>
-                              {l.label?.startsWith("Урок") && (
-                                <button className="mn-homework" onClick={() => { open(i, l); setTimeout(() => document.getElementById("homework")?.scrollIntoView({ block: "start" }), 80); }}>
-                                  <Ico n="add" size={14} /> Домашнее задание
-                                </button>
-                              )}
                             </div>
                           ),
                       )}
