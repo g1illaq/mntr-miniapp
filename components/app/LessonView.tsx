@@ -6,7 +6,7 @@ import { covered, embedAt, firstGap, joinRanges, splitChapters, WATCH_ENOUGH, ty
 import { humanDate } from "@/lib/community";
 import { api, openLink } from "@/lib/client";
 import type { Lesson } from "@/lib/types";
-import { BOOK, lessonCount, lessonName, noPoints } from "@/lib/lesson-parts";
+import { BOOK, lessonCount, lessonName, noPoints, splitsHomework } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
 import { LessonParts } from "./LessonParts";
 import { VideoStage } from "./VideoStage";
@@ -63,7 +63,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const isVideo = lesson.kind === "video" || lesson.kind === "stub";
   const inApp = lesson.kind === "video" && !!source?.src; // свой плеер: скорость и автозачёт
   // Отметить руками можно видео по ссылке, текст и файл. Видео в приложении засчитывается само
-  const free = noPoints(item.messageId), book = lesson.label === BOOK;
+  const free = noPoints(item.messageId), book = lesson.label === BOOK, homework = splitsHomework(item.messageId);
   const byHand = (free && !pendingLesson(lesson)) || lesson.external || (!isVideo && !pendingLesson(lesson));
   const single = item.lessons.length === 1;
 
@@ -234,13 +234,13 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
 
         {!book && <section className="panel" style={{ padding: 16, marginTop: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
-            <label htmlFor="note" style={{ fontWeight: 600 }}>Главная мысль урока</label>
+            <label htmlFor="note" style={{ fontWeight: 600 }}>{homework ? "Заметки для домашней работы" : "Главная мысль урока"}</label>
             <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : free ? "" : note.trim().length < NOTE_MIN ? `+${points(XP.note)}, от ${NOTE_MIN} знаков` : `+${points(XP.note)}`}</span>
           </div>
           <textarea
             id="note"
             className="note"
-            placeholder="Что заберете в работу? Одна-две фразы своими словами."
+            placeholder={homework ? "Что выучить, что повторить, что пока не получается" : "Что заберете в работу? Одна-две фразы своими словами."}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             onBlur={saveNote}
