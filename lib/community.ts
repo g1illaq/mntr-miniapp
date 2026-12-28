@@ -228,3 +228,20 @@ export function levelFor(done: Record<string, number[]>, expert: boolean): numbe
   if (CONTENT_MONTHS.some((m) => m.practices.length > 0 && doneIn(done, m).length === m.practices.length)) return 3;
   return CONTENT_MONTHS.some((m) => doneIn(done, m).length > 0) ? 2 : 1;
 }
+
+/* ── Подписка ── */
+// Цены показываем на витрине, сама оплата проходит в Tribute: при смене цены там поправить и здесь
+// При переезде в другой бот меняется только эта ссылка и ключ BOT_TOKEN: оплаты привязаны к человеку, а не к боту
+export const APP_LINK = "https://t.me/mntrcomm_bot/mntr";
+export const JOIN_LINK = "https://t.me/tribute/app?startapp=soqg";
+export const TARIFFS = [
+  { period: "monthly", title: "1 месяц", months: 1, price: 970 },
+  { period: "quarterly", title: "3 месяца", months: 3, price: 1990 },
+  { period: "halfyearly", title: "6 месяцев", months: 6, price: 3900 },
+] as const;
+// События из Tribute, новые сверху
+export interface Payment {
+  id: number; kind: "new" | "renewed" | "cancelled"; user: number; member: number | null; name: string; username: string;
+  subscription: string; period: string; type: string; amount: number; currency: string; until: string | null; at: string;
+}
+export interface PaymentsState { connected: boolean; list: Payment[] }

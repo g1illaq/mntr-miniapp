@@ -11,6 +11,7 @@ import { Hidden } from "./Admin";
 import { MoveFiles } from "./MoveFiles";
 import { MemberStats } from "./Stats";
 import { Chips, GoalsPage, Head, isQuiet, Meter, number, PanelIco, PeoplePage, QuestionsPage, RankingPage, Seen, SprintPage, Table, Tiles, TipsPage, Who, type PageIcon, type PeopleFilter } from "./PanelPages";
+import { PaymentsPage } from "./Payments";
 import { EventsAdmin } from "./EventsAdmin";
 import { LessonOrder } from "./LessonOrder";
 import { LessonEditor } from "./LessonEditor";
@@ -22,7 +23,7 @@ import type { TaskSize } from "@/lib/homework";
 const groups: [string, [PageIcon, string][]][] = [
   ["Обзор", [["overview", "Сводка"], ["analytics", "Поведение"]]],
   ["Обучение", [["courses", "Курсы"], ["library", "Материалы"], ["events", "Расписание"], ["archive", "Удалённые"]]],
-  ["Участники", [["members", "Люди"], ["rating", "Рейтинг"], ["goals", "Цели"], ["sprint", "Спринт"]]],
+  ["Участники", [["members", "Люди"], ["payments", "Оплаты"], ["rating", "Рейтинг"], ["goals", "Цели"], ["sprint", "Спринт"]]],
   ["Общение", [["questions", "Вопросы к созвону"], ["tips", "Польза из чата"]]],
 ];
 const tabs = groups.flatMap(([, list]) => list);
@@ -331,6 +332,7 @@ export function Workspace({ member, account }: { member?: number; account: React
   const { data: questions } = useCommunityData<QuestionsState>("questions");
   const events = useEvents(items), { today } = useApp().community.state;
   const [page, setPage] = useState<Page>("overview"), [people, setPeople] = useState<PeopleFilter>("all");
+  const [fresh, renew] = useState(0); // «Обновить» перечитывает и оплаты
   const [collapsed, collapse] = useState(() => typeof window !== "undefined" && window.innerWidth < 1080);
   const asked = questions?.list.filter((q) => q.date >= today).length || 0;
   const [topic, filterTopic] = useState(""),
@@ -404,6 +406,7 @@ export function Workspace({ member, account }: { member?: number; account: React
     void reload();
     load();
     loadTasks();
+    renew((n) => n + 1);
   };
   const sub =
     editing === "create"
@@ -781,6 +784,8 @@ export function Workspace({ member, account }: { member?: number; account: React
             <GoalsPage key={people} data={data} start={people === "nogoal" ? "no" : "all"} />
           ) : page === "sprint" && data ? (
             <SprintPage data={data} />
+          ) : page === "payments" ? (
+            <PaymentsPage key={fresh} />
           ) : page === "questions" ? (
             <QuestionsPage events={events} />
           ) : page === "tips" ? (
