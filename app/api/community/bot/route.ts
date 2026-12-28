@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { OWNER_IDS } from "@/lib/auth";
 import { botSecret, callBot, SITE, welcome } from "@/lib/bot";
 import type { BotPreview, BotState } from "@/lib/community";
 import { dbFail, fail, requireAdmin } from "@/lib/community-server";
@@ -35,7 +36,7 @@ async function preview(token: string, me: number): Promise<NextResponse> {
   for (const { user_id: id } of data as { user_id: number }[]) {
     const hello = await callBot(token, "sendMessage", welcome(id, true)); // false: человек не запускал бота или остановил его
     const menu = hello.ok && (await callBot(token, "setChatMenuButton", { chat_id: id, menu_button: { type: "web_app", text: "Открыть", web_app: { url: `${SITE}/next` } } })).ok;
-    list.push({ who: id === me ? "Вам" : id === AHMAD ? "Ахмаду" : `Аккаунту ${id}`, ok: menu });
+    list.push({ who: id === me ? "Вам" : id === AHMAD ? "Ахмаду" : OWNER_IDS.includes(id) ? "Менеджеру" : `Аккаунту ${id}`, ok: menu });
   }
   return NextResponse.json({ list } satisfies BotPreview);
 }

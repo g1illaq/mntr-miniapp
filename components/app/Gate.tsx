@@ -73,7 +73,7 @@ function Shots() {
 }
 
 // Витрина для тех, у кого нет подписки: что внутри, тариф, оплата в Tribute. Доступ открывает вступление в закрытый канал
-// enter есть только у команды до открытия: она смотрит витрину с готовым доступом
+// enter есть только у команды до открытия: доступ уже есть, и «Проверить доступ» сразу впускает внутрь
 function Offer({ enter }: { enter?: () => void }) {
   const [pick, setPick] = useState<number>(1), [paying, setPaying] = useState(false), [note, setNote] = useState("");
   const busy = useRef(false), tariff = TARIFFS[pick];
@@ -102,7 +102,6 @@ function Offer({ enter }: { enter?: () => void }) {
     <div className="app">
       <Backdrop src="peak-2" />
       <main className={m("view bare offer")}>
-        {enter && <section className={m("panel")}><h2>Так видят люди без подписки</h2><small>Эту плашку видите только вы и Ахмад.</small><button className={m("link")} onClick={enter}>Войти как участник</button></section>}
         <header>
           <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
           <p>Сообщество, где личный и профессиональный рост идёт <b>по системе</b>, а не по настроению.</p>
