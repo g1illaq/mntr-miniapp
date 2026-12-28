@@ -1,0 +1,22 @@
+import { NextResponse } from "next/server";
+import { EDITOR_IDS } from "@/lib/auth";
+import { adminLinks, callBot, fromTelegram, wantsAdmin, welcome } from "@/lib/bot";
+import { OPEN_TO_ALL } from "@/lib/open";
+
+export const dynamic = "force-dynamic";
+
+// Сообщения @mntrcomm_bot. Посты и уроки из канала собирает другой бот (/api/webhook), этот только встречает людей
+export async function POST(req: Request) {
+  const token = process.env.COMMUNITY_BOT_TOKEN;
+  if (!token) return NextResponse.json({ ok: false }, { status: 503 });
+  if (!fromTelegram(req, token)) return NextResponse.json({ ok: false }, { status: 401 });
+  const update = (await req.json().catch(() => null)) as { message?: { text?: string; chat?: { id: number; type: string }; from?: { id: number } } } | null;
+  const msg = update?.message, id = msg?.from?.id;
+  if (!msg?.chat || msg.chat.type !== "private" || !id) return NextResponse.json({ ok: true });
+  const editor = EDITOR_IDS.includes(id), text = msg.text || "";
+  try {
+    if (editor && wantsAdmin(text)) await callBot(token, "sendMessage", adminLinks(id));
+    else if ((OPEN_TO_ALL || editor) && /^\/(start|help)\b/i.test(text.trim())) await callBot(token, "sendMessage", welcome(msg.chat.id));
+  } catch { console.error("bot: ответ не отправлен"); } // Telegram не ждёт: иначе он пришлёт то же сообщение ещё раз
+  return NextResponse.json({ ok: true });
+}

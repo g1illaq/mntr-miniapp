@@ -21,15 +21,20 @@ async function allowed(req: Request): Promise<boolean> {
   return want.length > 0 && got.length === want.length && crypto.timingSafeEqual(got, want);
 }
 
+// Человек мог запустить любой из двух ботов: пишем от того, которого он не останавливал
 async function send(chat: number, text: string): Promise<boolean> {
-  try {
-    const r = await fetch(`https://api.telegram.org/bot${process.env.BOT_TOKEN}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chat, text, reply_markup: { inline_keyboard: [[{ text: "Открыть спринт", web_app: { url: APP_URL } }]] } }),
-    });
-    return (await r.json()).ok === true; // false: человек остановил бота, это не ошибка
-  } catch { return false; }
+  for (const token of [process.env.COMMUNITY_BOT_TOKEN, process.env.BOT_TOKEN]) {
+    if (!token) continue;
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chat_id: chat, text, reply_markup: { inline_keyboard: [[{ text: "Открыть спринт", web_app: { url: APP_URL } }]] } }),
+      });
+      if ((await r.json()).ok === true) return true;
+    } catch { return false; } // ответа нет: сообщение могло уйти, второй раз не отправляем
+  }
+  return false;
 }
 
 // Вызывает расписание базы в 9:00 и 21:00 по Москве (supabase/migrations/v7_reminders.sql, v8_home_calendar.sql)

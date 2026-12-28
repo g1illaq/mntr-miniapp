@@ -245,3 +245,5 @@ export interface Payment {
   subscription: string; period: string; type: string; amount: number; currency: string; until: string | null; at: string;
 }
 export interface PaymentsState { connected: boolean; list: Payment[] }
+// Бот, который встречает людей. other: какой сервис отвечает за бота сейчас, если не мы
+export interface BotState { key: boolean; open: boolean; name: string; on: boolean; other: string }

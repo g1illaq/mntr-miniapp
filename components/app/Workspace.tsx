@@ -11,6 +11,7 @@ import { Hidden } from "./Admin";
 import { MoveFiles } from "./MoveFiles";
 import { MemberStats } from "./Stats";
 import { Chips, GoalsPage, Head, isQuiet, Meter, number, PanelIco, PeoplePage, QuestionsPage, RankingPage, Seen, SprintPage, Table, Tiles, TipsPage, Who, type PageIcon, type PeopleFilter } from "./PanelPages";
+import { BotPage } from "./BotPage";
 import { PaymentsPage } from "./Payments";
 import { EventsAdmin } from "./EventsAdmin";
 import { LessonOrder } from "./LessonOrder";
@@ -24,7 +25,7 @@ const groups: [string, [PageIcon, string][]][] = [
   ["Обзор", [["overview", "Сводка"], ["analytics", "Поведение"]]],
   ["Обучение", [["courses", "Курсы"], ["library", "Материалы"], ["events", "Расписание"], ["archive", "Удалённые"]]],
   ["Участники", [["members", "Люди"], ["payments", "Оплаты"], ["rating", "Рейтинг"], ["goals", "Цели"], ["sprint", "Спринт"]]],
-  ["Общение", [["questions", "Вопросы к созвону"], ["tips", "Польза из чата"]]],
+  ["Общение", [["questions", "Вопросы к созвону"], ["tips", "Польза из чата"], ["bot", "Бот"]]],
 ];
 const tabs = groups.flatMap(([, list]) => list);
 type Page = PageIcon;
@@ -786,6 +787,8 @@ export function Workspace({ member, account }: { member?: number; account: React
             <SprintPage data={data} />
           ) : page === "payments" ? (
             <PaymentsPage key={fresh} />
+          ) : page === "bot" ? (
+            <BotPage key={fresh} />
           ) : page === "questions" ? (
             <QuestionsPage events={events} />
           ) : page === "tips" ? (

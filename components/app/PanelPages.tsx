@@ -18,6 +18,7 @@ const ICONS = {
   members: <><circle className="z" cx="9" cy="8" r="3.5" /><path className="z" d="M2.5 19.5c0-3.5 2.800-5.5 6.5-5.5s6.5 2 6.5 5.5z" /><path d="M15.5 4.800a3.5 3.5 0 010 6.400M18 14.5c2.200.8 3.5 2.5 3.5 5" /></>,
   rating: <><path className="z" d="M7 4h10v6a5 5 0 01-10 0z" /><path d="M7 6H3.5c0 3 1.300 4.800 3.800 5M17 6h3.5c0 3-1.300 4.800-3.800 5M12 15v5M8 20h8" /></>,
   payments: <><rect className="z" x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M3 10h18M7 15h4" /></>,
+  bot: <><rect className="z" x="4" y="8" width="16" height="11.5" rx="3.5" /><path d="M12 8V4.5M9 13v1.500M15 13v1.500M2 12.500v3M22 12.500v3" /></>,
   goals: <><path className="z" d="M6 4.5h12l-3 4 3 4H6z" /><path d="M6 3v18" /></>,
   sprint: <><circle className="z" cx="12" cy="13.5" r="7.5" /><path d="M12 9.5v4l2.5 2M9.5 3h5M12 3v3" /></>,
   questions: <><path className="z" d="M12 4c5 0 9 3.200 9 7.5S17 19 12 19c-1 0-2-.1-3-.4L4.5 20.5l.8-3.700C3.900 15.400 3 13.5 3 11.5 3 7.200 7 4 12 4z" /><path d="M10 9.600a2 2 0 113 1.700c-.7.400-1 .8-1 1.5M12 15.5v.1" /></>,
