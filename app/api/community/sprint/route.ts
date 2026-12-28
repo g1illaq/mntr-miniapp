@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ADMIN_IDS } from "@/lib/auth";
 import { allRows } from "@/lib/all-rows";
 import { JOIN_DAYS, OUTCOMES, PLAN_ITEMS, SPRINT_TEXT, SPRINT_WEEKS, type Outcome, type PlanItem, type Sprint, type SprintState } from "@/lib/community";
-import { cardOf, dbFail, fail, findMember, requireMember, type MemberRow } from "@/lib/community-server";
+import { cardOf, dbFail, fail, findMember, requireMember, seenBy, type MemberRow } from "@/lib/community-server";
 import { addDays, firstDay, pickSprint, planOpen, rank, reportOpen, scoreSprint, sprintClock, sprintLength, type DayRow, type GoalRow } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -25,7 +25,7 @@ async function stateFor(userId: number): Promise<SprintState> {
     allRows<GoalRow>((a, b) => db.from("sprint_goals").select("*").eq("sprint", sprint.id).order("user_id").range(a, b)),
     allRows<DayRow>((a, b) => db.from("sprint_days").select("*").eq("sprint", sprint.id).order("user_id").order("day").range(a, b)),
   ]);
-  const members = goals.length ? await allRows<MemberRow>((a, b) => db.from("members").select("*").order("id").range(a, b)) : [];
+  const members = goals.length ? seenBy(await allRows<MemberRow>((a, b) => db.from("members").select("*").order("id").range(a, b)), userId) : [];
   const rows = goals.flatMap((g) => {
     const member = members.find((x) => x.user_id === g.user_id);
     if (!member) return [];

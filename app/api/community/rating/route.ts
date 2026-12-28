@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ADMIN_IDS } from "@/lib/auth";
 import { allRows } from "@/lib/all-rows";
 import type { RatingState, RatingRow } from "@/lib/community";
-import { cardOf, dbFail, requireMember, type MemberRow } from "@/lib/community-server";
+import { cardOf, dbFail, requireMember, seenBy, type MemberRow } from "@/lib/community-server";
 import { loadCourses } from "@/lib/library";
 import { moscowMonth, rank, scoreMonths, sumScores, type ProgressRow, type ReadRow, type Score } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
@@ -30,7 +30,7 @@ export async function GET(req: Request) {
     ]);
     if (!items.length) throw new Error("материалы не загрузились");
     const p = group(progress), r = group(reads);
-    const people = members.map((row) => {
+    const people = seenBy(members, user.id).map((row) => {
       const { id, name, photo, mine } = cardOf(row, user.id);
       return { who: { id, name, photo, mine, team: ADMIN_IDS.includes(row.user_id) }, months: scoreMonths(items, p.get(row.user_id) || [], r.get(row.user_id) || []) };
     });

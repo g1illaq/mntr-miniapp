@@ -97,6 +97,11 @@ export function parseProfile(b: Record<string, unknown>): MemberProfile | null {
   return b.consent === true && p.name && p.city && p.job && p.question && p.help ? p : null;
 }
 
+// Кого не видят другие участники: ни в «Людях», ни в рейтинге, ни в спринте, ни под заметками. Себя такой человек видит, админка показывает всех.
+// Сафа попросила 29 декабря
+const UNSEEN = [172575833];
+export const seenBy = (rows: MemberRow[], viewer: number) => rows.filter((r) => r.user_id === viewer || !UNSEEN.includes(r.user_id));
+
 // Что видят другие: цель не показываем никому, остальное — по выбору участника
 export function cardOf(row: MemberRow, viewer: number): MemberCard {
   const { goal: _goal, show, ...p } = row.profile;
