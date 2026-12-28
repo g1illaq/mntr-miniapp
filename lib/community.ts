@@ -247,3 +247,5 @@ export interface Payment {
 export interface PaymentsState { connected: boolean; list: Payment[] }
 // Бот, который встречает людей. other: какой сервис отвечает за бота сейчас, если не мы
 export interface BotState { key: boolean; open: boolean; name: string; on: boolean; other: string }
+// Кому бот показал новую версию до открытия
+export interface BotPreview { list: { me: boolean; ok: boolean }[] }

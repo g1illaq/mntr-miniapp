@@ -1,13 +1,13 @@
 "use client";
 import { useState } from "react";
-import type { BotState } from "@/lib/community";
+import type { BotPreview, BotState } from "@/lib/community";
 import { api } from "@/lib/client";
 import { useCommunityData } from "@/lib/community-client";
 import { Head } from "./PanelPages";
 
 export function BotPage() {
   const { data, failed, load } = useCommunityData<BotState>("bot");
-  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [seen, setSeen] = useState<BotPreview["list"] | null>(null);
   const connect = async () => {
     if (data?.other && !confirm(`Сейчас бот отвечает из другого сервиса: ${data.other}. После подключения те ответы перестанут работать. Подключить?`)) return;
     setBusy(true); setError("");
@@ -16,6 +16,15 @@ export function BotPage() {
       if (!r.ok) throw new Error();
       load();
     } catch { setError("Не получилось подключить. Попробуйте ещё раз."); }
+    setBusy(false);
+  };
+  const show = async () => {
+    setBusy(true); setError(""); setSeen(null);
+    try {
+      const r = await api("/api/community/bot", { method: "POST", body: JSON.stringify({ preview: true }) });
+      if (!r.ok) throw new Error();
+      setSeen(((await r.json()) as BotPreview).list);
+    } catch { setError("Не получилось отправить. Попробуйте ещё раз."); }
     setBusy(false);
   };
   if (!data) return <><Head title="Бот" note="Приветствие и кнопка «Открыть»" /><section className="m-panel">{failed ? <>Не удалось спросить Telegram. <button className="mn-link" onClick={load}>Повторить</button></> : "Загружаем…"}</section></>;
@@ -33,6 +42,14 @@ export function BotPage() {
         )}
         {error && <p role="alert">{error}</p>}
       </section>
+      {data.key && !data.open && (
+        <section className="m-panel">
+          <h2>Посмотреть до открытия</h2>
+          <small>Бот пришлёт приветствие вам и Ахмаду и поставит кнопку «Открыть» в ваших чатах. У остальных ничего не изменится.</small>
+          <button className="mn-primary" disabled={busy} onClick={show}>{busy ? "Отправляем…" : "Открыть мне и Ахмаду"}</button>
+          {seen && <p role="status">{seen.map((x) => `${x.me ? "Вам" : "Ахмаду"}: ${x.ok ? "отправлено" : `не дошло, сначала нужно нажать «Старт» в @${data.name}`}`).join(". ")}.</p>}
+        </section>
+      )}
     </>
   );
 }
