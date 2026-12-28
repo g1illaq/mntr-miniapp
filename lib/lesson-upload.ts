@@ -1,3 +1,4 @@
+import type { Lesson } from "@/lib/types";
 import { api, storageGet, storageSet } from "./client";
 import { canSplit, countParts, PART_BYTES, partSize, SINGLE_BYTES } from "./parts";
 
@@ -24,6 +25,12 @@ export async function adminRetry<T = unknown>(action: string, data: Record<strin
     }
   }
 }
+
+// Урок прячется, а не стирается. У урока из программы ещё нет записи: создаём её сразу скрытой, чтобы место осталось за ним
+export const hideLesson = (l: Lesson) =>
+  l.lessonId
+    ? adminCall("lesson.update", { id: l.lessonId, hidden: true })
+    : adminCall("lesson.plan", { post: l.postMessageId, position: Number(l.key.split(":")[1]), title: l.title, hidden: true });
 
 // Идёт ли загрузка: приложение спрашивает перед уходом со страницы
 let active = false;

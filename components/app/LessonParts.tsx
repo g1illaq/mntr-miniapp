@@ -7,7 +7,7 @@ import { isExtra, isSheet, partName, partsText } from "@/lib/lesson-parts";
 import { formatDuration } from "@/lib/gamification";
 import { api } from "@/lib/client";
 import { useOpenFile } from "./FileView";
-import { Homework, useTask } from "./Homework";
+import { useTask } from "./Homework";
 import { Prose } from "./Prose";
 import { IconFile } from "./icons";
 
@@ -78,23 +78,30 @@ function Task({ tasks, taskId, materials }: { tasks: Lesson[]; taskId?: number |
     [...tasks.map((part) => ({ id: "l" + part.lessonId, part })), ...files.map((file, i) => ({ id: "f" + i, file }))], result?.order);
   if (!text && !list.length && !failed) return null;
   const sheets = list.filter(({ part, file }) => (part ? isSheet(part) : fileKind(file!.name) === "image"));
-  const sheet = (x: (typeof list)[number]) => (sheets.includes(x) ? `Лист ${sheets.indexOf(x) + 1}` : undefined);
+  const sheet = (x: (typeof list)[number]) => (!materials && sheets.includes(x) ? `Лист ${sheets.indexOf(x) + 1}` : undefined);
   return (
-    <section className="panel" style={{ padding: 18, marginTop: 14 }}>
+    <>
+    {materials && text && (
+      <section className="panel" style={{ padding: 18, marginTop: 14 }}>
+        <h2 className="t-h2">Комментарий к уроку</h2>
+        <div style={{ marginTop: 10 }}><Prose text={text} /></div>
+      </section>
+    )}
+    {(!materials || list.length > 0 || failed) && <section className="panel" style={{ padding: 18, marginTop: 14 }}>
       <h2 className="t-h2">{materials ? "Материалы к уроку" : "Домашнее задание"}</h2>
-      {text && <div style={{ marginTop: 10 }}><Prose text={text} /></div>}
+      {!materials && text && <div style={{ marginTop: 10 }}><Prose text={text} /></div>}
       {list.map((x) => x.part
         ? <Part key={x.id} part={x.part} title={sheet(x)} plain={!materials} />
         : <Attachment key={x.id} file={x.file!} title={sheet(x) ?? x.file!.name.replace(/\.\w+$/, "")} />)}
       {failed && <button className="btn btn-ghost btn-block" style={{ marginTop: 14 }} onClick={again}>{materials ? "Повторить загрузку материалов" : "Повторить загрузку задания"}</button>}
-    </section>
+    </section>}
+    </>
   );
 }
 
-// slides: курс, где задание показываем листами. materials: вместо задания материалы к уроку. В остальных вложения остаются списком файлов
-export function LessonParts({ list, taskId, slides, materials }: { list: Lesson[]; taskId?: number | null; slides: boolean; materials: boolean }) {
-  if (materials) return <Task key={taskId} tasks={list} taskId={taskId} materials />;
-  if (!slides) return taskId ? <Homework key={taskId} id={taskId} /> : null;
+// slides: курс, где задание показываем листами. В остальных курсах комментарий и материалы к уроку
+export function LessonParts({ list, taskId, slides }: { list: Lesson[]; taskId?: number | null; slides: boolean }) {
+  if (!slides) return <Task key={taskId} tasks={list} taskId={taskId} materials />;
   const extras = list.filter(isExtra);
   return (
     <>

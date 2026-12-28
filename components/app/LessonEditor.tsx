@@ -3,11 +3,11 @@ import { useEffect, useRef, useState } from "react";
 import type { Lesson, LibraryItem } from "@/lib/types";
 import { splitChapters, embedAt } from "@/lib/watch";
 import { api, tgApp } from "@/lib/client";
-import { adminCall, adminRetry, fitsUpload, forgetFiles, setUploading, uploadLesson, uploadType } from "@/lib/lesson-upload";
+import { adminCall, adminRetry, fitsUpload, forgetFiles, hideLesson, setUploading, uploadLesson, uploadType } from "@/lib/lesson-upload";
 import { useApp } from "./ctx";
 import { Ico, m } from "./dawn";
 import { useTaskEditor } from "./Homework";
-import { materialsOnly, splitsHomework } from "@/lib/lesson-parts";
+import { splitsHomework, videoAndPdf } from "@/lib/lesson-parts";
 import { Prose } from "./Prose";
 
 const messages: Record<string, string> = {
@@ -29,9 +29,9 @@ type Media = { src?: string; embed?: string };
 export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   const canAttach = !lesson?.parent && !/^домашнее задание/i.test(name);
   const parts = lesson ? item.lessons.filter((p) => p.parent === lesson.key) : [];
-  const slides = splitsHomework(item.messageId); // здесь у каждого урока есть задание, раздел открыт сразу
-  const materials = materialsOnly(item.topic); // только видео и PDF, без домашнего задания
-  const homework = useTaskEditor(canAttach ? lesson?.lessonId : null, parts, slides || materials, materials);
+  const slides = splitsHomework(item.messageId); // здесь у каждого урока есть домашнее задание
+  const materials = !slides, strict = videoAndPdf(item.topic); // strict: только видео и PDF
+  const homework = useTaskEditor(canAttach ? lesson?.lessonId : null, parts, { materials, strict });
   const [savedId, setSavedId] = useState<number | null>(null);
   const { items, reload } = useApp();
   const [title, setTitle] = useState(lesson?.title || name);
@@ -118,7 +118,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   }, []);
   const choose = (f?: File) => {
     if (!f) return;
-    if (materials && !f.type.startsWith("video/") && uploadType(f) !== "application/pdf") return setError("В этом курсе можно загрузить только видео или PDF.");
+    if (strict && !f.type.startsWith("video/") && uploadType(f) !== "application/pdf") return setError("В этом курсе можно загрузить только видео или PDF.");
     if (!fitsUpload(f)) {
       setError(messages.size);
       setFile(null);
@@ -172,11 +172,8 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
                 : Number(minutes) * 60
               : null,
       };
-      if (operation !== "save")
-        await adminCall("lesson.update", {
-          id: lesson?.lessonId,
-          ...(operation === "move" ? { post: Number(transfer) } : { hidden: true }),
-        });
+      if (operation === "hide") await hideLesson(lesson!);
+      else if (operation === "move") await adminCall("lesson.update", { id: lesson?.lessonId, post: Number(transfer) });
       else if (!savedId && source) {
         const path = await uploadLesson(source, abort.signal, (label, pct) => {
           setBusy(label);
@@ -241,7 +238,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
     ["file", "Файл"],
     ["link", "Ссылка"],
   ];
-  if (!lesson?.playable && (!materials || lesson?.kind === "text")) options.push(["text", "Текст"]);
+  if (!lesson?.playable && (!strict || lesson?.kind === "text")) options.push(["text", "Текст"]);
   if (!ready) options.push(["plan", "План"]);
   return (
     <div className="lesson-editor">
@@ -290,11 +287,11 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
               <small>
                 {file
                   ? (file.size / 1048576).toFixed(1) + " МБ"
-                  : "Видео до 64 ГБ · PDF до 512 МБ" + (materials ? "" : " · другие файлы до 50 МБ")}
+                  : "Видео до 64 ГБ · PDF до 512 МБ" + (strict ? "" : " · другие файлы до 50 МБ")}
               </small>
               <input
                 type="file"
-                accept={materials ? "video/*,.mkv,.pdf" : undefined}
+                accept={strict ? "video/*,.mkv,.pdf" : undefined}
                 aria-label="Выбрать файл"
                 onChange={(e) => {
                   choose(e.target.files?.[0]);
@@ -341,7 +338,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             </label>
           )}
         </section>
-        {canAttach && (slides || materials) && homework.editor}
+        {canAttach && homework.editor}
         <section className={m("panel stack")}>
           <label className={m("f")}>
             {mode === "text" ? "Текст урока" : isDocument ? "Описание материала" : "Что будет в уроке и таймкоды"}
@@ -361,7 +358,6 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             {description.length} / 8000{!isDocument && ` · Таймкодов найдено ${chapters.chapters.length}`}
           </small>
         </section>
-        {canAttach && !slides && !materials && homework.editor}
         <section className={m("panel stack")}>
           <h2>Предпросмотр</h2>
           <b>{title || "Название урока"}</b>
@@ -423,7 +419,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
             )}
           </details>
         )}
-        {lesson?.lessonId && (
+        {lesson && (
           <button type="button" className="mn-delete" onClick={() => submit("hide")}>
             {lesson.parent ? "Удалить файл" : "Удалить урок"}
           </button>

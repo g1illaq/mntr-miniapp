@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { currentMonth, GOAL_CALL, humanDate, MONTHS, monthNo, TOPICS, type CommunityEvent, type QuestionsState, type StatsState } from "@/lib/community";
 import { useCommunityData, useEvents } from "@/lib/community-client";
-import { adminCall } from "@/lib/lesson-upload";
+import { adminCall, hideLesson } from "@/lib/lesson-upload";
 import type { Lesson, LibraryItem } from "@/lib/types";
 import { useApp } from "./ctx";
 import { Ico } from "./dawn";
@@ -15,7 +15,7 @@ import { EventsAdmin } from "./EventsAdmin";
 import { LessonOrder } from "./LessonOrder";
 import { LessonEditor } from "./LessonEditor";
 import { pendingLesson } from "./LessonView";
-import { isExtra, lessonName, materialsOnly, teaser } from "@/lib/lesson-parts";
+import { isExtra, lessonName, splitsHomework, teaser } from "@/lib/lesson-parts";
 import { plural } from "@/lib/gamification";
 import type { TaskSize } from "@/lib/homework";
 
@@ -38,9 +38,9 @@ const inside = (i: LibraryItem, l: Lesson, tasks: Record<number, TaskSize> | nul
   const parts = i.lessons.filter((p) => p.parent === l.key), extra = parts.filter(isExtra).length;
   const task = tasks?.[l.lessonId ?? 0], n = parts.length - extra + (task?.files ?? 0);
   const files = (k: number) => `${k} ${plural(k, "файл", "файла", "файлов")}`;
-  if (materialsOnly(i.topic)) {
+  if (!splitsHomework(i.messageId)) {
     const all = parts.length + (task?.files ?? 0);
-    return [!tasks || l.parent ? "" : all ? "Материалы к уроку: " + files(all) : l.kind === "video" ? "Материалов к уроку нет" : ""];
+    return [!tasks || l.parent ? "" : all ? "Материалы к уроку: " + files(all) : l.kind === "video" ? "Материалов к уроку нет" : "", !l.parent && task?.text ? "Есть комментарий" : ""];
   }
   return [
     // Пока сводка не пришла, число неполное: молчим
@@ -382,7 +382,7 @@ export function Workspace({ member, account }: { member?: number; account: React
     setRemoving(l.key);
     setNotice("");
     try {
-      await adminCall("lesson.update", { id: l.lessonId, hidden: true });
+      await hideLesson(l);
       await reload();
       setNotice(`«${l.title}» удалён. Вернуть можно в разделе «Удалённые».`);
     } catch {
@@ -759,12 +759,9 @@ export function Workspace({ member, account }: { member?: number; account: React
                                 <span className={"mn-badge " + (pendingLesson(l) ? "warn" : "ok")}>{status(l)}</span>
                                 <Ico n="next" size={16} />
                               </button>
-                              {/* Место из программы без загруженного урока удалять нечего */}
-                              {l.lessonId && (
-                                <button className="mn-bin" title="Удалить" aria-label={`Удалить: ${l.title}`} disabled={!!removing} onClick={() => remove(l)}>
-                                  <Ico n="bin" size={18} />
-                                </button>
-                              )}
+                              <button className="mn-bin" title="Удалить" aria-label={`Удалить: ${l.title}`} disabled={!!removing} onClick={() => remove(l)}>
+                                <Ico n="bin" size={18} />
+                              </button>
                               </div>
                             </div>
                           ),

@@ -2,7 +2,7 @@ import { getServiceClient } from "@/lib/supabase";
 import type { ItemKind, Lesson, LibraryItem } from "@/lib/types";
 import { stripEmoji } from "@/lib/text";
 import { topicOf } from "@/lib/community";
-import { groupParts, inPlace, markParts, materialsOnly, splitsHomework } from "@/lib/lesson-parts";
+import { groupParts, inPlace, markParts, splitsHomework } from "@/lib/lesson-parts";
 export { stripEmoji };
 
 export const CHANNEL_ID = -1003555330551;
@@ -173,15 +173,16 @@ function arrange(rows: LessonRow[], planned: Planned[]): { row?: LessonRow; plan
   return [...slots, ...[...extra, ...loose].map((row) => ({ row }))];
 }
 
-// PDF из Telegram лежит в уроке, после которого его прислали. Файл, поставленный в админке отдельным уроком, им и остаётся
+// PDF из Telegram лежит в видеоуроке, сразу после которого его прислали. PDF после текста (книги, подборки)
+// и файл, поставленный в админке отдельным уроком, остаются сами по себе
 function markMaterials(lessons: Lesson[], rows: LessonRow[]): Lesson[] {
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const sent = lessons.flatMap((l) => { const r = byId.get(l.lessonId ?? 0); return r && l.kind !== "document" ? [{ key: l.key, at: r.source_msg_id }] : []; });
+  const sent = lessons.flatMap((l) => { const r = byId.get(l.lessonId ?? 0); return r && l.kind !== "document" ? [{ key: l.key, kind: l.kind, at: r.source_msg_id }] : []; });
   return lessons.map((l) => {
     const row = byId.get(l.lessonId ?? 0);
     if (!row || row.position || l.kind !== "document" || l.media) return l;
     const home = sent.filter((x) => x.at < row.source_msg_id).sort((a, b) => b.at - a.at)[0];
-    return home ? { ...l, parent: home.key } : l;
+    return home?.kind === "video" ? { ...l, parent: home.key } : l;
   });
 }
 
@@ -216,11 +217,11 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     media: (row?.mime_type?.match(/^(image|audio)\//)?.[1] as Lesson["media"]) ?? null,
   }));
   // Вместе с уроком уходят и файлы внутри него
-  const topic = topicOf(post.topic, tags), materials = materialsOnly(topic);
-  const alive = (splitsHomework(post.message_id) ? markParts(all, removed) : materials ? markMaterials(all, rows) : all)
+  const topic = topicOf(post.topic, tags), slides = splitsHomework(post.message_id);
+  const alive = (slides ? markParts(all, removed) : markMaterials(all, rows))
     .filter((l) => !removed.has(l.key) && !(l.parent && removed.has(l.parent)));
   const lessons = inPlace(alive, post.lesson_order)
-    .map((l, i, list) => ({ ...l, position: materials ? list.slice(0, i + 1).filter((x) => !x.parent).length : i + 1 }));
+    .map((l, i, list) => ({ ...l, position: slides ? i + 1 : list.slice(0, i + 1).filter((x) => !x.parent).length }));
 
   return {
     id: post.id,

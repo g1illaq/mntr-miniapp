@@ -7,7 +7,7 @@ import { humanDate } from "@/lib/community";
 import { api } from "@/lib/client";
 import { useOpenFile } from "./FileView";
 import type { Lesson } from "@/lib/types";
-import { BOOK, lessonCount, lessonName, materialsOnly, noPoints, splitsHomework } from "@/lib/lesson-parts";
+import { BOOK, lessonCount, lessonName, noPoints, splitsHomework } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
 import { LessonParts } from "./LessonParts";
 import { VideoStage } from "./VideoStage";
@@ -211,7 +211,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
           </section>
         )}
 
-        <LessonParts list={lesson.parts ?? []} taskId={pendingLesson(lesson) ? null : lesson.lessonId} slides={homework} materials={materialsOnly(item.topic)} />
+        <LessonParts list={lesson.parts ?? []} taskId={pendingLesson(lesson) ? null : lesson.lessonId} slides={homework} />
 
         <div style={{ marginTop: 14 }}>
           {done ? (

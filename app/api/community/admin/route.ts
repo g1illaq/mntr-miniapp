@@ -174,7 +174,7 @@ export async function POST(req: Request) {
       const own = details(b);
       if (!own.title || !Number(b.post) || !(Number(b.position) > 0) || (b.kind === "text" && !own.description)) return fail("lesson", 400);
       const { data, error } = await db.from("lessons").insert({
-        ...own, kind: b.kind === "text" ? "text" : "video", post_message_id: Number(b.post), position: Math.floor(Number(b.position)),
+        ...own, kind: b.kind === "text" ? "text" : "video", hidden: b.hidden === true, post_message_id: Number(b.post), position: Math.floor(Number(b.position)),
         source_chat_id: UPLOADED, source_msg_id: Date.now(),
       }).select("id").single();
       return error ? dbFail("lesson.plan", error) : NextResponse.json({ ok: true, id: data.id });
