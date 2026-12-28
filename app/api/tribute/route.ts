@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { callBot, congrats } from "@/lib/bot";
-import { HIDDEN, OPEN_TO_ALL } from "@/lib/open";
+import { OPEN_TO_ALL } from "@/lib/open";
 import { getServiceClient } from "@/lib/supabase";
 import { givesAccess, isFromTribute, paymentOf, type PaymentRow } from "@/lib/tribute";
 
@@ -11,11 +11,11 @@ async function greet(row: PaymentRow) {
   const token = process.env.COMMUNITY_BOT_TOKEN;
   if (!token || row.kind !== "new" || !givesAccess(row)) return;
   try {
-    if (!OPEN_TO_ALL || HIDDEN) {
+    if (!OPEN_TO_ALL) {
       const { data } = await getServiceClient().from("testers").select("user_id").eq("user_id", row.user_id).maybeSingle();
       if (!data) return;
     }
-    if (!(await callBot(token, "sendMessage", congrats(row.user_id, row.expires_at))).ok) console.error("tribute: поздравление не дошло"); // человек не запускал бота
+    if (!(await callBot(token, "sendMessage", congrats(row.user_id, row.expires_at, row.type === "trial"))).ok) console.error("tribute: поздравление не дошло"); // человек не запускал бота
   } catch { console.error("tribute: поздравление не отправлено"); }
 }
 

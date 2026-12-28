@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, haptic, openLink, tgApp } from "@/lib/client";
-import { APP_LINK, JOIN_LINK, MANAGER, TARIFFS } from "@/lib/community";
+import { api, haptic, openLink, storageGet, storageSet, tgApp } from "@/lib/client";
+import { APP_LINK, JOIN_LINK, MANAGER, TARIFFS, WORKSHOP } from "@/lib/community";
 import { Backdrop, Ico, m } from "./dawn";
 
 const rub = (n: number) => `${n.toLocaleString("ru-RU")} ₽`;
@@ -77,10 +77,16 @@ function Shots() {
   );
 }
 
+// Пришёл ли человек по ссылке воркшопа. Помним неделю: в следующий раз он может открыть приложение кнопкой без этой пометки
+function isWorkshop(): boolean {
+  if (new URLSearchParams(location.search).has("workshop")) { storageSet("mntr:workshop", Date.now()); return true; }
+  return Date.now() - storageGet("mntr:workshop", 0) < 7 * 864e5;
+}
+
 // Витрина для тех, у кого нет подписки: что внутри, тариф, оплата в Tribute. Доступ открывает оплата подписки или участие в закрытом канале
 // enter есть только у команды до открытия: доступ уже есть, и «Проверить доступ» сразу впускает внутрь
 function Offer({ enter }: { enter?: () => void }) {
-  const [pick, setPick] = useState<number>(1), [paying, setPaying] = useState(false), [note, setNote] = useState("");
+  const [pick, setPick] = useState<number>(1), [paying, setPaying] = useState(false), [note, setNote] = useState(""), [workshop] = useState(isWorkshop);
   const me = tgApp()?.initDataUnsafe?.user; // у кого нет @username, доступ выдают по номеру
   const busy = useRef(false), tariff = TARIFFS[pick];
   const check = useCallback(async (asked: boolean) => {
@@ -103,7 +109,7 @@ function Offer({ enter }: { enter?: () => void }) {
     document.addEventListener("visibilitychange", seen);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", seen); };
   }, [paying, check, enter]);
-  const pay = () => { haptic(); setPaying(true); setNote(""); openLink(JOIN_LINK); };
+  const pay = () => { haptic(); setPaying(true); setNote(""); openLink(workshop ? WORKSHOP.link : JOIN_LINK); };
   return (
     <div className="app">
       <Backdrop src="peak-2" />
@@ -111,6 +117,7 @@ function Offer({ enter }: { enter?: () => void }) {
         <header>
           <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
           <p>Сообщество, где личный и профессиональный рост идёт <b>системно</b>.</p>
+          {workshop && <p className={m("rule")}>Участникам воркшопа первые <b>{WORKSHOP.days} дней бесплатно</b></p>}
           <button className={m("main")} onClick={() => document.getElementById("tariff")?.scrollIntoView({ behavior: "smooth" })}>Выбрать тариф</button>
         </header>
         <Shots />
@@ -128,8 +135,9 @@ function Offer({ enter }: { enter?: () => void }) {
               </button>
             ))}
           </div>
-          <button className={m("main")} onClick={pay}>Оплатить {rub(tariff.price)}</button>
-          <p className={m("rule")}>Оплата проходит в Tribute. Там выберите срок <b>{tariff.title}</b>, оплатите и вернитесь сюда. Приложение <b>откроется само</b>, а бот пришлёт поздравление.</p>
+          <button className={m("main")} onClick={pay}>{workshop ? `Начать ${WORKSHOP.days} дней бесплатно` : `Оплатить ${rub(tariff.price)}`}</button>
+          {workshop ? <p className={m("rule")}>В Tribute выберите срок <b>{tariff.title}</b> и привяжите карту. Первые <b>{WORKSHOP.days} дней бесплатно</b>, потом спишется <b>{rub(tariff.price)}</b>. Отменить можно в Tribute до конца бесплатного периода. Приложение <b>откроется само</b>.</p> :
+          <p className={m("rule")}>Оплата проходит в Tribute. Там выберите срок <b>{tariff.title}</b>, оплатите и вернитесь сюда. Приложение <b>откроется само</b>, а бот пришлёт поздравление.</p>}
         </section>
         {note && <p className={m("panel")} role="status">{note}</p>}
         <button className={m("link")} onClick={() => check(true)}>{paying ? "Уже оплатили? Проверить доступ" : "Уже есть подписка? Проверить доступ"}</button>

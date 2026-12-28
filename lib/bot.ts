@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { WORKSHOP } from "@/lib/community";
 import { OPEN_TO_ALL } from "@/lib/open";
 import { panelLink } from "@/lib/panel";
 
@@ -21,7 +22,8 @@ export function fromTelegram(req: Request, token: string): boolean {
 }
 
 // offer: до открытия кнопка ведёт на витрину, какой её увидит человек без подписки
-export const welcome = (chat: number, offer = false) => ({
+// workshop: человек пришёл по ссылке воркшопа, у него первые дни бесплатно
+export const welcome = (chat: number, offer = false, workshop = false) => ({
   chat_id: chat,
   parse_mode: "HTML",
   text: [
@@ -33,22 +35,23 @@ export const welcome = (chat: number, offer = false) => ({
     "",
     "<b>Окружение.</b> Нетворкинг, закрытые эфиры и разборы.",
     "",
+    ...(workshop ? [`Участникам воркшопа первые <b>${WORKSHOP.days} дней бесплатно</b>.`, ""] : []),
     "<b>Мы можем больше.</b>",
   ].join("\n"),
   reply_markup: { inline_keyboard: [
-    [{ text: "Открыть приложение", web_app: { url: app() + (offer && !OPEN_TO_ALL ? "?offer=1" : "") } }],
+    [{ text: "Открыть приложение", web_app: { url: workshop ? `${SITE}/next?workshop=1` : app() + (offer && !OPEN_TO_ALL ? "?offer=1" : "") } }],
   ] },
 });
 
 const dayMonth = (iso: string) => new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Moscow" }).replace(" г.", "");
 
 // Поздравление после оплаты. Анкета открывается в приложении первой, пока человек её не заполнил
-export const congrats = (chat: number, until: string | null) => ({
+export const congrats = (chat: number, until: string | null, trial = false) => ({
   chat_id: chat,
   parse_mode: "HTML",
   text: [
     "🎉 <b>Поздравляем, вам открыт доступ в Mentor Community!</b>",
-    ...(until ? ["", `Подписка действует до <b>${dayMonth(until)}</b>.`] : []),
+    ...(until ? ["", trial ? `Бесплатный период до <b>${dayMonth(until)}</b>, потом подписка продлится сама.` : `Подписка действует до <b>${dayMonth(until)}</b>.`] : []),
     "",
     "<b>С чего начать:</b>",
     "<b>1.</b> Откройте приложение",
@@ -70,4 +73,5 @@ export const adminLinks = (editor: number) => ({
     [{ text: "Открыть на компьютере", url: panelLink(editor) }],
   ] },
 });
+export const fromWorkshop = (text: string) => /^\/start workshop$/i.test(text.trim());
 export const wantsAdmin = (text: string) => /^\/(admin|start panel)(@\w+)?$/i.test(text.trim());

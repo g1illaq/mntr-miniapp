@@ -51,7 +51,7 @@ export async function requireMember(req: Request): Promise<TgUser | NextResponse
   try {
     if (!(await letIn(user))) return fail("member", 403);
     // Пока новая версия на проверке, пускаем только людей из таблицы testers
-    if (!OPEN_TO_ALL || HIDDEN) {
+    if (!OPEN_TO_ALL || (HIDDEN && !(await hasPaid(user.id)))) {
       const { data, error } = await getServiceClient().from("testers").select("user_id").eq("user_id", user.id).maybeSingle();
       if (error) return dbFail("testers", error);
       if (!data) return fail("closed", 403);

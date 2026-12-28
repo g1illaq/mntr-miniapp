@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { EDITOR_IDS } from "@/lib/auth";
-import { adminLinks, callBot, fromTelegram, wantsAdmin, welcome } from "@/lib/bot";
+import { adminLinks, callBot, fromTelegram, fromWorkshop, wantsAdmin, welcome } from "@/lib/bot";
 import { OPEN_TO_ALL } from "@/lib/open";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   const editor = EDITOR_IDS.includes(id), text = msg.text || "";
   try {
     if (editor && wantsAdmin(text)) await callBot(token, "sendMessage", adminLinks(id));
-    else if ((OPEN_TO_ALL || editor) && /^\/(start|help)\b/i.test(text.trim())) await callBot(token, "sendMessage", welcome(msg.chat.id));
+    else if ((OPEN_TO_ALL || editor) && /^\/(start|help)\b/i.test(text.trim())) await callBot(token, "sendMessage", welcome(msg.chat.id, false, fromWorkshop(text)));
   } catch { console.error("bot: ответ не отправлен"); } // Telegram не ждёт: иначе он пришлёт то же сообщение ещё раз
   return NextResponse.json({ ok: true });
 }
