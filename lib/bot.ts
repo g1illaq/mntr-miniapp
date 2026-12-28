@@ -38,8 +38,27 @@ export const welcome = (chat: number, offer = false) => ({
   ].join("\n"),
   reply_markup: { inline_keyboard: [
     [{ text: "Открыть приложение", web_app: { url: app() + (offer && !OPEN_TO_ALL ? "?offer=1" : "") } }],
-    [{ text: "Канал Mentor Community", url: "https://t.me/mntrcomm" }],
   ] },
+});
+
+const dayMonth = (iso: string) => new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Moscow" }).replace(" г.", "");
+
+// Поздравление после оплаты. Анкета открывается в приложении первой, пока человек её не заполнил
+export const congrats = (chat: number, until: string | null) => ({
+  chat_id: chat,
+  parse_mode: "HTML",
+  text: [
+    "🎉 <b>Поздравляем, вам открыт доступ в Mentor Community!</b>",
+    ...(until ? ["", `Подписка действует до <b>${dayMonth(until)}</b>.`] : []),
+    "",
+    "<b>С чего начать:</b>",
+    "<b>1.</b> Откройте приложение",
+    "<b>2.</b> Заполните анкету, это займёт <b>пару минут</b>",
+    "<b>3.</b> Поставьте <b>цель на месяц</b> и выберите первый урок",
+    "",
+    "После анкеты откроются уроки, чаты и люди, которые помогут с вашей задачей.",
+  ].join("\n"),
+  reply_markup: { inline_keyboard: [[{ text: "Войти в комьюнити", web_app: { url: app() } }]] },
 });
 
 // Только личный чат редактора: внутри ссылка для входа без пароля

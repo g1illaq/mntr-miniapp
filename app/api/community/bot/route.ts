@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { OWNER_IDS } from "@/lib/auth";
-import { botSecret, callBot, SITE, welcome } from "@/lib/bot";
+import { botSecret, callBot, congrats, SITE, welcome } from "@/lib/bot";
 import type { BotPreview, BotState } from "@/lib/community";
 import { dbFail, fail, requireAdmin } from "@/lib/community-server";
 import { OPEN_TO_ALL } from "@/lib/open";
@@ -28,13 +28,14 @@ export async function GET(req: Request) {
   try { return NextResponse.json(await stateOf(token)); } catch { return fail("telegram", 503); }
 }
 
-// Показ до открытия: приветствие и кнопка «Открыть» только в чатах людей из таблицы testers. Ответы бота остальным не меняются
+// Показ до открытия: приветствие, поздравление после оплаты и кнопка «Открыть» только в чатах людей из таблицы testers. Ответы бота остальным не меняются
 async function preview(token: string, me: number): Promise<NextResponse> {
   const { data, error } = await getServiceClient().from("testers").select("user_id").order("created_at");
   if (error) return dbFail("bot", error);
   const list: BotPreview["list"] = [];
   for (const { user_id: id } of data as { user_id: number }[]) {
     const hello = await callBot(token, "sendMessage", welcome(id, true)); // false: человек не запускал бота или остановил его
+    if (hello.ok) await callBot(token, "sendMessage", congrats(id, new Date(Date.now() + 31 * 864e5).toISOString()));
     const menu = hello.ok && (await callBot(token, "setChatMenuButton", { chat_id: id, menu_button: { type: "web_app", text: "Открыть", web_app: { url: `${SITE}/next` } } })).ok;
     list.push({ who: id === me ? "Вам" : id === AHMAD ? "Ахмаду" : OWNER_IDS.includes(id) ? "Менеджеру" : `Аккаунту ${id}`, ok: menu });
   }

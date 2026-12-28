@@ -6,7 +6,6 @@ import { APP_LINK, JOIN_LINK, MANAGER, TARIFFS } from "@/lib/community";
 import { Backdrop, Ico, m } from "./dawn";
 
 const rub = (n: number) => `${n.toLocaleString("ru-RU")} ₽`;
-const cheapest = Math.min(...TARIFFS.map((t) => Math.round(t.price / t.months)));
 
 // Экраны самого приложения с данными для примера. Поменялся экран: переснять картинку в public/dawn
 const SHOTS: [file: string, big: string, title: string, note: string][] = [
@@ -72,7 +71,7 @@ function Shots() {
   );
 }
 
-// Витрина для тех, у кого нет подписки: что внутри, тариф, оплата в Tribute. Доступ открывает вступление в закрытый канал
+// Витрина для тех, у кого нет подписки: что внутри, тариф, оплата в Tribute. Доступ открывает оплата подписки или участие в закрытом канале
 // enter есть только у команды до открытия: доступ уже есть, и «Проверить доступ» сразу впускает внутрь
 function Offer({ enter }: { enter?: () => void }) {
   const [pick, setPick] = useState<number>(1), [paying, setPaying] = useState(false), [note, setNote] = useState("");
@@ -85,7 +84,7 @@ function Offer({ enter }: { enter?: () => void }) {
     try {
       const r = await api("/api/community/access"), d = await r.json();
       if (r.ok || d.error === "closed") return location.reload();
-      if (asked) setNote(d.error === "member" ? "Пока не видим вас в закрытом канале. Вступите в него по кнопке в Tribute и проверьте снова." : "Не получилось проверить. Попробуйте ещё раз.");
+      if (asked) setNote(d.error === "member" ? "Пока не видим оплату. Обычно она приходит за минуту. Если вы уже оплатили, проверьте ещё раз или напишите менеджеру." : "Не получилось проверить. Попробуйте ещё раз.");
     } catch { if (asked) setNote("Не получилось проверить. Проверьте интернет и попробуйте ещё раз."); }
     busy.current = false;
   }, [enter]);
@@ -105,7 +104,7 @@ function Offer({ enter }: { enter?: () => void }) {
         <header>
           <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
           <p>Сообщество, где личный и профессиональный рост идёт <b>по системе</b>, а не по настроению.</p>
-          <button className={m("main")} onClick={() => document.getElementById("tariff")?.scrollIntoView({ behavior: "smooth" })}>От {rub(cheapest)} в месяц</button>
+          <button className={m("main")} onClick={() => document.getElementById("tariff")?.scrollIntoView({ behavior: "smooth" })}>Выбрать тариф</button>
         </header>
         <Shots />
         <section className={m("panel")}>
@@ -117,13 +116,13 @@ function Offer({ enter }: { enter?: () => void }) {
           <div className={m("tariffs")} role="radiogroup" aria-labelledby="tariff">
             {TARIFFS.map((t, i) => (
               <button key={t.period} role="radio" aria-checked={pick === i} onClick={() => { haptic("select"); setPick(i); }}>
-                <span><b>{t.title}</b><small>{t.months > 1 ? `≈ ${rub(Math.round(t.price / t.months))} в месяц` : "попробовать"}</small></span>
+                <span><b>{t.title}</b></span>
                 <span><strong>{rub(t.price)}</strong>{t.months > 1 && <small>выгода {rub(TARIFFS[0].price * t.months - t.price)}</small>}</span>
               </button>
             ))}
           </div>
           <button className={m("main")} onClick={pay}>Оплатить {rub(tariff.price)}</button>
-          <p className={m("rule")}>Оплата проходит в Tribute. Там выберите срок <b>{tariff.title}</b>, оплатите и вступите в закрытый канал. Приложение <b>откроется само</b>.</p>
+          <p className={m("rule")}>Оплата проходит в Tribute. Там выберите срок <b>{tariff.title}</b>, оплатите и вернитесь сюда. Приложение <b>откроется само</b>, а бот пришлёт поздравление.</p>
         </section>
         {note && <p className={m("panel")} role="status">{note}</p>}
         <button className={m("link")} onClick={() => check(true)}>{paying ? "Уже оплатили? Проверить доступ" : "Уже есть подписка? Проверить доступ"}</button>

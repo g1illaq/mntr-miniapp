@@ -18,6 +18,17 @@ export function isFromTribute(raw: string, signature: string | null, key: string
 const when = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
 const text = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : "");
 
+// Открывает ли событие доступ в приложение. Разовые покупки не открывают: это не подписка, срока у них нет.
+// После отмены доступ остаётся до конца оплаченного срока
+export const givesAccess = (p: Pick<PaymentRow, "period" | "expires_at">, now = Date.now()) =>
+  p.period !== "onetime" && !!p.expires_at && Date.parse(p.expires_at) > now;
+
+// Оплачена ли сейчас хоть одна подписка. rows от новых к старым: по каждой подписке верим последнему событию
+export function paidNow(rows: Pick<PaymentRow, "subscription" | "period" | "expires_at">[], now = Date.now()): boolean {
+  const seen = new Set<string>();
+  return rows.some((r) => !seen.has(r.subscription) && !!seen.add(r.subscription) && givesAccess(r, now));
+}
+
 // null: событие не про подписку (донат, товар) или в нём нет покупателя. Почту покупателя не сохраняем
 export function paymentOf(event: Record<string, unknown>): PaymentRow | null {
   const kind = KINDS[event?.name as string], p = event?.payload as Record<string, unknown> | undefined;

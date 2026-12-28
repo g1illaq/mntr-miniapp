@@ -3,6 +3,7 @@ import { EDITOR_IDS, OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth"
 import { OPEN_TO_ALL } from "@/lib/open";
 import { getServiceClient } from "@/lib/supabase";
 import { checkChannelMembership } from "@/lib/telegram";
+import { paidNow, type PaymentRow } from "@/lib/tribute";
 import {
   LIMITS, NOW, SEEK, SHOW, SPHERES, WAYS, levelFor, moscowToday,
   type CommunityState, type GoalPlan, type MemberCard, type MemberProfile,
@@ -23,13 +24,20 @@ export function dbFail(where: string, e: { message: string }) {
 const checked = new Map<number, number>();
 const MEMBER_TTL = 10 * 60 * 1000;
 
-// Анкеты — личные данные: нужна проверенная подпись Telegram и участие в канале
+// Оплата из Tribute открывает приложение сама, вступать в канал для этого не нужно
+async function hasPaid(userId: number): Promise<boolean> {
+  const { data, error } = await getServiceClient().from("payments").select("subscription, period, expires_at").eq("user_id", userId).neq("period", "onetime").order("at", { ascending: false }).limit(50);
+  if (error) throw new Error(error.message);
+  return paidNow(data as Pick<PaymentRow, "subscription" | "period" | "expires_at">[]);
+}
+
+// Анкеты — личные данные: нужна проверенная подпись Telegram и участие в канале или оплаченная подписка
 export async function requireMember(req: Request): Promise<TgUser | NextResponse> {
   const user = userFromRequest(req);
   if (!user?.verified) return fail("auth", 401);
   if (OWNER_IDS.includes(user.id) || Date.now() - (checked.get(user.id) || 0) < MEMBER_TTL) return user;
   try {
-    if (!(await checkChannelMembership(user.id))) return fail("member", 403);
+    if (!(await checkChannelMembership(user.id)) && !(await hasPaid(user.id))) return fail("member", 403);
     // Пока новая версия на проверке, пускаем только людей из таблицы testers
     if (!OPEN_TO_ALL) {
       const { data, error } = await getServiceClient().from("testers").select("user_id").eq("user_id", user.id).maybeSingle();
