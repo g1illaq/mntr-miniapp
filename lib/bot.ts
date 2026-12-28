@@ -20,7 +20,8 @@ export function fromTelegram(req: Request, token: string): boolean {
   return got.length === want.length && crypto.timingSafeEqual(got, want);
 }
 
-export const welcome = (chat: number) => ({
+// offer: до открытия кнопка ведёт на витрину, какой её увидит человек без подписки
+export const welcome = (chat: number, offer = false) => ({
   chat_id: chat,
   parse_mode: "HTML",
   text: [
@@ -36,7 +37,7 @@ export const welcome = (chat: number) => ({
     "Откройте приложение и посмотрите, как всё устроено:",
   ].join("\n"),
   reply_markup: { inline_keyboard: [
-    [{ text: "Открыть приложение", web_app: { url: app() } }],
+    [{ text: "Открыть приложение", web_app: { url: app() + (offer && !OPEN_TO_ALL ? "?offer=1" : "") } }],
     [{ text: "Канал Mentor Community", url: "https://t.me/mntrcomm" }],
   ] },
 });

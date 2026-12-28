@@ -400,3 +400,32 @@
 .m-view:not(.mn-office) .lesson-editor .m-panel.m-stack { padding:0; border:none; background:none; backdrop-filter:none; }
 .lesson-editor .mn-save .m-btns { flex-wrap:wrap; }
 .lesson-editor .mn-save .m-main { flex:1 1 155px; white-space:normal; }
+
+/* Витрина с тарифами */
+.m-offer { gap: 14px; }
+.m-offer header p { margin-top: 12px; font-size: 17px; line-height: 1.45; }
+.m-offer .m-link { margin: -6px 0; }
+.m-tariffs { display: grid; gap: 9px; margin: 14px 0; }
+.m-tariffs button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 70px; padding: 11px 18px; border-radius: 24px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.1); }
+.m-tariffs button > span:last-child { text-align: right; flex: none; }
+.m-tariffs b { font-size: 16px; font-weight: 600; }
+.m-tariffs strong { font-size: 21px; font-weight: 600; white-space: nowrap; }
+.m-tariffs [aria-checked="true"] { background: #fff; color: var(--ink); border-color: #fff; }
+.m-view .m-tariffs [aria-checked="true"] small { color: #44506e; }
+.m-offer header .m-main { margin-top: 18px; }
+.m-offer #tariff { scroll-margin-top: calc(34px + var(--top)); }
+.m-shots { display: flex; gap: 14px; margin: 4px -16px 0; padding: 6px max(16px, 50% - 135px); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.m-shots::-webkit-scrollbar { display: none; }
+.m-shots figure { flex: 0 0 270px; margin: 0; scroll-snap-align: center; opacity: .5; transform: scale(.95); transition: opacity .3s, transform .3s; }
+.m-shots figure.m-on { opacity: 1; transform: none; }
+.m-shots figcaption { min-height: 122px; text-align: center; }
+.m-shots strong { display: block; font-size: 42px; line-height: 1; font-weight: 600; letter-spacing: -1.5px; }
+.m-shots b { display: block; margin-top: 5px; font-size: 18px; font-weight: 600; }
+.m-view .m-shots small { font-size: 14px; line-height: 1.4; margin-top: 2px; }
+.m-shots img { display: block; width: 100%; height: auto; margin-top: 12px; border-radius: 38px; border: 6px solid #0a1230; box-shadow: 0 0 0 1.5px rgba(160,190,255,.55), 0 22px 44px rgba(3,8,30,.55); background: var(--ink); }
+.m-turn { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 18px; }
+.m-turn span { min-width: 130px; text-align: center; font-size: 16px; }
+.m-inside { display: grid; grid-template-columns: 1fr 1fr; gap: 11px 12px; margin-top: 12px; }
+.m-inside span { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 500; line-height: 1.3; }
+@media (max-width: 350px) { .m-inside { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .m-shots figure { transition: none; } }

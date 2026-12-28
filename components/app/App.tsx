@@ -31,13 +31,14 @@ import { FileView } from "./FileView";
 import { LessonView, pendingLesson } from "./LessonView";
 import { NotesView } from "./NotesView";
 import { Gate } from "./Gate";
+import { OPEN_TO_ALL } from "@/lib/open";
 import { WeekRing } from "./Ring";
 
 interface Toast { title: string; sub?: string; ring?: number }
 
 export default function App() {
   const [user, setUser] = useState<AppCtx["user"]>({ id: null, firstName: "", photo: null });
-  const [access, setAccess] = useState<"loading" | "ok" | "denied" | "outside" | "closed">("loading");
+  const [access, setAccess] = useState<"loading" | "ok" | "denied" | "offer" | "preview" | "outside" | "closed">("loading");
   const [files, setItems] = useState<LibraryItem[]>([]);
   const items = useMemo(() => files.map(groupParts), [files]);
   const [loading, setLoading] = useState(true);
@@ -80,7 +81,9 @@ export default function App() {
         if (r.ok && d.admin && new URLSearchParams(location.search).has("admin")) setStack([{ type: "admin" }]);
         // Кнопка из напоминания бота открывает спринт
         if (r.ok && new URLSearchParams(location.search).has("sprint")) setStack([{ type: "sprint" }]);
-        setAccess(r.ok ? "ok" : d.error === "member" ? "denied" : "closed");
+        // До открытия команда смотрит витрину глазами человека без подписки
+        const preview = r.ok && !OPEN_TO_ALL && new URLSearchParams(location.search).has("offer");
+        setAccess(preview ? "preview" : r.ok ? "ok" : d.error !== "member" ? "closed" : d.offer ? "offer" : "denied");
       })
       .catch(() => setAccess("closed"));
   }, []);
@@ -236,7 +239,7 @@ export default function App() {
     setArticleDone, toggleSaved, community, markPractice, setGoal, editProfile, removeProfile, openCalendar,
   };
 
-  if (access !== "loading" && access !== "ok") return <Gate reason={access} />;
+  if (access !== "loading" && access !== "ok") return <Gate reason={access} enter={() => setAccess("ok")} />;
   const month = currentMonth(person.today);
   if (access === "loading" || status === "loading") {
     return <div className="app"><Backdrop {...monthScene(month.id, 0)} /><main className={m("view bare")}><p className={m("center")}>Загружаем…</p></main></div>;

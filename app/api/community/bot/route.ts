@@ -6,6 +6,7 @@ import { OPEN_TO_ALL } from "@/lib/open";
 import { getServiceClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
+const AHMAD = 544665327;
 const HOOK = `${SITE}/api/bot`;
 
 async function stateOf(token: string): Promise<BotState> {
@@ -32,9 +33,9 @@ async function preview(token: string, me: number): Promise<NextResponse> {
   if (error) return dbFail("bot", error);
   const list: BotPreview["list"] = [];
   for (const { user_id: id } of data as { user_id: number }[]) {
-    const hello = await callBot(token, "sendMessage", welcome(id)); // false: человек не запускал бота или остановил его
+    const hello = await callBot(token, "sendMessage", welcome(id, true)); // false: человек не запускал бота или остановил его
     const menu = hello.ok && (await callBot(token, "setChatMenuButton", { chat_id: id, menu_button: { type: "web_app", text: "Открыть", web_app: { url: `${SITE}/next` } } })).ok;
-    list.push({ me: id === me, ok: menu });
+    list.push({ who: id === me ? "Вам" : id === AHMAD ? "Ахмаду" : `Аккаунту ${id}`, ok: menu });
   }
   return NextResponse.json({ list } satisfies BotPreview);
 }

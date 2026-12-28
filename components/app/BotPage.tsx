@@ -45,9 +45,9 @@ export function BotPage() {
       {data.key && !data.open && (
         <section className="m-panel">
           <h2>Посмотреть до открытия</h2>
-          <small>Бот пришлёт приветствие вам и Ахмаду и поставит кнопку «Открыть» в ваших чатах. У остальных ничего не изменится.</small>
-          <button className="mn-primary" disabled={busy} onClick={show}>{busy ? "Отправляем…" : "Открыть мне и Ахмаду"}</button>
-          {seen && <p role="status">{seen.map((x) => `${x.me ? "Вам" : "Ахмаду"}: ${x.ok ? "отправлено" : `не дошло, сначала нужно нажать «Старт» в @${data.name}`}`).join(". ")}.</p>}
+          <small>Бот пришлёт вам, Ахмаду и вашему второму аккаунту приветствие: его кнопка ведёт на витрину. Кнопка «Открыть» у поля ввода ведёт сразу в приложение. У остальных ничего не изменится.</small>
+          <button className="mn-primary" disabled={busy} onClick={show}>{busy ? "Отправляем…" : "Отправить нам"}</button>
+          {seen && <p role="status">{seen.map((x) => `${x.who}: ${x.ok ? "отправлено" : `не дошло, сначала нужно нажать «Старт» в @${data.name}`}`).join(". ")}.</p>}
         </section>
       )}
     </>
