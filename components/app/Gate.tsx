@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, haptic, openLink, storageGet, storageSet, tgApp } from "@/lib/client";
 import { APP_LINK, JOIN_LINK, MANAGER, TARIFFS, WORKSHOP } from "@/lib/community";
+import { PAY_PAUSE } from "@/lib/open";
 import { Backdrop, Ico, m } from "./dawn";
 
 const rub = (n: number) => `${n.toLocaleString("ru-RU")} ₽`;
@@ -34,8 +35,8 @@ export function Gate({ reason, enter }: { reason: "denied" | "offer" | "preview"
         <section className={m("panel")}>
           {reason === "closed" ? <><h2>Приложение пока закрыто</h2><p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 0" }}>Скоро мы его откроем.</p></> : reason === "denied" ? <>
             <h2>Это пространство участников</h2>
-            <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>Уроки, практики и компетенции Mentor Community доступны по подписке. Оформите её, и приложение откроется.</p>
-            <button className={m("main")} onClick={() => openLink(JOIN_LINK)}>Оформить подписку</button>
+            <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>Уроки, практики и компетенции Mentor Community доступны по подписке. {PAY_PAUSE ? `${PAY_PAUSE}.` : "Оформите её, и приложение откроется."}</p>
+            {!PAY_PAUSE && <button className={m("main")} onClick={() => openLink(JOIN_LINK)}>Оформить подписку</button>}
             <button className={m("link")} onClick={() => location.reload()}>Я уже участник, проверить снова</button>
           </> : <>
             <h2>Откройте приложение в Telegram</h2>
@@ -118,7 +119,7 @@ function Offer({ enter }: { enter?: () => void }) {
           <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
           <p>Сообщество, где личный и профессиональный рост идёт <b>системно</b>.</p>
           {workshop && <p className={m("rule")}>Участникам воркшопа первые <b>{WORKSHOP.days} дней бесплатно</b></p>}
-          <button className={m("main")} onClick={() => document.getElementById("tariff")?.scrollIntoView({ behavior: "smooth" })}>Выбрать тариф</button>
+          <button className={m("main")} onClick={() => document.getElementById("tariff")?.scrollIntoView({ behavior: "smooth" })}>{PAY_PAUSE ? "Посмотреть тарифы" : "Выбрать тариф"}</button>
         </header>
         <Shots />
         <section className={m("panel")}>
@@ -126,7 +127,7 @@ function Offer({ enter }: { enter?: () => void }) {
           <div className={m("inside")}>{MORE.map((x) => <span key={x}><Ico n="ok" size={16} />{x}</span>)}</div>
         </section>
         <section className={m("panel")}>
-          <h2 id="tariff">Выберите тариф</h2>
+          <h2 id="tariff">{PAY_PAUSE ? "Тарифы" : "Выберите тариф"}</h2>
           <div className={m("tariffs")} role="radiogroup" aria-labelledby="tariff">
             {TARIFFS.map((t, i) => (
               <button key={t.period} role="radio" aria-checked={pick === i} onClick={() => { haptic("select"); setPick(i); }}>
@@ -135,9 +136,11 @@ function Offer({ enter }: { enter?: () => void }) {
               </button>
             ))}
           </div>
+          {PAY_PAUSE ? <p className={m("rule")} style={{ fontSize: 17 }}><b>{PAY_PAUSE}</b></p> : <>
           <button className={m("main")} onClick={pay}>{workshop ? `Начать ${WORKSHOP.days} дней бесплатно` : `Оплатить ${rub(tariff.price)}`}</button>
           {workshop ? <p className={m("rule")}>В Tribute выберите срок <b>{tariff.title}</b> и привяжите карту. Первые <b>{WORKSHOP.days} дней бесплатно</b>, потом спишется <b>{rub(tariff.price)}</b>. Отменить можно в Tribute до конца бесплатного периода. Приложение <b>откроется само</b>.</p> :
           <p className={m("rule")}>Оплата проходит в Tribute. Там выберите срок <b>{tariff.title}</b>, оплатите и вернитесь сюда. Приложение <b>откроется само</b>, а бот пришлёт поздравление.</p>}
+          </>}
         </section>
         {note && <p className={m("panel")} role="status">{note}</p>}
         <button className={m("link")} onClick={() => check(true)}>{paying ? "Уже оплатили? Проверить доступ" : "Уже есть подписка? Проверить доступ"}</button>

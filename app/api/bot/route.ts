@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { EDITOR_IDS } from "@/lib/auth";
 import { adminLinks, callBot, fromTelegram, wantsAdmin, welcome } from "@/lib/bot";
 import { isWorkshopSource } from "@/lib/community";
-import { OPEN_TO_ALL } from "@/lib/open";
+import { OPEN_TO_ALL, PAY_PAUSE } from "@/lib/open";
 import { saveVisit, sourceOf, type BotUser } from "@/lib/visits";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const source = editor && wantsAdmin(text) ? null : sourceOf(text);
   try {
     if (editor && wantsAdmin(text)) await callBot(token, "sendMessage", adminLinks(id));
-    else if ((OPEN_TO_ALL || editor) && /^\/(start|help)\b/i.test(text.trim())) await callBot(token, "sendMessage", welcome(msg.chat.id, false, isWorkshopSource(source || "")));
+    else if (!PAY_PAUSE && (OPEN_TO_ALL || editor) && /^\/(start|help)\b/i.test(text.trim())) await callBot(token, "sendMessage", welcome(msg.chat.id, false, isWorkshopSource(source || "")));
   } catch { console.error("bot: ответ не отправлен"); } // Telegram не ждёт: иначе он пришлёт то же сообщение ещё раз
   // Сначала ответ человеку, потом запись для админки: сбой базы приветствию не мешает
   if (source !== null) try { await saveVisit(msg.from!, source); } catch { console.error("bot: визит не записан"); }
