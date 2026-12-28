@@ -73,5 +73,4 @@ export const adminLinks = (editor: number) => ({
     [{ text: "Открыть на компьютере", url: panelLink(editor) }],
   ] },
 });
-export const fromWorkshop = (text: string) => /^\/start workshop$/i.test(text.trim());
 export const wantsAdmin = (text: string) => /^\/(admin|start panel)(@\w+)?$/i.test(text.trim());

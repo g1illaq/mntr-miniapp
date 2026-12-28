@@ -109,7 +109,7 @@ function Offer({ enter }: { enter?: () => void }) {
     document.addEventListener("visibilitychange", seen);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", seen); };
   }, [paying, check, enter]);
-  const pay = () => { haptic(); setPaying(true); setNote(""); openLink(workshop ? WORKSHOP.link : JOIN_LINK); };
+  const pay = () => { haptic(); setPaying(true); setNote(""); if (!enter) void api("/api/community/step", { method: "POST", body: JSON.stringify({ step: "pay" }), keepalive: true }).catch(() => {}); openLink(workshop ? WORKSHOP.link : JOIN_LINK); };
   return (
     <div className="app">
       <Backdrop src="peak-2" />

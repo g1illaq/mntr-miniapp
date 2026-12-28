@@ -11,6 +11,7 @@ import { Prose } from "./Prose";
 const ICONS = {
   overview: <><path className="z" d="M4 11l8-7 8 7v8a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 19z" /><path d="M9.5 20.5V14h5v6.5" /></>,
   analytics: <><path className="z" d="M4 18l4.5-6 4 3.5L20 6v12.5a1.5 1.5 0 01-1.5 1.5h-13A1.5 1.5 0 014 18.5z" stroke="none" /><path d="M4 16l4.5-5 4 3.5L20 6M4 20h16" /></>,
+  funnel: <><path className="z" d="M4 5h16l-6 7.500V19l-4-2v-4.500z" /><path d="M7 8.500h10" /></>,
   courses: <><path className="z" d="M12 5L2.5 9.5 12 14l9.5-4.5z" /><path d="M6.5 11.700V16c1.5 1.700 3.300 2.5 5.5 2.5s4-.8 5.5-2.5v-4.300M21.5 9.5V15" /></>,
   library: <><path className="z" d="M4 7a2 2 0 012-2h3.5l2 2.5H18a2 2 0 012 2V17a2 2 0 01-2 2H6a2 2 0 01-2-2z" /><path d="M8 12.5h8M8 15.5h5" /></>,
   events: <><rect className="z" x="4" y="5" width="16" height="15.5" rx="3" /><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4" /></>,

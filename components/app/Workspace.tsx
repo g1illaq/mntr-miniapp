@@ -12,6 +12,7 @@ import { MoveFiles } from "./MoveFiles";
 import { MemberStats } from "./Stats";
 import { Chips, GoalsPage, Head, isQuiet, Meter, number, PanelIco, PeoplePage, QuestionsPage, RankingPage, Seen, SprintPage, Table, Tiles, TipsPage, Who, type PageIcon, type PeopleFilter } from "./PanelPages";
 import { BotPage } from "./BotPage";
+import { FunnelPage } from "./Funnel";
 import { GrantsPage } from "./Grants";
 import { PaymentsPage } from "./Payments";
 import { EventsAdmin } from "./EventsAdmin";
@@ -23,7 +24,7 @@ import { plural } from "@/lib/gamification";
 import type { TaskSize } from "@/lib/homework";
 
 const groups: [string, [PageIcon, string][]][] = [
-  ["Обзор", [["overview", "Сводка"], ["analytics", "Поведение"]]],
+  ["Обзор", [["overview", "Сводка"], ["funnel", "Ссылки и продажи"], ["analytics", "Поведение"]]],
   ["Обучение", [["courses", "Курсы"], ["library", "Материалы"], ["events", "Расписание"], ["archive", "Удалённые"]]],
   ["Участники", [["members", "Люди"], ["payments", "Оплаты"], ["grants", "Доступы"], ["rating", "Рейтинг"], ["goals", "Цели"], ["sprint", "Спринт"]]],
   ["Общение", [["questions", "Вопросы к созвону"], ["tips", "Польза из чата"], ["bot", "Бот"]]],
@@ -790,6 +791,8 @@ export function Workspace({ member, account }: { member?: number; account: React
             <PaymentsPage key={fresh} />
           ) : page === "grants" ? (
             <GrantsPage key={fresh} />
+          ) : page === "funnel" ? (
+            <FunnelPage key={fresh} />
           ) : page === "bot" ? (
             <BotPage key={fresh} />
           ) : page === "questions" ? (

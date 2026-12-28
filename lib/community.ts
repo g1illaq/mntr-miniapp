@@ -266,5 +266,10 @@ export const addMonths = (d: string, n: number) => {
 export interface PaymentsState { connected: boolean; list: Payment[] }
 // Бот, который встречает людей. other: какой сервис отвечает за бота сейчас, если не мы
 export interface BotState { key: boolean; open: boolean; name: string; on: boolean; other: string }
+// Кто нажал «Старт». Один человек по двум ссылкам: две записи. source пусто: обычная ссылка
+export interface BotVisit { user: number; source: string; username: string; name: string; at: string; opened: boolean; pay: boolean; access: "" | "paid" | "trial" | "grant" }
+export interface FunnelState { visits: BotVisit[]; sales: { user: number; source: string; amount: number; at: string }[]; links: { source: string; title: string }[] }
+// Ссылки воркшопа начинаются с этой метки: workshop, workshop-instagram. По ним открываются 7 бесплатных дней
+export const isWorkshopSource = (source: string) => /^workshop(-|$)/.test(source);
 // Кому бот показал новую версию до открытия
 export interface BotPreview { list: { who: string; ok: boolean }[] }

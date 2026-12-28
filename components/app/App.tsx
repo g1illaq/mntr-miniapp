@@ -73,6 +73,7 @@ export default function App() {
     }
     const u = tg?.initDataUnsafe?.user;
     if (u) setUser({ id: u.id, firstName: u.first_name || "", photo: u.photo_url || null });
+    void api("/api/community/step", { method: "POST", body: JSON.stringify({ step: "open" }) }).catch(() => {}); // для воронки в админке
     api("/api/community/access")
       .then(async (r) => {
         const d = await r.json();
