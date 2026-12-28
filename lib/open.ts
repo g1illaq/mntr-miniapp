@@ -1,3 +1,3 @@
 // Новая версия для всех участников. true: бот и старая ссылка ведут сюда, список testers больше не нужен.
 // Включать только после решения Сафы
-export const OPEN_TO_ALL = false;
+export const OPEN_TO_ALL = true;
