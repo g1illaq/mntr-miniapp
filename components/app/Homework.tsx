@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { ask } from "@/lib/ask";
 import { api } from "@/lib/client";
 import { type VisibleTask, type Task, MAX_FILES, formats, validFile, displaySize, fileKind, inTaskOrder } from "@/lib/homework";
 import { isExtra, partsText } from "@/lib/lesson-parts";
@@ -97,8 +98,8 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], { materi
     const at = current.list.findLastIndex((x) => x.image) + 1;
     change({ ...current, list: [...current.list.slice(0, at), ...extra.filter((x) => x.image), ...current.list.slice(at), ...extra.filter((x) => !x.image)] });
   };
-  const drop = (entry: Entry) => {
-    if (!entry.local && !confirm(`Удалить «${entry.name}» из урока? Это произойдёт после сохранения.`)) return;
+  const drop = async (entry: Entry) => {
+    if (!entry.local && !(await ask(`Удалить «${entry.name}» из урока?`, "Файл исчезнет, когда вы нажмёте «Сохранить»."))) return;
     warn("");
     change({
       ...current,
@@ -111,8 +112,8 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], { materi
     [list[i], list[i + step]] = [list[i + step], list[i]];
     change({ ...current, list });
   };
-  const remove = () => {
-    if ((current.text.trim() || current.list.length) && !confirm(`Удалить ${materials ? "комментарий и все материалы" : "всё домашнее задание"} из этого урока? Это произойдёт после сохранения.`)) return;
+  const remove = async () => {
+    if ((current.text.trim() || current.list.length) && !(await ask(`Удалить ${materials ? "комментарий и все материалы" : "всё домашнее задание"} из этого урока?`, "Это произойдёт, когда вы нажмёте «Сохранить»."))) return;
     const task = current.list.filter((x) => materials || !x.part || !isExtra(x.part)); // иллюстрации к уроку остаются
     change({ text: "", list: current.list.filter((x) => !task.includes(x)), removed: [...current.removed, ...task.flatMap((x) => x.part?.lessonId ?? [])] });
     warn("");

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Lesson, LibraryItem } from "@/lib/types";
 import { splitChapters, embedAt } from "@/lib/watch";
 import { api, tgApp } from "@/lib/client";
+import { ask } from "@/lib/ask";
 import { adminCall, adminRetry, fitsUpload, forgetFiles, hideLesson, setUploading, uploadLesson, uploadType } from "@/lib/lesson-upload";
 import { useApp } from "./ctx";
 import { Ico, m } from "./dawn";
@@ -133,8 +134,8 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   };
   const submit = async (operation: "save" | "hide" | "move") => {
     if (busy) return;
-    if (operation === "hide" && !confirm(`Удалить ${lesson?.parent ? "файл" : "урок"} «${lesson?.title}»${parts.length ? ` и файлы внутри него (${parts.length})` : ""}? Вернуть можно в разделе «Удалённые».`)) return;
-    if (operation === "move" && !confirm("Перенести урок в выбранный курс? Файлы, задание и отметки участников переедут вместе с ним. Сначала сохраните изменения урока."))
+    if (operation === "hide" && !(await ask(`Удалить ${lesson?.parent ? "файл" : "урок"} «${lesson?.title}»?`, `${parts.length ? `Вместе с ним исчезнут файлы внутри: ${parts.length}. ` : ""}Вернуть можно в разделе «Удалённые».`))) return;
+    if (operation === "move" && !(await ask("Перенести урок в выбранный курс?", "Файлы, задание и отметки участников переедут вместе с ним. Сначала сохраните изменения урока.", "Перенести")))
       return;
     const abort = new AbortController();
     controller.current = abort;
@@ -443,8 +444,8 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           <button
             className={m("pill")}
             disabled={!!busy}
-            onClick={() => {
-              if (confirm("Закрыть без сохранения?")) {
+            onClick={async () => {
+              if (await ask("Закрыть без сохранения?", "Несохранённые изменения пропадут.", "Закрыть")) {
                 if (savedId) void reload();
                 onDone();
               }

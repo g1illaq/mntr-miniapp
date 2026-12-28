@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { ask } from "@/lib/ask";
 import { ACTIVE_FROM, currentMonth, humanDate, MONTHS, monthNo, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINT_XP, TIP, TOP_GIFT, type CommunityEvent, type MemberStat, type QuestionsState, type SprintState, type StatsState, type TipsState } from "@/lib/community";
 import { errorText, useCommunityData } from "@/lib/community-client";
 import { formatDate, plural } from "@/lib/gamification";
@@ -235,7 +236,7 @@ export function TipsPage() {
       {!data ? <Wait failed={failed} load={load} /> : (
         <Table heads={["Запись", "Автор", "Когда", ""]} empty="Записей пока нет" rows={data.map((t) => ({
           key: t.id, cells: [<Prose key="t" text={t.text} />, <small key="a">{t.name}</small>, <small key="d">{formatDate(t.at)}</small>,
-            t.can && <button key="x" className="mn-action bad" disabled={busy} onClick={() => { if (confirm("Удалить запись? Вернуть её не получится.")) void act({ action: "delete", id: t.id }); }}>Удалить</button>],
+            t.can && <button key="x" className="mn-action bad" disabled={busy} onClick={async () => { if (await ask("Удалить запись?", "Вернуть её не получится.")) void act({ action: "delete", id: t.id }); }}>Удалить</button>],
         }))} />
       )}
     </>

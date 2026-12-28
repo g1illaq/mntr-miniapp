@@ -2,6 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { currentMonth, GOAL_CALL, humanDate, MONTHS, monthNo, TOPICS, type CommunityEvent, type QuestionsState, type StatsState } from "@/lib/community";
 import { useCommunityData, useEvents } from "@/lib/community-client";
+import { ask } from "@/lib/ask";
 import { adminCall, hideLesson } from "@/lib/lesson-upload";
 import type { Lesson, LibraryItem } from "@/lib/types";
 import { useApp } from "./ctx";
@@ -196,7 +197,7 @@ function BlockEditor({
   const [busy, wait] = useState(false),
     [error, fail] = useState("");
   async function save(hide = false) {
-    if (hide && !confirm("Удалить блок и его уроки? Вернуть его можно в разделе «Удалённые».")) return;
+    if (hide && !(await ask("Удалить блок и все его уроки?", "Он исчезнет у участников. Вернуть можно в разделе «Удалённые»."))) return;
     wait(true);
     fail("");
     try {
@@ -350,8 +351,8 @@ export function Workspace({ member, account }: { member?: number; account: React
   const [libraryFilter, setLibraryFilter] = useState("Все");
   const top = () => window.scrollTo(0, 0);
   const item = items.find((i) => i.id === focus);
-  const go: Go = (next, only = "all") => {
-    if (editing && !confirm("Закрыть редактор без сохранения?")) return;
+  const go: Go = async (next, only = "all") => {
+    if (editing && !(await ask("Закрыть редактор без сохранения?", "Несохранённые изменения пропадут.", "Закрыть"))) return;
     pop();
     edit(null);
     setPage(next);
@@ -384,7 +385,7 @@ export function Workspace({ member, account }: { member?: number; account: React
   };
   // Урок прячется, а не стирается: его возвращают в разделе «Удалённые»
   const remove = async (l: Lesson) => {
-    if (!confirm(`Удалить «${l.title}»?\n\n${l.parent ? "Файл исчезнет" : "Урок исчезнет у участников вместе с файлами и домашним заданием"}. Вернуть можно в разделе «Удалённые».`)) return;
+    if (!(await ask(`Удалить «${l.title}»?`, `${l.parent ? "Файл исчезнет" : "Урок исчезнет"} у участников${l.parent ? "" : " вместе с файлами и домашним заданием"}. Вернуть можно в разделе «Удалённые».`))) return;
     setRemoving(l.key);
     setNotice("");
     try {
@@ -501,8 +502,8 @@ export function Workspace({ member, account }: { member?: number; account: React
             <div className="mn-editor">
               <button
                 className="mn-link"
-                onClick={() => {
-                  if (confirm("Выйти из редактора без сохранения?")) {
+                onClick={async () => {
+                  if (await ask("Выйти из редактора без сохранения?", "Несохранённые изменения пропадут.", "Выйти")) {
                     edit(null);
                     top();
                   }

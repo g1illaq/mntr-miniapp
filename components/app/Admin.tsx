@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { ask } from "@/lib/ask";
 import { api } from "@/lib/client";
 import { TOPICS, type Topic } from "@/lib/community";
 import type { LibraryItem } from "@/lib/types";
@@ -172,7 +173,7 @@ function Manage({ item }: { item: LibraryItem }) {
         ))}
         {open === "new" ? <LessonEditor item={item} onDone={() => setOpen(null)} /> : <button className={m("main")} style={{ marginTop: 14 }} onClick={() => mayLeave() && setOpen("new")}>Добавить урок</button>}
       </section>
-      <button className={m("link")} onClick={async () => { if (confirm("Удалить материал и его уроки? Вернуть можно в списке «Удалённые».") && await run(() => call("post.update", { id: item.id, hidden: true }))) pop(); }}>Удалить материал</button>
+      <button className={m("link")} onClick={async () => { if (await ask("Удалить материал и все его уроки?", "Вернуть можно в списке «Удалённые».") && await run(() => call("post.update", { id: item.id, hidden: true }))) pop(); }}>Удалить материал</button>
     </>
   );
 }
@@ -224,7 +225,7 @@ export function Hidden({ empty = false }: { empty?: boolean }) {
     <section className={m("panel")}>
       <h2>Удалённые</h2>
       {list.map((p) => (
-        <button key={`${p.item}${p.id}`} className={m("item")} onClick={() => { if (confirm(p.item === undefined ? "Вернуть блок в программу?" : "Вернуть урок в курс?")) void call(p.item === undefined ? "post.update" : "lesson.update", { id: p.id, hidden: false }).then(() => Promise.all([load(), reload()])).catch(() => setFailed(true)); }}>
+        <button key={`${p.item}${p.id}`} className={m("item")} onClick={async () => { if (await ask(p.item === undefined ? "Вернуть блок в программу?" : "Вернуть урок в курс?", p.title, "Вернуть")) void call(p.item === undefined ? "post.update" : "lesson.update", { id: p.id, hidden: false }).then(() => Promise.all([load(), reload()])).catch(() => setFailed(true)); }}>
           <span><b>{p.title}</b><small>{p.item === undefined ? "Блок" : p.item || "Урок"} · Нажмите, чтобы вернуть</small></span>
         </button>
       ))}

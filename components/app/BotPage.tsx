@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { BotPreview, BotState } from "@/lib/community";
+import { ask } from "@/lib/ask";
 import { api } from "@/lib/client";
 import { useCommunityData } from "@/lib/community-client";
 import { Head } from "./PanelPages";
@@ -9,7 +10,7 @@ export function BotPage() {
   const { data, failed, load } = useCommunityData<BotState>("bot");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [seen, setSeen] = useState<BotPreview["list"] | null>(null);
   const connect = async () => {
-    if (data?.other && !confirm(`Сейчас бот отвечает из другого сервиса: ${data.other}. После подключения те ответы перестанут работать. Подключить?`)) return;
+    if (data?.other && !(await ask("Подключить бота сюда?", `Сейчас бот отвечает из другого сервиса: ${data.other}. После подключения те ответы перестанут работать.`, "Подключить"))) return;
     setBusy(true); setError("");
     try {
       const r = await api("/api/community/bot", { method: "POST", body: JSON.stringify({ replace: data?.other || "" }) });
