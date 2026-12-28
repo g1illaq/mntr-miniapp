@@ -3,7 +3,7 @@ import { getServiceClient } from "@/lib/supabase";
 import { channelPostIdOfReply, saveLesson, saveTextLesson } from "@/lib/ingest";
 import { EDITOR_IDS } from "@/lib/auth";
 import { adminLinks, callBot, wantsAdmin, welcome } from "@/lib/bot";
-import { OPEN_TO_ALL } from "@/lib/open";
+import { OLD_BOT_OFF, OPEN_TO_ALL } from "@/lib/open";
 import { CHANNEL_ID } from "@/lib/library";
 
 const BOT_TOKEN = process.env.BOT_TOKEN!;
@@ -43,7 +43,18 @@ async function uploadPhoto(fileId: string, messageId: number): Promise<string | 
   }
 }
 
+// Снимает бота с приёма сообщений, убирает кнопку приложения и команды. Повторный вызов ничего не меняет
+async function turnOff() {
+  const done: Record<string, boolean> = {};
+  for (const [method, body] of [["deleteWebhook", {}], ["setChatMenuButton", { menu_button: { type: "commands" } }], ["deleteMyCommands", {}]] as const) {
+    done[method] = await callBot(BOT_TOKEN, method, body).then((r) => r.ok, () => false);
+  }
+  done.off = await callBot<{ url: string }>(BOT_TOKEN, "getWebhookInfo").then((r) => r.ok && !r.result?.url, () => false);
+  return NextResponse.json(done);
+}
+
 export async function POST(req: NextRequest) {
+  if (OLD_BOT_OFF) return turnOff();
   try {
     const body = await req.json();
     const supabase = getServiceClient();

@@ -11,7 +11,7 @@ import { m } from "./dawn";
 import { Mark } from "./Ring";
 
 
-const BOT = "https://t.me/mntrapp_bot?start=panel";
+const BOT = "https://t.me/mntrcomm_bot?start=panel";
 
 // Вход по паролю
 function Login() {
