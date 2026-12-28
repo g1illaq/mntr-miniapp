@@ -12,6 +12,7 @@ import { MoveFiles } from "./MoveFiles";
 import { MemberStats } from "./Stats";
 import { Chips, GoalsPage, Head, isQuiet, Meter, number, PanelIco, PeoplePage, QuestionsPage, RankingPage, Seen, SprintPage, Table, Tiles, TipsPage, Who, type PageIcon, type PeopleFilter } from "./PanelPages";
 import { BotPage } from "./BotPage";
+import { BroadcastsPage } from "./Broadcasts";
 import { FunnelPage } from "./Funnel";
 import { GrantsPage } from "./Grants";
 import { PaymentsPage } from "./Payments";
@@ -27,7 +28,7 @@ const groups: [string, [PageIcon, string][]][] = [
   ["Обзор", [["overview", "Сводка"], ["funnel", "Ссылки и продажи"], ["analytics", "Поведение"]]],
   ["Обучение", [["courses", "Курсы"], ["library", "Материалы"], ["events", "Расписание"], ["archive", "Удалённые"]]],
   ["Участники", [["members", "Люди"], ["payments", "Оплаты"], ["grants", "Доступы"], ["rating", "Рейтинг"], ["goals", "Цели"], ["sprint", "Спринт"]]],
-  ["Общение", [["questions", "Вопросы к созвону"], ["tips", "Польза из чата"], ["bot", "Бот"]]],
+  ["Общение", [["mail", "Рассылки"], ["questions", "Вопросы к созвону"], ["tips", "Польза из чата"], ["bot", "Бот"]]],
 ];
 const tabs = groups.flatMap(([, list]) => list);
 type Page = PageIcon;
@@ -793,6 +794,8 @@ export function Workspace({ member, account }: { member?: number; account: React
             <GrantsPage key={fresh} />
           ) : page === "funnel" ? (
             <FunnelPage key={fresh} />
+          ) : page === "mail" ? (
+            <BroadcastsPage key={fresh} />
           ) : page === "bot" ? (
             <BotPage key={fresh} />
           ) : page === "questions" ? (

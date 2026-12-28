@@ -271,5 +271,10 @@ export interface BotVisit { user: number; source: string; username: string; name
 export interface FunnelState { visits: BotVisit[]; sales: { user: number; source: string; amount: number; at: string }[]; links: { source: string; title: string }[] }
 // Ссылки воркшопа начинаются с этой метки: workshop, workshop-instagram. По ним открываются 7 бесплатных дней
 export const isWorkshopSource = (source: string) => /^workshop(-|$)/.test(source);
+// Рассылка через бот. audience: all, paid, unpaid или s:метка ссылки. wait: сколько секунд попросил подождать Telegram
+export interface Broadcast { id: string; text: string; photo: string | null; button: "" | "open" | "free"; audience: string; at: string; sent: number; failed: number; left: number }
+export interface BroadcastState { list: Broadcast[]; sizes: Record<string, number>; wait: number }
+export const TEXT_MAX = 4096, CAPTION_MAX = 1024; // пределы Telegram: просто текст и текст под картинкой
+export const plainText = (s: string) => s.replace(/\*\*([^*]+)\*\*/g, "$1");
 // Кому бот показал новую версию до открытия
 export interface BotPreview { list: { who: string; ok: boolean }[] }
