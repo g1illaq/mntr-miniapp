@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   try { event = JSON.parse(raw); } catch { return NextResponse.json({ status: "bad json" }, { status: 400 }); }
   const row = paymentOf(event);
   if (!row) {
-    console.log("tribute: пропущено событие", event?.name);
+    console.log("tribute: пропущено событие", event?.name, (event?.payload as Record<string, unknown> | undefined)?.subscription_name);
     return NextResponse.json({ status: "skipped" });
   }
   const { data, error } = await getServiceClient().from("payments").upsert(row, { onConflict: "event_id", ignoreDuplicates: true }).select("event_id");

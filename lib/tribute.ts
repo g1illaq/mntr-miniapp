@@ -18,6 +18,9 @@ export function isFromTribute(raw: string, signature: string | null, key: string
 const when = (v: unknown) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null);
 const text = (v: unknown, max = 200) => (typeof v === "string" ? v.slice(0, max) : "");
 
+// В этом аккаунте Tribute продают и другие продукты. Нашу подписку узнаём по названию: переименуют её, поправить здесь
+export const isOurs = (subscription: string) => /mentor\s*community/i.test(subscription);
+
 // Открывает ли событие доступ в приложение. Разовые покупки не открывают: это не подписка, срока у них нет.
 // После отмены доступ остаётся до конца оплаченного срока
 export const givesAccess = (p: Pick<PaymentRow, "period" | "expires_at">, now = Date.now()) =>
@@ -26,14 +29,14 @@ export const givesAccess = (p: Pick<PaymentRow, "period" | "expires_at">, now = 
 // Оплачена ли сейчас хоть одна подписка. rows от новых к старым: по каждой подписке верим последнему событию
 export function paidNow(rows: Pick<PaymentRow, "subscription" | "period" | "expires_at">[], now = Date.now()): boolean {
   const seen = new Set<string>();
-  return rows.some((r) => !seen.has(r.subscription) && !!seen.add(r.subscription) && givesAccess(r, now));
+  return rows.filter((r) => isOurs(r.subscription)).some((r) => !seen.has(r.subscription) && !!seen.add(r.subscription) && givesAccess(r, now));
 }
 
-// null: событие не про подписку (донат, товар) или в нём нет покупателя. Почту покупателя не сохраняем
+// null: событие не про нашу подписку (донат, товар, другой продукт) или в нём нет покупателя. Почту покупателя не сохраняем
 export function paymentOf(event: Record<string, unknown>): PaymentRow | null {
   const kind = KINDS[event?.name as string], p = event?.payload as Record<string, unknown> | undefined;
   const id = Number(event?.event_id), user = Number(p?.telegram_user_id), at = when(event?.created_at);
-  if (!kind || !p || !at || !Number.isSafeInteger(id) || !Number.isSafeInteger(user) || user <= 0) return null;
+  if (!kind || !p || !at || !Number.isSafeInteger(id) || !Number.isSafeInteger(user) || user <= 0 || !isOurs(text(p.subscription_name))) return null;
   return {
     event_id: id, kind, user_id: user, username: text(p.telegram_username, 64).replace(/^@/, "") || null, subscription: text(p.subscription_name),
     period: text(p.period, 20), type: text(p.type, 20) || "regular", currency: text(p.currency, 8).toLowerCase() || "rub",

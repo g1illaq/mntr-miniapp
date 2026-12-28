@@ -44,7 +44,7 @@ export function PaymentsPage() {
   const rows = only === "history" ? list.filter(seek) : people.filter((p) => seek(p) && (only === "all" || statusOf(p, now) === only));
   return (
     <>
-      <Head title="Оплаты" note="Подписки из Tribute: новые, продления и отмены приходят сами" />
+      <Head title="Оплаты" note="Подписка Mentor Community из Tribute. Другие продукты сюда не попадают" />
       {!data.connected && <section className="m-panel"><h2>Tribute ещё не подключён</h2><small>Оплаты начнут появляться здесь после подключения ключа. Прошлые оплаты Tribute не передаёт.</small></section>}
       <Tiles list={[
         ["Оплачено за 30 дней", total(paid), "до комиссии Tribute"],

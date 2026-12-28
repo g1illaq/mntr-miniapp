@@ -3,7 +3,7 @@ import { allRows } from "@/lib/all-rows";
 import type { PaymentsState } from "@/lib/community";
 import { dbFail, requireAdmin } from "@/lib/community-server";
 import { getServiceClient } from "@/lib/supabase";
-import type { PaymentRow } from "@/lib/tribute";
+import { isOurs, type PaymentRow } from "@/lib/tribute";
 
 export const dynamic = "force-dynamic";
 
@@ -19,7 +19,7 @@ export async function GET(req: Request) {
     const known = new Map(members.map((x) => [x.user_id, x]));
     const state: PaymentsState = {
       connected: !!process.env.TRIBUTE_API_KEY,
-      list: rows.map((r) => ({
+      list: rows.filter((r) => isOurs(r.subscription)).map((r) => ({
         id: r.event_id, kind: r.kind, user: r.user_id, member: known.get(r.user_id)?.id ?? null, name: known.get(r.user_id)?.name || "", username: r.username || "",
         subscription: r.subscription, period: r.period, type: r.type, amount: r.amount / 100, currency: r.currency, until: r.expires_at, at: r.at,
       })),

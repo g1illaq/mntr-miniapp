@@ -233,7 +233,7 @@ export function levelFor(done: Record<string, number[]>, expert: boolean): numbe
 // Цены показываем на витрине, сама оплата проходит в Tribute: при смене цены там поправить и здесь
 // При переезде в другой бот меняется только эта ссылка и ключ BOT_TOKEN: оплаты привязаны к человеку, а не к боту
 export const APP_LINK = "https://t.me/mntrcomm_bot/mntr";
-export const JOIN_LINK = "https://t.me/tribute/app?startapp=soqg";
+export const JOIN_LINK = "https://t.me/tribute/app?startapp=s1hSp";
 export const TARIFFS = [
   { period: "monthly", title: "1 месяц", months: 1, price: 970 },
   { period: "quarterly", title: "3 месяца", months: 3, price: 1990 },
