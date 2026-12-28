@@ -22,7 +22,7 @@ const SHOTS: [file: string, big: string, title: string, note: string][] = [
   ["tips", "Опыт", "участников", "Советы и находки, которыми делятся в чате."],
   ["me", "Ваш", "личный раздел", "Статус, баллы и ваш год по месяцам."],
 ];
-const MORE = ["Общий чат", "Женский чат", "Коран с нуля", "Бонусы и скидки", "Рейтинг и подарки", "Библиотека книг"];
+const MORE = ["Общий чат", "Женский чат", "Рейтинг и подарки", "Бонусы от партнёров"];
 
 export function Gate({ reason, enter }: { reason: "denied" | "offer" | "preview" | "outside" | "closed"; enter: () => void }) {
   return reason === "offer" || reason === "preview" ? <Offer enter={reason === "preview" ? enter : undefined} /> : (
@@ -58,7 +58,7 @@ function Shots() {
   const go = (i: number) => { haptic("select"); row.current?.children[i]?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" }); };
   return (
     <section aria-labelledby="inside">
-      <h2 id="inside" className={m("peek")}>Посмотрите, как внутри<small>Листайте вбок: {SHOTS.length} экранов приложения</small></h2>
+      <h2 id="inside" className={m("peek")}>Посмотрите, как приложение устроено внутри</h2>
       <div className={m("shots")} ref={row} onScroll={scroll} tabIndex={0}>
         {SHOTS.map(([file, big, title, note], i) => (
           <figure key={file} className={at === i ? m("on") : undefined}>
@@ -110,12 +110,12 @@ function Offer({ enter }: { enter?: () => void }) {
       <main className={m("view bare offer")}>
         <header>
           <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
-          <p>Сообщество, где личный и профессиональный рост идёт <b>по системе</b>, а не по настроению.</p>
+          <p>Сообщество, где личный и профессиональный рост идёт <b>системно</b>.</p>
           <button className={m("main")} onClick={() => document.getElementById("tariff")?.scrollIntoView({ behavior: "smooth" })}>Выбрать тариф</button>
         </header>
         <Shots />
         <section className={m("panel")}>
-          <h2>И это тоже внутри</h2>
+          <h2>Внутри</h2>
           <div className={m("inside")}>{MORE.map((x) => <span key={x}><Ico n="ok" size={16} />{x}</span>)}</div>
         </section>
         <section className={m("panel")}>
