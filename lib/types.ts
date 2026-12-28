@@ -2,7 +2,8 @@ export type ItemKind = "course" | "collection" | "video" | "article" | "promo";
 
 export interface Lesson {
   key: string;            // "<postMessageId>:<position>" — стабилен и для заглушек, и для реальных уроков
-  postMessageId: number;
+  postMessageId: number;  // курс, в котором урок показан
+  moved?: boolean;         // урок перенесён из другого курса, в key остался прежний
   position: number;       // 1..N
   title: string;
   module: string | null;   // раздел курса («Модуль 1. Базовые навыки»)

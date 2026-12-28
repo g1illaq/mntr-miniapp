@@ -30,13 +30,13 @@ async function handle(req: Request) {
   const db = getServiceClient();
   const { data: lesson, error } = await db
     .from("lessons")
-    .select("post_message_id,hidden,kind,file_id,file_size,video_url,storage_path")
+    .select("post_message_id,shown_in,hidden,kind,file_id,file_size,video_url,storage_path")
     .eq("id", id)
     .maybeSingle();
   if (error) return fail("server", 503);
   if (!lesson || lesson.hidden || (!editor && lesson.kind !== "text" && !isPlayable(lesson)))
     return fail("lesson", 404);
-  const { data: post } = await db.from("posts").select("hidden").eq("message_id", lesson.post_message_id).maybeSingle();
+  const { data: post } = await db.from("posts").select("hidden").eq("message_id", lesson.shown_in ?? lesson.post_message_id).maybeSingle();
   if (!post || post.hidden) return fail("lesson", 404);
   try {
     if (writing) {

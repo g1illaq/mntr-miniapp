@@ -725,9 +725,9 @@ export function Workspace({ member, account }: { member?: number; account: React
                         </small>
                       </div>
                       <div className="mn-actions">
-                        {ordering !== i.id && i.lessons.filter((l) => !l.parent).length > 1 && (
+                        {ordering !== i.id && i.lessons.some((l) => !l.parent) && (
                           <button className="mn-action" onClick={() => order(i.id)}>
-                            Порядок уроков
+                            Порядок и перенос
                           </button>
                         )}
                         <button className="mn-action" onClick={() => open(i, "settings")}>
@@ -738,7 +738,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                         </button>
                       </div>
                     </div>
-                    {ordering === i.id ? <LessonOrder item={i} onDone={() => order(0)} /> : <div className="m-panel">
+                    {ordering === i.id ? <LessonOrder item={i} onDone={(note) => { order(0); if (note) { setNotice(note); setTimeout(() => setNotice(""), 9000); } }} /> : <div className="m-panel">
                       {!i.lessons.length && <p>{i.subtitle || i.body?.slice(0, 160) || "В блоке пока нет уроков"}</p>}
                       {/* Файлы урока правят внутри урока. Отдельной строкой видно только то, что ждёт загрузки */}
                       {inOrder(i).filter((l) => !l.parent || pendingLesson(l)).map(

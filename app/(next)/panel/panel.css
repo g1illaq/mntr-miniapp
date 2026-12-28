@@ -702,6 +702,8 @@ body:has(.mn-office) {
 .mn-order .mn-row { gap: 10px; padding: 9px 0; cursor: grab; background: #fff; }
 .mn-order .mn-row[data-moved] { background: #eaf1ff; box-shadow: 0 0 0 4px #eaf1ff; border-radius: 6px; }
 .mn-order .mn-row[data-drag] { opacity: .55; }
+.mn-order .mn-row[data-away] { cursor: default; background: #f5f7fb; }
+.mn-order .mn-row[data-away] .mn-action { width: auto; padding: 0 14px; }
 .mn-grip { color: #8992a4; font-size: 18px; line-height: 1; }
 .mn-order .mn-row select { flex: none; width: 132px; min-height: 36px; margin: 0; padding: 0 8px; font-size: 13px; }
 .mn-order .mn-row .mn-action { flex: none; width: 36px; min-height: 36px; padding: 0; justify-content: center; }

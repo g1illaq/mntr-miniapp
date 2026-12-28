@@ -45,7 +45,8 @@ export const orderId = (l: Lesson) => l.lessonId ?? slotOf(l);
 export function inPlace(lessons: Lesson[], order?: number[] | null): Lesson[] {
   if (!order?.length) return lessons;
   const at = new Map(order.map((id, i) => [Number(id), i]));
-  const place = (l: Lesson) => at.get(orderId(l)) ?? at.get(slotOf(l)) ?? order.length;
+  // У перенесённого урока номер места из прежнего курса: здесь он ничего не значит
+  const place = (l: Lesson) => at.get(orderId(l)) ?? (l.moved ? undefined : at.get(slotOf(l))) ?? order.length;
   const heads = lessons.filter((l) => !l.parent).sort((a, b) => place(a) - place(b));
 
   // Раздел остаётся цельным: урок, попавший между уроками другого раздела, становится его частью
@@ -72,6 +73,17 @@ export function groupParts(item: LibraryItem): LibraryItem {
   if (!item.lessons.some((l) => l.parent)) return item;
   const lessons = item.lessons.filter((l) => !l.parent).map((l) => ({ ...l, parts: item.lessons.filter((p) => p.parent === l.key) }));
   return { ...item, lessons, totalDuration: lessons.reduce((s, l) => s + (l.duration || 0), 0) };
+}
+
+// Уроки, перенесённые сюда из других курсов: встают в конец, в последний раздел, а в курсе с номерами продолжают счёт
+export function welcomeMoved(lessons: Lesson[], moved: Lesson[], messageId: number): Lesson[] {
+  if (!moved.length) return lessons;
+  const heads = lessons.filter((l) => !l.parent), section = heads.at(-1)?.module ?? null;
+  let no = Math.max(0, ...heads.map((l) => Number(l.label?.match(/^Урок (\d+)/)?.[1]) || 0));
+  return [...lessons, ...moved.map((l) => ({
+    ...l, postMessageId: messageId, moved: true, module: section,
+    label: splitsHomework(messageId) && !l.parent ? `Урок ${++no}` : undefined,
+  }))];
 }
 
 export const lessonName = (l: Lesson, title = "Урок") => l.label ?? `${title} ${l.position}`;

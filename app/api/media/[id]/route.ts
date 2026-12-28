@@ -16,7 +16,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (!mediaAllowed(Number(id), new URL(req.url).searchParams)) return new Response("Ссылка устарела", { status: 403 });
   const { data: lesson } = await getServiceClient()
     .from("lessons")
-    .select("file_id, mime_type, storage_path, hidden, post_message_id, kind, file_size, video_url")
+    .select("file_id, mime_type, storage_path, hidden, post_message_id, shown_in, kind, file_size, video_url")
     .eq("id", Number(id))
     .single();
   if (lesson?.hidden) return new Response(null, { status: 404 });
@@ -24,7 +24,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   if (attachment) {
     if (!lesson || (lesson.kind !== "text" && !isPlayable(lesson))) return new Response(null,{status:404});
     const db = getServiceClient();
-    const { data: post } = await db.from("posts").select("hidden").eq("message_id", lesson.post_message_id).maybeSingle();
+    const { data: post } = await db.from("posts").select("hidden").eq("message_id", lesson.shown_in ?? lesson.post_message_id).maybeSingle();
     if (!post || post.hidden) return new Response(null,{status:404});
     const task = await readTask(Number(id)).catch(()=>null);
     const file = task?.files.find(f=>f.path===attachment);

@@ -2,7 +2,7 @@ import { getServiceClient } from "@/lib/supabase";
 import type { ItemKind, Lesson, LibraryItem } from "@/lib/types";
 import { stripEmoji } from "@/lib/text";
 import { topicOf } from "@/lib/community";
-import { groupParts, inPlace, markParts, splitsHomework } from "@/lib/lesson-parts";
+import { groupParts, inPlace, markParts, splitsHomework, welcomeMoved } from "@/lib/lesson-parts";
 export { stripEmoji };
 
 export const CHANNEL_ID = -1003555330551;
@@ -34,6 +34,7 @@ interface PostRow {
 export interface LessonRow {
   id: number;
   post_message_id: number;
+  shown_in?: number | null; // урок перенесли: показываем его в этом курсе
   source_chat_id: number;
   source_msg_id: number;
   kind: string;
@@ -186,18 +187,16 @@ function markMaterials(lessons: Lesson[], rows: LessonRow[]): Lesson[] {
   });
 }
 
-export function buildItem(post: PostRow, rows: LessonRow[], learners: number): LibraryItem {
+interface Laid { all: Lesson[]; here: Lesson[]; away: { to: number; lessons: Lesson[] }[] }
+// Уроки курса на своих местах: here остаются в нём, away перенесены в другие курсы вместе со своими файлами
+function layOut(post: PostRow, rows: LessonRow[]): Laid {
   const caption = post.caption || "";
-  const raw = titleOf(caption);
-  // «Июль: Фундамент…» → «Фундамент…»: месяц остаётся только в календаре
-  const title = post.title_own?.trim() || cap(raw.replace(MONTH_PREFIX, ""));
-  const tags = (post.hashtags || []).map((h) => h.replace(/^#/, "").toLowerCase());
-
-  const visible = rows.filter((r) => !r.hidden);
   const planned = plannedLessons(caption);
   // Удалённый урок держит своё место, иначе ключи следующих сдвинутся и чужие отметки «пройден» попадут на них
+  // То же с перенесённым: место в прежнем курсе остаётся за ним
   const placed = arrange(rows, planned);
-  const removed = new Set(placed.flatMap(({ row }, i) => (row?.hidden ? [`${post.message_id}:${i + 1}`] : [])));
+  const gone = (row?: LessonRow) => row?.hidden || row?.shown_in;
+  const removed = new Set(placed.flatMap(({ row }, i) => (gone(row) ? [`${post.message_id}:${i + 1}`] : [])));
   const all = placed.map(({ row, plan }, i): Lesson => ({
     key: `${post.message_id}:${i + 1}`,
     postMessageId: post.message_id,
@@ -217,10 +216,24 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number): L
     media: (row?.mime_type?.match(/^(image|audio)\//)?.[1] as Lesson["media"]) ?? null,
   }));
   // Вместе с уроком уходят и файлы внутри него
+  const marked = splitsHomework(post.message_id) ? markParts(all, removed) : markMaterials(all, rows);
+  const here = marked.filter((l) => !removed.has(l.key) && !(l.parent && removed.has(l.parent)));
+  const away = placed.flatMap(({ row }, i) => (row?.shown_in && !row.hidden ? [{
+    to: Number(row.shown_in),
+    lessons: [{ ...marked[i], parent: undefined }, ...marked.filter((l) => l.parent === marked[i].key && !removed.has(l.key))],
+  }] : []));
+  return { all, here, away };
+}
+
+export function buildItem(post: PostRow, rows: LessonRow[], learners: number, moved: Lesson[] = [], { all, here }: Laid = layOut(post, rows)): LibraryItem {
+  const caption = post.caption || "";
+  const raw = titleOf(caption);
+  // «Июль: Фундамент…» → «Фундамент…»: месяц остаётся только в календаре
+  const title = post.title_own?.trim() || cap(raw.replace(MONTH_PREFIX, ""));
+  const tags = (post.hashtags || []).map((h) => h.replace(/^#/, "").toLowerCase());
+  const visible = rows.filter((r) => !r.hidden && !r.shown_in);
   const topic = topicOf(post.topic, tags), slides = splitsHomework(post.message_id);
-  const alive = (slides ? markParts(all, removed) : markMaterials(all, rows))
-    .filter((l) => !removed.has(l.key) && !(l.parent && removed.has(l.parent)));
-  const lessons = inPlace(alive, post.lesson_order)
+  const lessons = inPlace(welcomeMoved(here, moved, post.message_id), post.lesson_order)
     .map((l, i, list) => ({ ...l, position: slides ? i + 1 : list.slice(0, i + 1).filter((x) => !x.parent).length }));
 
   return {
@@ -258,7 +271,7 @@ export async function loadLibrary(): Promise<LibraryItem[]> {
   const [{ data: posts }, lessonsRes, progressRes, completedRes] = await Promise.all([
     db.from("posts").select("*").order("published_at", { ascending: false }),
     db.from("lessons").select("*"),
-    db.from("lesson_progress").select("user_id, post_message_id"),
+    db.from("lesson_progress").select("user_id, lesson_key, post_message_id"),
     db.from("completed_materials").select("user_id, post_id"),
   ]);
 
@@ -271,11 +284,19 @@ export async function loadLibrary(): Promise<LibraryItem[]> {
     byPost.set(r.post_message_id, list);
   }
 
+  // Перенесённый урок может быть из любого курса, даже скрытого, поэтому сначала раскладываем все
+  const laid = new Map(((posts || []) as PostRow[]).map((p) => [p.id, layOut(p, byPost.get(p.message_id) || [])]));
+  const guests = new Map<number, Lesson[]>(), homeOf = new Map<string, number>();
+  for (const { away } of laid.values()) for (const { to, lessons } of away) {
+    guests.set(to, [...(guests.get(to) || []), ...lessons]);
+    for (const l of lessons) homeOf.set(l.key, to);
+  }
+
   const learnersByMsg = new Map<number, Set<number>>();
-  for (const r of (progressRes.error ? [] : progressRes.data || []) as { user_id: number; post_message_id: number }[]) {
-    const set = learnersByMsg.get(r.post_message_id) || new Set();
+  for (const r of (progressRes.error ? [] : progressRes.data || []) as { user_id: number; lesson_key: string; post_message_id: number }[]) {
+    const at = homeOf.get(r.lesson_key) ?? r.post_message_id, set = learnersByMsg.get(at) || new Set();
     set.add(r.user_id);
-    learnersByMsg.set(r.post_message_id, set);
+    learnersByMsg.set(at, set);
   }
   const readersByPost = new Map<number, Set<number>>();
   for (const r of (completedRes.data || []) as { user_id: number; post_id: number }[]) {
@@ -291,6 +312,6 @@ export async function loadLibrary(): Promise<LibraryItem[]> {
         ...(learnersByMsg.get(p.message_id) || []),
         ...(readersByPost.get(p.id) || []),
       ]).size;
-      return buildItem(p, byPost.get(p.message_id) || [], learners);
+      return buildItem(p, byPost.get(p.message_id) || [], learners, guests.get(p.message_id), laid.get(p.id));
     });
 }

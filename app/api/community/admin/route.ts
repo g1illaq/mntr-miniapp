@@ -31,14 +31,14 @@ export async function GET(req: Request) {
   const [hidden, big, lessons] = await Promise.all([
     db.from("posts").select("id, caption, title_own").eq("hidden", true),
     db.from("lessons").select("id", { count: "exact", head: true }).gt("file_size", MAX_BOT_BYTES).is("storage_path", null).is("video_url", null).not("hidden", "is", true),
-    db.from("lessons").select("id, title, post_message_id").eq("hidden", true).order("id", { ascending: false }),
+    db.from("lessons").select("id, title, post_message_id, shown_in").eq("hidden", true).order("id", { ascending: false }),
   ]);
   const error = hidden.error || big.error || lessons.error;
   if (error) return dbFail("admin", error);
-  const homes = [...new Set((lessons.data || []).map((l) => l.post_message_id))];
+  const homes = [...new Set((lessons.data || []).map((l) => l.shown_in ?? l.post_message_id))];
   const { data: posts } = homes.length ? await db.from("posts").select("message_id, caption, title_own").in("message_id", homes) : { data: [] };
   const home = new Map((posts || []).map((p) => [p.message_id, p.title_own || (p.caption || "").split("\n")[0].slice(0, 80)]));
-  return NextResponse.json({ lessons: (lessons.data || []).map((l) => ({ id: l.id, title: l.title || "Урок", item: home.get(l.post_message_id) || "" })), hidden: (hidden.data || []).map((p) => ({ id: p.id, title: p.title_own || (p.caption || "").split("\n")[0].slice(0, 80) })), big: big.count || 0 });
+  return NextResponse.json({ lessons: (lessons.data || []).map((l) => ({ id: l.id, title: l.title || "Урок", item: home.get(l.shown_in ?? l.post_message_id) || "" })), hidden: (hidden.data || []).map((p) => ({ id: p.id, title: p.title_own || (p.caption || "").split("\n")[0].slice(0, 80) })), big: big.count || 0 });
 }
 
 export const maxDuration = 60; // копирование куска в 32 МБ между хранилищами
@@ -169,6 +169,27 @@ export async function POST(req: Request) {
       const { data, error } = await db.from("posts").update({ lesson_order: order }).eq("id", Number(b.id)).select("id").maybeSingle();
       return error ? dbFail("lesson.order", error) : data ? NextResponse.json({ ok: true }) : fail("fields", 404);
     }
+    // Перенос уроков в другие курсы. Место и ключ урока прежние, меняется только курс, где он показан: отметки, файлы и задание остаются при нём
+    case "lesson.move": {
+      const moves = Array.isArray(b.moves) ? (b.moves as { id?: unknown; post?: unknown }[]).map((x) => ({ id: Number(x?.id), post: Number(x?.post) })) : [];
+      if (!moves.length || moves.length > 300 || !moves.every((x) => Number.isSafeInteger(x.id) && x.id > 0 && Number.isSafeInteger(x.post) && x.post)) return fail("fields", 400);
+      const to = [...new Set(moves.map((x) => x.post))];
+      const [posts, rows] = await Promise.all([
+        db.from("posts").select("message_id").in("message_id", to).not("hidden", "is", true),
+        db.from("lessons").select("id, post_message_id").in("id", moves.map((x) => x.id)),
+      ]);
+      if (posts.error || rows.error) return dbFail("lesson.move", (posts.error || rows.error)!);
+      const home = new Map(rows.data.map((r) => [Number(r.id), Number(r.post_message_id)]));
+      if (posts.data.length !== to.length || !moves.every((x) => home.has(x.id))) return fail("lesson", 404);
+      // Вернулся в свой курс: метка больше не нужна. Повтор того же запроса ничего не меняет
+      const groups = new Map<number | null, number[]>();
+      for (const x of moves) { const at = home.get(x.id) === x.post ? null : x.post; groups.set(at, [...(groups.get(at) || []), x.id]); }
+      for (const [shown_in, ids] of groups) {
+        const { error } = await db.from("lessons").update({ shown_in }).in("id", ids);
+        if (error) return dbFail("lesson.move", error);
+      }
+      return NextResponse.json({ ok: true });
+    }
     // Урок без файла: текстовый или запланированный, с описанием и датой выхода
     case "lesson.plan": {
       const own = details(b);
@@ -186,7 +207,6 @@ export async function POST(req: Request) {
         patch.kind = "text";
       }
       if (typeof b.hidden === "boolean") patch.hidden = b.hidden;
-      if (Number(b.post)) Object.assign(patch, { post_message_id: Number(b.post), position: null });
       if (!Object.keys(patch).length) return fail("fields", 400);
       const { error } = await db.from("lessons").update(patch).eq("id", Number(b.id));
       return error ? dbFail("lesson.update", error) : NextResponse.json({ ok: true });

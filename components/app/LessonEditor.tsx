@@ -134,7 +134,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   const submit = async (operation: "save" | "hide" | "move") => {
     if (busy) return;
     if (operation === "hide" && !confirm(`Удалить ${lesson?.parent ? "файл" : "урок"} «${lesson?.title}»${parts.length ? ` и файлы внутри него (${parts.length})` : ""}? Вернуть можно в разделе «Удалённые».`)) return;
-    if (operation === "move" && !confirm("Перенести урок в конец выбранного блока? Сначала сохраните изменения урока."))
+    if (operation === "move" && !confirm("Перенести урок в выбранный курс? Файлы, задание и отметки участников переедут вместе с ним. Сначала сохраните изменения урока."))
       return;
     const abort = new AbortController();
     controller.current = abort;
@@ -173,7 +173,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
               : null,
       };
       if (operation === "hide") await hideLesson(lesson!);
-      else if (operation === "move") await adminCall("lesson.update", { id: lesson?.lessonId, post: Number(transfer) });
+      else if (operation === "move") await adminRetry("lesson.move", { moves: [{ id: lesson?.lessonId, post: Number(transfer) }] });
       else if (!savedId && source) {
         const path = await uploadLesson(source, abort.signal, (label, pct) => {
           setBusy(label);
@@ -398,11 +398,11 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
         </section>
         {lesson?.lessonId && (
           <details className={m("panel")}>
-            <summary>Перенести в другой блок</summary>
+            <summary>Перенести в другой курс</summary>
             <label className={m("f")}>
               Куда перенести
               <select value={transfer} onChange={(e) => setTransfer(e.target.value)}>
-                <option value="">Выберите блок</option>
+                <option value="">Выберите курс</option>
                 {items
                   .filter((i) => i.id !== item.id)
                   .map((i) => (

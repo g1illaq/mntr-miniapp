@@ -30,7 +30,7 @@ export function factsOf(items: LibraryItem[], row: MemberRow | null, rows: Advic
       title: title(r),
       percent: Math.round(lessonShare(byKey.get(r.lesson_key)!, { status: "started", watched: r.watched ?? undefined, positionSec: r.position_sec || 0 } as LessonState) * 100),
     })),
-    withoutNote: done.filter((r) => !r.note?.trim() && !noPoints(Number(r.lesson_key.split(":")[0]))).slice(0, 3).map(title),
+    withoutNote: done.filter((r) => !r.note?.trim() && !noPoints(byKey.get(r.lesson_key)!.postMessageId)).slice(0, 3).map(title),
   };
 }
 export type Facts = ReturnType<typeof factsOf>;
