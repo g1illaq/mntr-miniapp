@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { EDITOR_IDS, OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
-import { OPEN_TO_ALL } from "@/lib/open";
+import { grantOf } from "@/lib/grants";
+import { CHANNEL_OPENS, OPEN_TO_ALL } from "@/lib/open";
 import { getServiceClient } from "@/lib/supabase";
 import { checkChannelMembership } from "@/lib/telegram";
 import { paidNow, type PaymentRow } from "@/lib/tribute";
@@ -33,14 +34,22 @@ async function hasPaid(userId: number): Promise<boolean> {
   return paidNow(data as Pick<PaymentRow, "subscription" | "period" | "expires_at">[]);
 }
 
+// Пускает оплата или доступ, выданный вручную. Участие в канале считаем, только если вручную ничего не выдавали:
+// иначе дата, которую Сафа поставила участнику канала, ничего бы не закрывала
+async function letIn(user: TgUser): Promise<boolean> {
+  const grant = await grantOf(user);
+  if (grant === "on") return true;
+  const byChannel = EDITOR_IDS.includes(user.id) || (CHANNEL_OPENS && !grant && !AS_GUEST.includes(user.id));
+  return (byChannel && (await checkChannelMembership(user.id))) || hasPaid(user.id);
+}
+
 // Анкеты — личные данные: нужна проверенная подпись Telegram и участие в канале или оплаченная подписка
 export async function requireMember(req: Request): Promise<TgUser | NextResponse> {
   const user = userFromRequest(req);
   if (!user?.verified) return fail("auth", 401);
-  const guest = AS_GUEST.includes(user.id);
-  if ((OWNER_IDS.includes(user.id) && !guest) || Date.now() - (checked.get(user.id) || 0) < MEMBER_TTL) return user;
+  if ((OWNER_IDS.includes(user.id) && !AS_GUEST.includes(user.id)) || Date.now() - (checked.get(user.id) || 0) < MEMBER_TTL) return user;
   try {
-    if ((guest || !(await checkChannelMembership(user.id))) && !(await hasPaid(user.id))) return fail("member", 403);
+    if (!(await letIn(user))) return fail("member", 403);
     // Пока новая версия на проверке, пускаем только людей из таблицы testers
     if (!OPEN_TO_ALL) {
       const { data, error } = await getServiceClient().from("testers").select("user_id").eq("user_id", user.id).maybeSingle();

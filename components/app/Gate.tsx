@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, haptic, openLink } from "@/lib/client";
+import { api, haptic, openLink, tgApp } from "@/lib/client";
 import { APP_LINK, JOIN_LINK, MANAGER, TARIFFS } from "@/lib/community";
 import { Backdrop, Ico, m } from "./dawn";
 
@@ -81,6 +81,7 @@ function Shots() {
 // enter есть только у команды до открытия: доступ уже есть, и «Проверить доступ» сразу впускает внутрь
 function Offer({ enter }: { enter?: () => void }) {
   const [pick, setPick] = useState<number>(1), [paying, setPaying] = useState(false), [note, setNote] = useState("");
+  const me = tgApp()?.initDataUnsafe?.user; // у кого нет @username, доступ выдают по номеру
   const busy = useRef(false), tariff = TARIFFS[pick];
   const check = useCallback(async (asked: boolean) => {
     if (enter) return enter();
@@ -133,6 +134,7 @@ function Offer({ enter }: { enter?: () => void }) {
         {note && <p className={m("panel")} role="status">{note}</p>}
         <button className={m("link")} onClick={() => check(true)}>{paying ? "Уже оплатили? Проверить доступ" : "Уже есть подписка? Проверить доступ"}</button>
         <button className={m("link")} onClick={() => openLink(`https://t.me/${MANAGER}`)}>Задать вопрос менеджеру</button>
+        {me?.id && !me.username && <small style={{ textAlign: "center", color: "var(--soft)" }}>Ваш ID для менеджера: <b style={{ userSelect: "all" }}>{me.id}</b></small>}
       </main>
     </div>
   );

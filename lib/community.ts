@@ -244,6 +244,23 @@ export interface Payment {
   id: number; kind: "new" | "renewed" | "cancelled"; user: number; member: number | null; name: string; username: string;
   subscription: string; period: string; type: string; amount: number; currency: string; until: string | null; at: string;
 }
+// Доступ, выданный вручную в админке. until: последний день включительно. user пуст, пока человек с этим @username не вошёл
+export interface Grant { id: number; user: number | null; username: string; name: string; until: string; note: string }
+// Кому выдать: @username, ссылка t.me/username или номер аккаунта цифрами
+export function parseWho(v: unknown): { user_id: number } | { username: string } | null {
+  const s = typeof v === "string" ? v.trim().replace(/^(https?:\/\/)?t\.me\//i, "").replace(/^@/, "") : "";
+  if (/^\d{4,15}$/.test(s)) return { user_id: Number(s) };
+  return /^[a-z][a-z0-9_]{3,31}$/i.test(s) ? { username: s.toLowerCase() } : null;
+}
+
+// Список людей: через пробел, запятую или с новой строки
+export const splitWho = (v: string) => [...new Set(v.replace(/@\s+/g, "@").split(/[\s,;]+/).filter(Boolean))];
+export const GRANT_MAX = 200;
+// Тот же день через n месяцев: 31 января плюс месяц это 28 февраля
+export const addMonths = (d: string, n: number) => {
+  const [y, mo, dd] = d.split("-").map(Number), last = new Date(Date.UTC(y, mo + n, 0)).getUTCDate();
+  return new Date(Date.UTC(y, mo - 1 + n, Math.min(dd, last))).toISOString().slice(0, 10);
+};
 export interface PaymentsState { connected: boolean; list: Payment[] }
 // Бот, который встречает людей. other: какой сервис отвечает за бота сейчас, если не мы
 export interface BotState { key: boolean; open: boolean; name: string; on: boolean; other: string }
