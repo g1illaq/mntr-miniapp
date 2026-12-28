@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { callBot, congrats } from "@/lib/bot";
-import { OPEN_TO_ALL } from "@/lib/open";
+import { HIDDEN, OPEN_TO_ALL } from "@/lib/open";
 import { getServiceClient } from "@/lib/supabase";
 import { givesAccess, isFromTribute, paymentOf, type PaymentRow } from "@/lib/tribute";
 
@@ -11,7 +11,7 @@ async function greet(row: PaymentRow) {
   const token = process.env.COMMUNITY_BOT_TOKEN;
   if (!token || row.kind !== "new" || !givesAccess(row)) return;
   try {
-    if (!OPEN_TO_ALL) {
+    if (!OPEN_TO_ALL || HIDDEN) {
       const { data } = await getServiceClient().from("testers").select("user_id").eq("user_id", row.user_id).maybeSingle();
       if (!data) return;
     }

@@ -32,7 +32,7 @@ export function Gate({ reason, enter }: { reason: "denied" | "offer" | "preview"
         <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
         <div className={m("grow")} />
         <section className={m("panel")}>
-          {reason === "closed" ? <><h2>Новая версия пока на проверке</h2><p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 0" }}>Скоро она откроется всем участникам.</p></> : reason === "denied" ? <>
+          {reason === "closed" ? <><h2>Приложение пока закрыто</h2><p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 0" }}>Скоро мы его откроем.</p></> : reason === "denied" ? <>
             <h2>Это пространство участников</h2>
             <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>Уроки, практики и компетенции Mentor Community доступны по подписке. Оформите её, и приложение откроется.</p>
             <button className={m("main")} onClick={() => openLink(JOIN_LINK)}>Оформить подписку</button>
