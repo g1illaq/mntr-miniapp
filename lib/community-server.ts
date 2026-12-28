@@ -23,6 +23,8 @@ export function dbFail(where: string, e: { message: string }) {
 
 const checked = new Map<number, number>();
 const MEMBER_TTL = 10 * 60 * 1000;
+// Этим аккаунтом Сафа смотрит приложение как человек со стороны: участие в канале не считаем, впускает только оплата
+const AS_GUEST = [7276417797];
 
 // Оплата из Tribute открывает приложение сама, вступать в канал для этого не нужно
 async function hasPaid(userId: number): Promise<boolean> {
@@ -35,9 +37,10 @@ async function hasPaid(userId: number): Promise<boolean> {
 export async function requireMember(req: Request): Promise<TgUser | NextResponse> {
   const user = userFromRequest(req);
   if (!user?.verified) return fail("auth", 401);
-  if (OWNER_IDS.includes(user.id) || Date.now() - (checked.get(user.id) || 0) < MEMBER_TTL) return user;
+  const guest = AS_GUEST.includes(user.id);
+  if ((OWNER_IDS.includes(user.id) && !guest) || Date.now() - (checked.get(user.id) || 0) < MEMBER_TTL) return user;
   try {
-    if (!(await checkChannelMembership(user.id)) && !(await hasPaid(user.id))) return fail("member", 403);
+    if ((guest || !(await checkChannelMembership(user.id))) && !(await hasPaid(user.id))) return fail("member", 403);
     // Пока новая версия на проверке, пускаем только людей из таблицы testers
     if (!OPEN_TO_ALL) {
       const { data, error } = await getServiceClient().from("testers").select("user_id").eq("user_id", user.id).maybeSingle();
