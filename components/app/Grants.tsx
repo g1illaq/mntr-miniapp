@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { addMonths, GRANT_MAX, parseWho, splitWho, type Grant } from "@/lib/community";
 import { errorText, useCommunityData } from "@/lib/community-client";
 import { useApp } from "./ctx";
@@ -22,6 +22,9 @@ export function GrantsPage() {
   const { data, failed, load, send } = useCommunityData<Grant[]>("grants");
   const [form, setForm] = useState<Form | null>(null), [only, setOnly] = useState<"all" | Status>("all"), [find, setFind] = useState("");
   const [sure, setSure] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const date = useRef<HTMLInputElement>(null);
+  // Календарь открываем сразу; где браузер этого не умеет, просто ставим курсор в поле
+  const pickDate = () => { date.current?.focus(); try { date.current?.showPicker(); } catch {} };
   const open = (f: Form | null) => { setForm(f); setSure(""); setError(""); };
   const act = async (body: object) => {
     setBusy(true); setError("");
@@ -45,9 +48,9 @@ export function GrantsPage() {
             {!old && (bad.length ? <small className={m("err")}>Не похоже на @username или ID: {bad.slice(0, 5).join(", ")}</small> : people.length > GRANT_MAX ? <small className={m("err")}>За один раз можно до {GRANT_MAX} человек, сейчас {people.length}</small> : people.length > 1 && <small>Доступ получат: <b>{people.length}</b></small>)}
             <div>
               <small>{old && base === old.until ? "Продлить на" : "На сколько открыть"}</small>
-              <Chips value={String(TERMS.find(([n]) => addMonths(base, n) === form.until)?.[0] ?? "")} set={(v) => setForm({ ...form, until: addMonths(base, Number(v)) })} list={TERMS.map(([n, t]) => [String(n), t] as const)} />
+              <Chips value={String(TERMS.find(([n]) => addMonths(base, n) === form.until)?.[0] ?? "own")} set={(v) => v === "own" ? pickDate() : setForm({ ...form, until: addMonths(base, Number(v)) })} list={[...TERMS.map(([n, t]) => [String(n), t] as const), ["own", "Своя дата"]]} />
             </div>
-            <label className={m("f")}>Последний день доступа<input type="date" min={today} value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} /></label>
+            <label className={m("f")}>До какого дня открыт доступ, можно выбрать любой<input ref={date} type="date" min={today} value={form.until} onChange={(e) => setForm({ ...form, until: e.target.value })} /></label>
             <label className={m("f")}>Заметка для себя<input value={form.note} maxLength={200} placeholder="Например: перевела со старой подписки" onChange={(e) => setForm({ ...form, note: e.target.value })} /></label>
             {form.until >= today && <p>Приложение будет открыто <b>до {day(form.until)}</b> включительно, потом вместо него откроются тарифы.</p>}
             {error && <small className={m("err")} role="alert">{error}</small>}
