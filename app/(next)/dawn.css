@@ -414,6 +414,7 @@
 .m-view .m-tariffs [aria-checked="true"] small { color: #44506e; }
 .m-offer header .m-main { margin-top: 18px; }
 .m-offer #tariff { scroll-margin-top: calc(34px + var(--top)); }
+.m-peek { margin: 10px 0 14px; text-align: center; font-size: 24px; line-height: 1.2; font-weight: 600; }
 .m-shots { display: flex; gap: 14px; margin: 4px -16px 0; padding: 6px max(16px, 50% - 135px); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .m-shots::-webkit-scrollbar { display: none; }
 .m-shots figure { flex: 0 0 270px; margin: 0; scroll-snap-align: center; opacity: .5; transform: scale(.95); transition: opacity .3s, transform .3s; }
