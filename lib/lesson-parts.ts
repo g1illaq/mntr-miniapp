@@ -14,6 +14,14 @@ export const noPoints = (messageId: number) => messageId === TAJWID;
 // В Маркетинге и Фундаменте загружают только видео и PDF
 export const videoAndPdf = (topic: string | null) => topic === "marketing" || topic === "foundation";
 
+// Справочные материалы: их просто читают, отмечать нечего, в счёт курса и баллы они не входят
+const REFERENCE = new Set([144]); // «Список литературы на тему финансовой грамотности»
+export const isReference = (l: Lesson) => REFERENCE.has(l.lessonId ?? 0);
+export const toPass = (lessons: Lesson[]) => lessons.filter((l) => !isReference(l));
+// Можно отметить сразу, без записи главной мысли
+const JUST_MARK = new Set([145]); // «Таблица доходов»
+export const justMark = (l: Lesson) => JUST_MARK.has(l.lessonId ?? 0);
+
 export const BOOK = "Учебник";
 const PART = /^(домаш|чтение|прочитать|иллюстрац|на этой странице|видео к материалу|сура\s|голосовое|основн)/i;
 const EXTRA = /^(иллюстрац|видео к материалу|голосовое|основн)/i;

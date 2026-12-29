@@ -5,7 +5,7 @@ import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
 import { api, useProgress, tgApp, initData, haptic } from "@/lib/client";
 import { mayLeave } from "@/lib/lesson-upload";
 import { achievements, activities, bestStreak, levelOf, newsOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
-import { BOOK, groupParts, noPoints } from "@/lib/lesson-parts";
+import { BOOK, groupParts, isReference, noPoints, toPass } from "@/lib/lesson-parts";
 import { currentMonth, lightOf, type GoalPlan } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
 import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
@@ -203,7 +203,7 @@ export default function App() {
     setLesson(lesson.key, { ...patch, status: "completed", completedAt: new Date().toISOString() });
     haptic("success");
     const weekAfter = stats.week + 1;
-    const courseDone = item.lessons.every((l) => l.key === lesson.key || progress.lessons[l.key]?.status === "completed");
+    const courseDone = toPass(item.lessons).every((l) => l.key === lesson.key || progress.lessons[l.key]?.status === "completed");
     const sub = (n: number, text = "") => [noPoints(item.messageId) ? "" : `+${points(n)}`, text].filter(Boolean).join(" · ");
     if (courseDone && item.lessons.length > 1) setToast({ title: "Курс пройден", sub: sub(XP.lesson + XP.course), ring: weekAfter });
     else if (weekAfter === WEEK_GOAL) setToast({ title: "Кольцо недели замкнуто", sub: sub(XP.lesson, `${WEEK_GOAL} из ${WEEK_GOAL}`), ring: weekAfter });
@@ -213,7 +213,7 @@ export default function App() {
   const resetLesson = useCallback((lesson: Lesson) => setLesson(lesson.key, null), [setLesson]);
 
   const openLesson = useCallback((item: LibraryItem, lesson: Lesson) => {
-    if (!progress.lessons[lesson.key] && !pendingLesson(lesson)) setLesson(lesson.key, { status: "started" });
+    if (!progress.lessons[lesson.key] && !pendingLesson(lesson) && !isReference(lesson)) setLesson(lesson.key, { status: "started" });
     push({ type: "lesson", id: item.id, key: lesson.key });
   }, [progress.lessons, push, setLesson]);
 

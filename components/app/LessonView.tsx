@@ -7,7 +7,7 @@ import { humanDate } from "@/lib/community";
 import { api } from "@/lib/client";
 import { useOpenFile } from "./FileView";
 import type { Lesson } from "@/lib/types";
-import { BOOK, lessonCount, lessonName, noPoints, splitsHomework } from "@/lib/lesson-parts";
+import { BOOK, isReference, lessonCount, lessonName, noPoints, splitsHomework } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
 import { LessonParts } from "./LessonParts";
 import { VideoStage } from "./VideoStage";
@@ -65,7 +65,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const isVideo = lesson.kind === "video" || lesson.kind === "stub";
   const inApp = lesson.kind === "video" && !!source?.src; // свой плеер: скорость и автозачёт
   // Отметить руками можно видео по ссылке, текст и файл. Видео в приложении засчитывается само
-  const free = noPoints(item.messageId), book = lesson.label === BOOK, homework = splitsHomework(item.messageId);
+  const free = noPoints(item.messageId), book = lesson.label === BOOK, homework = splitsHomework(item.messageId), reference = isReference(lesson);
   const byHand = (free && !pendingLesson(lesson)) || lesson.external || (!isVideo && !pendingLesson(lesson));
   const single = item.lessons.length === 1, share = lessonShare(lesson, state);
 
@@ -191,12 +191,12 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
         {gap !== null && !done && <button className="btn btn-ghost btn-sm btn-block" style={{ marginTop: 12 }} onClick={() => jump(gap)}>Вернуться к пропущенному, с {clock(gap)}</button>}
 
         <section className="panel lead" style={{ marginTop: 14 }}>
-          <div className="tags" style={{ alignItems: "center" }}>
+          {!reference && <div className="tags" style={{ alignItems: "center" }}>
             <LessonRing share={done ? 1 : share} size={42} />
             {lesson.duration ? <span>{formatDuration(lesson.duration)}</span> : null}
             <span>{done ? "Пройден" : state && share > 0 ? `Просмотрено ${Math.round(share * 100)}%` : state ? `Начат ${formatDate(state.startedAt)}` : pendingLesson(lesson) ? "Скоро" : "Ещё не начат"}</span>
-          </div>
-          {text ? <><h2 style={{ marginTop: 16 }}>О чём урок</h2><Prose text={text} skip={lesson.title} /></> : single && item.subtitle && <p style={{ marginTop: 14 }}>{item.subtitle}</p>}
+          </div>}
+          {text ? <>{!reference && <h2 style={{ marginTop: 16 }}>О чём урок</h2>}<Prose text={text} skip={lesson.title} /></> : single && item.subtitle && <p style={{ marginTop: 14 }}>{item.subtitle}</p>}
           {!single && <button className="more" onClick={() => (depth > 1 ? pop() : push({ type: "item", id: item.id }))}>Все уроки: {item.title}</button>}
         </section>
 
@@ -213,7 +213,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
 
         <LessonParts list={lesson.parts ?? []} taskId={pendingLesson(lesson) ? null : lesson.lessonId} slides={homework} />
 
-        <div style={{ marginTop: 14 }}>
+        {!reference && <div style={{ marginTop: 14 }}>
           {done ? (
             <div className="panel" style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
               <span className="node" data-s="completed"><IconCheck size={12} /></span>
@@ -232,9 +232,9 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
               {hint && <p className="t-meta" role="status" style={{ marginTop: 8, textAlign: "center" }}>{hint}</p>}
             </>
           )}
-        </div>
+        </div>}
 
-        {!book && <section className="panel" style={{ padding: 16, marginTop: 14 }}>
+        {!book && !reference && <section className="panel" style={{ padding: 16, marginTop: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
             <label htmlFor="note" style={{ fontWeight: 600 }}>{homework ? "Заметки для домашней работы" : "Главная мысль урока"}</label>
             <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : free ? "" : note.trim().length < NOTE_MIN ? `+${points(XP.note)}, от ${NOTE_MIN} знаков` : `+${points(XP.note)}`}</span>

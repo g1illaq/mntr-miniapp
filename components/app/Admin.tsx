@@ -165,7 +165,7 @@ function Manage({ item }: { item: LibraryItem }) {
         {shown.map((l) => (
           <div key={l.key}>
             <button className={m("item")} aria-expanded={open === l.key} onClick={() => mayLeave() && setOpen(open === l.key ? null : l.key)}>
-              <span><b>{l.position}. {l.title}</b><small>{l.kind === "text" ? "Текст" : pendingLesson(l) ? (l.kind === "document" ? "Нет файла" : "Нет видео") : l.kind === "document" ? "Файл загружен" : "Видео в приложении"}</small></span>
+              <span><b>{l.position ? `${l.position}. ` : ""}{l.title}</b><small>{l.kind === "text" ? "Текст" : pendingLesson(l) ? (l.kind === "document" ? "Нет файла" : "Нет видео") : l.kind === "document" ? "Файл загружен" : "Видео в приложении"}</small></span>
               <Ico n={pendingLesson(l) ? "next" : "ok"} size={20} />
             </button>
             {open === l.key && <LessonEditor item={item} lesson={l} onDone={() => setOpen(null)} />}

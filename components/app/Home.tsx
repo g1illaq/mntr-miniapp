@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { courseProgress, plural } from "@/lib/gamification";
+import { toPass } from "@/lib/lesson-parts";
 import { useEvents } from "@/lib/community-client";
 import { currentMonth, doneIn, GOAL_CALL, GOAL_MAX, GOAL_PRACTICE, goalWeek, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
 import { useApp } from "./ctx";
@@ -99,7 +100,7 @@ function Summary() {
   if (!items.length) return null;
   const courses = items.filter((i) => i.kind !== "promo" && i.lessons.length > 1);
   const finished = courses.filter((i) => courseProgress(i, progress).complete).length;
-  const last = items.flatMap((item) => item.lessons.map((lesson) => ({ item, lesson, s: progress.lessons[lesson.key] })))
+  const last = items.flatMap((item) => toPass(item.lessons).map((lesson) => ({ item, lesson, s: progress.lessons[lesson.key] })))
     .filter((x) => x.s?.status === "started" && x.item.kind !== "promo" && (x.lesson.playable || x.lesson.kind === "text"))
     .sort((a, b) => b.s.startedAt.localeCompare(a.s.startedAt))[0];
   const cells: [number, string][] = [

@@ -1,6 +1,6 @@
 import type { Lesson, LessonState, LibraryItem, ProgressState } from "@/lib/types";
 import { NEWS_DAYS, NEWS_FROM } from "@/lib/community";
-import { noPoints } from "@/lib/lesson-parts";
+import { isReference, justMark, noPoints, toPass } from "@/lib/lesson-parts";
 import { covered, WATCH_ENOUGH, type Range } from "@/lib/watch";
 
 export const WEEK_GOAL = 3;
@@ -24,6 +24,8 @@ export function noteCounts(note: string | null | undefined, seen: Set<string>): 
 }
 // Когда урок можно засчитать: видео из приложения досмотрено, у текста и файла записана мысль, по ссылке верим на слово
 export function canPass(l: Lesson, s: { watched?: Range[] | null; note?: string | null }): boolean {
+  if (isReference(l)) return false;
+  if (justMark(l)) return true;
   if (noPoints(l.postMessageId)) return l.playable || l.kind === "text"; // баллов нет, верим на слово
   if (l.kind === "text" || (l.kind === "document" && l.playable)) return (s.note || "").trim().length >= NOTE_MIN;
   if (!l.playable) return false;
@@ -107,15 +109,15 @@ export function activities(items: LibraryItem[], p: ProgressState): Activity[] {
 }
 
 export function courseProgress(item: LibraryItem, p: ProgressState) {
-  const total = item.lessons.length;
-  const done = item.lessons.filter((l) => p.lessons[l.key]?.status === "completed").length;
-  const started = item.lessons.some((l) => p.lessons[l.key]);
+  const lessons = toPass(item.lessons), total = lessons.length;
+  const done = lessons.filter((l) => p.lessons[l.key]?.status === "completed").length;
+  const started = lessons.some((l) => p.lessons[l.key]);
   const complete = total > 0 ? done === total : !!p.posts[String(item.id)];
   return { total, done, started: started || complete, complete, ratio: total ? done / total : complete ? 1 : 0 };
 }
 
 export function nextLesson(item: LibraryItem, p: ProgressState) {
-  return item.lessons.find((l) => p.lessons[l.key]?.status !== "completed") || null;
+  return toPass(item.lessons).find((l) => p.lessons[l.key]?.status !== "completed") || null;
 }
 
 export function streak(acts: Activity[], now = new Date()): number {

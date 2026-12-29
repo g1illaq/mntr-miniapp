@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { courseProgress, dayCounts, dayKey, formatDate, LEVELS, plural, points, startOfWeek, WEEK_GOAL, XP } from "@/lib/gamification";
+import { toPass } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
 import { IconCheck } from "./icons";
 import { WeekRing } from "./Ring";
@@ -76,7 +77,7 @@ export function PathScreen() {
 
   const untouched = useMemo(() => items.filter((i) => i.kind !== "promo" && !courseProgress(i, progress).started), [items, progress]);
   const lessonsLeft = useMemo(
-    () => items.reduce((s, i) => s + i.lessons.filter((l) => progress.lessons[l.key]?.status !== "completed").length, 0),
+    () => items.reduce((s, i) => s + toPass(i.lessons).filter((l) => progress.lessons[l.key]?.status !== "completed").length, 0),
     [items, progress]
   );
 

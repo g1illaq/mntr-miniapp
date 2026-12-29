@@ -2,7 +2,7 @@ import { getServiceClient } from "@/lib/supabase";
 import type { ItemKind, Lesson, LibraryItem } from "@/lib/types";
 import { stripEmoji } from "@/lib/text";
 import { topicOf } from "@/lib/community";
-import { groupParts, inPlace, markParts, splitsHomework, welcomeMoved } from "@/lib/lesson-parts";
+import { groupParts, inPlace, isReference, markParts, splitsHomework, welcomeMoved } from "@/lib/lesson-parts";
 export { stripEmoji };
 
 export const CHANNEL_ID = -1003555330551;
@@ -234,7 +234,7 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number, mo
   const visible = rows.filter((r) => !r.hidden && !r.shown_in);
   const topic = topicOf(post.topic, tags), slides = splitsHomework(post.message_id);
   const lessons = inPlace(welcomeMoved(here, moved, post.message_id), post.lesson_order)
-    .map((l, i, list) => ({ ...l, position: slides ? i + 1 : list.slice(0, i + 1).filter((x) => !x.parent).length }));
+    .map((l, i, list) => ({ ...l, position: slides ? i + 1 : list.slice(0, i + 1).filter((x) => !x.parent && !isReference(x)).length, ...(isReference(l) ? { label: "Материал" } : {}) }));
 
   return {
     id: post.id,

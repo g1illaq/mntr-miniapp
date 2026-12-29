@@ -4,12 +4,12 @@ import { useState } from "react";
 import type { Lesson, LessonState, LibraryItem } from "@/lib/types";
 import { courseProgress, formatDate, formatDuration, lessonShare, plural, studyTime } from "@/lib/gamification";
 import { humanDate } from "@/lib/community";
-import { lessonCount, lessonName } from "@/lib/lesson-parts";
+import { isReference, lessonCount, lessonName, toPass } from "@/lib/lesson-parts";
 import { useApp, unit } from "./ctx";
 import { Bonuses } from "./Bonuses";
 import { BackButton, Layer, m } from "./dawn";
 import { Prose } from "./Prose";
-import { IconBookmark, IconCheck } from "./icons";
+import { IconBookmark, IconCheck, IconFile } from "./icons";
 import { LessonView, pendingLesson } from "./LessonView";
 import { topicTitle } from "./topics";
 import { LessonRing } from "./Ring";
@@ -85,11 +85,11 @@ function modulesOf(lessons: Lesson[]) {
 
 function LessonRow({ item, lesson: l, next }: { item: LibraryItem; lesson: Lesson; next: boolean }) {
   const { progress, openLesson } = useApp();
-  const s = progress.lessons[l.key], pending = pendingLesson(l), note = lessonNote(l, s), share = lessonShare(l, s);
+  const s = progress.lessons[l.key], pending = pendingLesson(l), note = isReference(l) ? "" : lessonNote(l, s), share = lessonShare(l, s);
   const name = lessonName(l, unit(item.kind).Title);
   return (
     <button className="lesson" data-next={next} data-soon={pending} onClick={() => openLesson(item, l)}>
-      <LessonRing share={share} size={42} />
+      {isReference(l) ? <i style={{ flex: "none", width: 42, height: 42, display: "grid", placeItems: "center" }}><IconFile size={22} /></i> : <LessonRing share={share} size={42} />}
       <span>
         <b>{l.title}</b>
         <small>{[name, l.kind === "document" ? "файл" : l.kind === "text" ? "текст" : "видео", l.duration ? formatDuration(l.duration) : ""].filter(Boolean).join(", ")}</small>
@@ -104,7 +104,7 @@ function CourseView({ item }: { item: LibraryItem }) {
   const [aboutOpen, setAboutOpen] = useState(false);
   const p = courseProgress(item, progress);
   // Продолжаем с урока, который уже можно открыть
-  const next = item.lessons.find((l) => !pendingLesson(l) && progress.lessons[l.key]?.status !== "completed");
+  const next = toPass(item.lessons).find((l) => !pendingLesson(l) && progress.lessons[l.key]?.status !== "completed");
   const u = unit(item.kind), total = item.lessons.length;
   const makhraj = item.lessons.filter((l) => l.label === "Махрадж").length;
   const groups = modulesOf(item.lessons), split = groups.some((g) => g.name);
@@ -137,7 +137,7 @@ function CourseView({ item }: { item: LibraryItem }) {
         )}
         {next && <button className="btn btn-primary btn-block" onClick={() => openLesson(item, next)}>{p.started ? `Продолжить: ${lessonName(next, u.Title).toLowerCase()}` : "Начать"}</button>}
 
-        {total > 0 && <h2 className="split">{split ? "Разделы" : u.list}<b>{split ? groups.length : total}</b></h2>}
+        {total > 0 && <h2 className="split">{split ? "Разделы" : u.list}<b>{split ? groups.length : toPass(item.lessons).length}</b></h2>}
         {groups.map((g, k) => (
           <section key={g.lessons[0].key} className="panel lessons">
             {split && <h3><i>{k + 1}</i><span>{g.name || u.list}<small>{g.lessons.length} {plural(g.lessons.length, u.one, u.few, u.many)}</small></span></h3>}

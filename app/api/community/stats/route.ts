@@ -4,6 +4,7 @@ import { ADMIN_IDS } from "@/lib/auth";
 import { currentMonth, levelFor, moscowToday, SPRINTS, type MemberDetails, type MemberStat, type StatsState } from "@/lib/community";
 import { dbFail, fail, requireAdmin, type MemberRow } from "@/lib/community-server";
 import { lessonShare } from "@/lib/gamification";
+import { toPass } from "@/lib/lesson-parts";
 import { loadCourses } from "@/lib/library";
 import { lessonName } from "@/lib/lesson-parts";
 import { moscowMonth, pickSprint, scoreMonths, scoreSprint, sprintClock, sumScores, type DayRow, type GoalRow, type ProgressRow, type ReadRow } from "@/lib/rating";
@@ -75,7 +76,7 @@ export async function GET(req: Request) {
         months: Object.entries(scores).map(([m, s]) => ({ month: m, points: s.points })).sort((a, b) => a.month.localeCompare(b.month)),
         courses: items.flatMap((i) => {
           const mine = rows.filter((r) => byKey.get(r.lesson_key)!.item === i);
-          return mine.length ? [{ title: i.title, done: mine.filter((r) => r.status === "completed").length, total: i.lessons.length }] : [];
+          return mine.length ? [{ title: i.title, done: mine.filter((r) => r.status === "completed").length, total: toPass(i.lessons).length }] : [];
         }),
         open: rows.filter((r) => r.status !== "completed").map(place),
         done: rows.filter((r) => r.status === "completed").map((r) => ({ ...place(r), at: r.completed_at || r.updated_at })),
