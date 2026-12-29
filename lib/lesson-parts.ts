@@ -11,8 +11,8 @@ export const splitsHomework = (messageId: number) => messageId === TAJWID;
 export const noPoints = (messageId: number) => messageId === TAJWID;
 
 // Во всех остальных курсах вместо домашнего задания комментарий и материалы к уроку.
-// В Маркетинге и Фундаменте загружают только видео и PDF
-export const videoAndPdf = (topic: string | null) => topic === "marketing" || topic === "foundation";
+// В Профессиях загружают только видео и PDF
+export const videoAndPdf = (topic: string | null) => topic === "marketing";
 
 // Справочные материалы: их просто читают, отмечать нечего, в счёт курса и баллы они не входят
 const REFERENCE = new Set([144]); // «Список литературы на тему финансовой грамотности»

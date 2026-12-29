@@ -21,16 +21,14 @@ export interface CommunityState {
   level: number;                    // 0 — анкеты нет, дальше по STATUS
 }
 
-/* ── Темы: материалы живут внутри них. Первые девять это ещё и темы месяцев, новые добавляйте в конец ───── */
+/* ── Темы: материалы живут внутри них. Темы месяцев отдельно, в MONTH_TOPICS ───── */
 export const TOPICS = [
-  { key: "goals", title: "Цели и планирование", note: "Целеполагание и тайм-менеджмент" },
-  { key: "foundation", title: "Фундамент", note: "Мышление, цифровая гигиена, порядок в жизни" },
+  { key: "goals", title: "Цели и планирование", note: "Цели, фундамент личности и soft skills" },
   { key: "habits", title: "Привычки и фокус", note: "Внимание и устойчивые привычки" },
   { key: "health", title: "Энергия и здоровье", note: "Сон, силы и забота о теле" },
   { key: "finance", title: "Финансовая грамотность", note: "Деньги, инвестиции, правила сделок" },
   { key: "ai", title: "ИИ", note: "Нейросети, промты и инструменты" },
-  { key: "learning", title: "Эффективное обучение", note: "Чтение, речь и общение" },
-  { key: "marketing", title: "Маркетинг и продажи", note: "Профессии, продвижение и заработок" },
+  { key: "marketing", title: "Профессии", note: "Маркетинг, продажи и заработок" },
   { key: "values", title: "Духовность и религия", note: "Коран, намерение, внутренняя опора" },
   { key: "biohacking", title: "Биохакинг", note: "Анализы, питание, сон и восстановление" },
   { key: "library", title: "Библиотека комьюнити", note: "Книги с отзывами и рецензиями" },
@@ -46,20 +44,23 @@ const TAG_TOPIC: [string, Topic][] = [
   ["здоровье", "health"], ["биохакинг", "biohacking"],
   ["привычки", "habits"], ["фокус", "habits"],
   ["цели", "goals"], ["эффективность", "goals"],
-  ["обучение", "learning"], ["библиотека", "library"], ["softskills", "learning"],
-  ["фундамент", "foundation"], ["саморазвитие", "foundation"],
+  ["обучение", "goals"], ["библиотека", "library"], ["softskills", "goals"],
+  ["фундамент", "goals"], ["саморазвитие", "goals"],
 ];
 export const topicOf = (saved: string | null | undefined, tags: string[]): Topic | null =>
   isTopic(saved) ? saved : TAG_TOPIC.find(([tag]) => tags.includes(tag))?.[1] ?? null;
 
 /* ── Содержание года: темы и практики правятся здесь ────── */
-const MONTH_TOPICS = TOPICS.slice(0, 9); // дальше «Тема скоро»
+const MONTH_TOPICS = [
+  "Цели и планирование", "Фундамент", "Привычки и фокус", "Энергия и здоровье", "Финансовая грамотность",
+  "ИИ", "Эффективное обучение", "Маркетинг и продажи", "Духовность и религия",
+]; // дальше «Тема скоро»
 export const GOAL_PRACTICE = "Запишите одну цель на месяц"; // отметить можно, когда цель записана
 const JANUARY = [GOAL_PRACTICE, "Уберите одно лишнее дело", "Держите режим семь дней", "Расскажите о результате в чате"];
 
 export const CONTENT_MONTHS: Month[] = Array.from({ length: 12 }, (_, i) => ({
   id: `2027-${String(i + 1).padStart(2, "0")}`,
-  theme: MONTH_TOPICS[i]?.title || "",
+  theme: MONTH_TOPICS[i] || "",
   practices: i === 0 ? JANUARY : [],
 }));
 

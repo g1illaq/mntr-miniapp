@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, haptic, openLink, storageGet, storageSet, tgApp } from "@/lib/client";
-import { APP_LINK, JOIN_LINK, MANAGER, TARIFFS, WORKSHOP } from "@/lib/community";
+import { APP_LINK, JOIN_LINK, MANAGER, TARIFFS, TOPICS, WORKSHOP } from "@/lib/community";
 import { PAY_PAUSE } from "@/lib/open";
 import { Backdrop, Ico, m } from "./dawn";
 
@@ -11,7 +11,7 @@ const rub = (n: number) => `${n.toLocaleString("ru-RU")} ₽`;
 // Экраны самого приложения с данными для примера. Поменялся экран: переснять картинку в public/dawn
 const SHOTS: [file: string, big: string, title: string, note: string][] = [
   ["home", "1", "цель на месяц", "И понятные задачи на каждую неделю."],
-  ["topics", "10", "тем для роста", "Цели, финансы, ИИ, маркетинг, Коран. Темы пополняются."],
+  ["topics", String(TOPICS.length), "тем для роста", "Цели, финансы, ИИ, профессии, Коран. Темы пополняются."],
   ["lessons", "Видео", "и материалы к урокам", "Смотрите в своём темпе, прогресс сохранится."],
   ["lesson", "Суть", "каждого урока", "Видео, тайм-коды и главное в списке."],
   ["goal", "4", "недели, один план", "Видно, что сделано и что дальше."],
