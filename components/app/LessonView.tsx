@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { canPass, formatDate, formatDuration, lessonShare, NOTE_MIN, points, seenOf, XP } from "@/lib/gamification";
-import { covered, embedAt, firstGap, joinRanges, splitChapters, WATCH_ENOUGH, type Range } from "@/lib/watch";
+import { clipRanges, covered, embedAt, firstGap, joinRanges, splitChapters, WATCH_ENOUGH, type Range } from "@/lib/watch";
+import { clipAt, clipTrack } from "@/lib/clips";
 import { humanDate } from "@/lib/community";
 import { api } from "@/lib/client";
 import { useOpenFile } from "./FileView";
@@ -38,13 +39,19 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const [gap, setGap] = useState<number | null>(null); // пропущенное место, если перескочили вперёд
   const [ratio, setRatio] = useState(16/9);
   const [speed, setSpeed] = useState(1);
-  const [source, setSource] = useState<{ src?: string; embed?: string } | null>(null);
+  const [source, setSource] = useState<{ src?: string; embed?: string; clips?: string[] } | null>(null);
+  // Видео в уроке может быть несколько. Время, отрезки и тайм-коды считаем по общей дорожке, у каждого видео на ней своё место
+  const clips = lesson?.clips, track = clipTrack(lesson?.duration ?? null, clips);
+  const [clip, setClip] = useState(() => (clips ? clipAt(track, state?.positionSec || 0) : 0));
+  const wanted = useRef<{ at: number; play: boolean } | null>(null); // куда встать, когда откроется другое видео
+  const [from, to] = track[clip] ?? track[0];
+  const now = (v: HTMLVideoElement) => (clips ? Math.min(from + v.currentTime, to) : v.currentTime);
   const [problem, setProblem] = useState("");
   const [tries, setTry] = useState(0);
   const [note, setNote] = useState(state?.note || "");
   const [noteSaved, setNoteSaved] = useState(false);
 
-  useEffect(() => { if (video.current) video.current.playbackRate = speed; }, [speed, source]);
+  useEffect(() => { if (video.current) video.current.playbackRate = speed; }, [speed, source, clip]);
 
   // Ссылку на видео сервер выдаёт участнику на несколько часов
   const lessonId = lesson?.playable ? lesson.lessonId : null;
@@ -70,7 +77,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const single = item.lessons.length === 1, share = lessonShare(lesson, state);
 
   const hint = pendingLesson(lesson) ? "Отметить можно будет, когда урок выйдет"
-    : !byHand ? `Урок отметится сам, когда посмотрите его целиком. ${share > 0 ? `Просмотрено ${Math.round(share * 100)}%` : "Перескакивать по тайм-кодам можно"}`
+    : !byHand ? `Урок отметится сам, когда посмотрите ${clips ? "все видео" : "его"} целиком. ${share > 0 ? `Просмотрено ${Math.round(share * 100)}%` : "Перескакивать по тайм-кодам можно"}`
     : !lesson.external && !canPass(lesson, { note }) ? `Чтобы отметить, запишите ниже главную мысль, от ${NOTE_MIN} знаков`
     : inApp ? "Если досмотрите до конца, урок отметится сам" : "";
 
@@ -78,37 +85,60 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
   const chapter = chapters.reduce((n, c, i) => (c.at <= at + 0.5 ? i : n), -1);
 
   const save = () => {
-    if (covered(seen.current) > 1) touchLesson(lesson, { positionSec: video.current?.currentTime || 0, watched: seen.current });
+    if (covered(seen.current) > 1) touchLesson(lesson, { positionSec: video.current ? now(video.current) : 0, watched: seen.current });
   };
   // Засчитываем только то, что реально проигралось: перемотка начинает новый отрезок
+  // Каждое видео урока досмотрено: длинное первое не перекрывает пропущенное второе
+  const watchedAll = (v: HTMLVideoElement) => clips
+    ? track.every(([a, b]) => covered(clipRanges(seen.current, a, b)) >= (b - a) * WATCH_ENOUGH)
+    : covered(seen.current) >= v.duration * WATCH_ENOUGH;
   const onTime = (e: SyntheticEvent) => {
     const v = video.current;
     if (!v || !v.duration || v.seeking) return;
-    const now = v.currentTime;
-    if (last.current !== null && now > last.current) seen.current = joinRanges(seen.current, [[last.current, now]]);
-    last.current = now;
-    if (Math.abs(now - at) >= 1) setAt(now);
-    if (!done && covered(seen.current) >= v.duration * WATCH_ENOUGH) return completeLesson(item, lesson, { positionSec: now, watched: seen.current });
+    const t = now(v);
+    if (last.current !== null && t > last.current) seen.current = joinRanges(seen.current, [[last.current, t]]);
+    last.current = t;
+    if (Math.abs(t - at) >= 1) setAt(t);
+    if (!done && watchedAll(v)) return completeLesson(item, lesson, { positionSec: t, watched: seen.current });
     if (e.timeStamp - lastSync.current > 15000) { lastSync.current = e.timeStamp; save(); }
   };
   const onSeeked = () => {
     const v = video.current;
     if (!v) return;
-    last.current = v.currentTime;
-    setAt(v.currentTime);
+    last.current = now(v);
+    setAt(now(v));
     const g = firstGap(seen.current);
-    setGap(!done && v.currentTime > g + 2 ? g : null);
+    setGap(!done && now(v) > g + 2 ? g : null);
+  };
+  const pick = (i: number, sec = track[i][0], play = true) => {
+    save();
+    wanted.current = { at: sec, play };
+    last.current = null;
+    setGap(null);
+    setAt(sec);
+    setClip(i);
+  };
+  // Видео кончилось: включаем следующее
+  const onEnded = () => {
+    if (!clips) return;
+    if (last.current !== null) seen.current = joinRanges(seen.current, [[last.current, to]]);
+    if (track[clip + 1]) pick(clip + 1);
   };
   const onMeta = () => {
-    const v = video.current, pos = state?.positionSec || 0;
+    const v = video.current, want = wanted.current;
+    const pos = Math.max(0, (want?.at ?? (state?.positionSec || 0)) - from);
+    wanted.current = null;
     if (v?.videoWidth && v.videoHeight) setRatio(v.videoWidth / v.videoHeight);
-    if (v && pos > 5 && pos < v.duration - 10) v.currentTime = pos;
-    else last.current = v?.currentTime ?? 0;
+    if (v && (want ? pos > 0 : pos > 5) && pos < v.duration - (want ? 1 : 10)) v.currentTime = pos;
+    else last.current = from + (v?.currentTime ?? 0);
+    if (v) v.playbackRate = speed;
+    if (want?.play) v?.play().catch(() => {});
   };
   const jump = (sec: number) => {
     const v = video.current;
     if (source?.embed) setSource({ embed: embedAt(source.embed, sec) });
-    else if (v) { v.currentTime = Math.min(sec, Math.max(0, (v.duration || sec) - 1)); v.play().catch(() => {}); }
+    else if (clips && clipAt(track, sec) !== clip) pick(clipAt(track, sec), sec);
+    else if (v) { v.currentTime = Math.min(sec - from, Math.max(0, (v.duration || sec) - 1)); v.play().catch(() => {}); }
     setAt(sec);
     screen.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -126,6 +156,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
     seen.current = []; last.current = 0;
     setGap(null);
     if (v) { v.pause(); v.currentTime = 0; }
+    if (clip) pick(0, 0, false);
     setNote("");
     resetLesson(lesson);
   };
@@ -148,8 +179,9 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
             <iframe src={source.embed} title={lesson.title} allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowFullScreen style={{ width: "100%", height: "100%", border: 0, display: "block" }} />
           ) : isVideo && source?.src ? (
             <video
+              key={clip}
               ref={video}
-              src={source.src}
+              src={clip ? source.clips?.[clip - 1] : source.src}
               poster={lesson.thumb || undefined}
               controls
               playsInline
@@ -158,6 +190,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
               onSeeking={() => { last.current = null; }}
               onSeeked={onSeeked}
               onPause={save}
+              onEnded={onEnded}
               onLoadedMetadata={onMeta}
               onError={() => { setSource(null); setProblem("Видео не открылось. Проверьте интернет и попробуйте ещё раз."); }}
               style={{ width: "100%", height: "100%", display: "block", objectFit: "contain" }}
@@ -180,6 +213,16 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
         {problem && lesson.playable && isVideo && <button className="btn btn-ghost btn-block" style={{ marginTop: 12 }} onClick={() => setTry(tries + 1)}>Попробовать ещё раз</button>}
         {!isVideo && source?.src && <button className="btn btn-primary btn-block" style={{ marginTop: 12 }} onClick={() => open(source.src!, lesson.title, lesson.media === "image" ? "image" : "pdf")}><IconFile size={20} /> Открыть файл</button>}
 
+        {inApp && clips && (
+          <div className="clips" role="group" aria-label="Видео урока">
+            {track.map(([a, b], i) => (
+              <button key={a} aria-pressed={clip === i} onClick={() => clip !== i && pick(i)}>
+                <b>Видео {i + 1}</b>
+                <small>{covered(clipRanges(seenOf(state), a, b)) >= (b - a) * WATCH_ENOUGH || done ? "Просмотрено" : formatDuration(b - a)}</small>
+              </button>
+            ))}
+          </div>
+        )}
         {inApp && (
           <div className="segmented" style={{ marginTop: 12 }} role="group" aria-label="Скорость">
             {SPEEDS.map((s) => (
@@ -188,7 +231,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
           </div>
         )}
 
-        {gap !== null && !done && <button className="btn btn-ghost btn-sm btn-block" style={{ marginTop: 12 }} onClick={() => jump(gap)}>Вернуться к пропущенному, с {clock(gap)}</button>}
+        {gap !== null && !done && <button className="btn btn-ghost btn-sm btn-block" style={{ marginTop: 12 }} onClick={() => jump(gap)}>Вернуться к пропущенному, {clips ? `видео ${clipAt(track, gap) + 1}, ` : ""}с {clock(gap - track[clipAt(track, gap)][0])}</button>}
 
         <section className="panel lead" style={{ marginTop: 14 }}>
           {!reference && <div className="tags" style={{ alignItems: "center" }}>

@@ -4,9 +4,11 @@ import type { Lesson, LibraryItem } from "@/lib/types";
 import { splitChapters, embedAt } from "@/lib/watch";
 import { api, tgApp } from "@/lib/client";
 import { ask } from "@/lib/ask";
-import { adminCall, adminRetry, fitsUpload, forgetFiles, hideLesson, setUploading, uploadLesson, uploadType } from "@/lib/lesson-upload";
+import { adminCall, adminRetry, fitsUpload, forgetFiles, hideLesson, setUploading, uploadType } from "@/lib/lesson-upload";
 import { useApp } from "./ctx";
 import { Ico, m } from "./dawn";
+import { isVideoFile, useClips } from "./Clips";
+import { clipSum } from "@/lib/clips";
 import { useTaskEditor } from "./Homework";
 import { splitsHomework, videoAndPdf } from "@/lib/lesson-parts";
 import { Prose } from "./Prose";
@@ -54,7 +56,9 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   const [transfer, setTransfer] = useState(""),
     [busy, setBusy] = useState(""),
     [percent, setPercent] = useState(0);
-  const [minutes, setMinutes] = useState(lesson?.duration ? String(Math.ceil(lesson.duration / 60)) : "");
+  const clips = useClips(lesson);
+  const firstLength = Math.max(0, (lesson?.duration || 0) - clipSum(lesson?.clips)); // длина первого видео без остальных
+  const [minutes, setMinutes] = useState(firstLength ? String(Math.ceil(firstLength / 60)) : "");
   const player = useRef<HTMLVideoElement>(null),
     controller = useRef<AbortController | null>(null);
   const ready = !!lesson && (lesson.playable || lesson.kind === "text");
@@ -62,6 +66,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
   const current = lesson?.playable && !file && !url.trim() && (mode === "link" || mode === "file");
   const source = mode === "file" ? file : null;
   const isDocument = source ? !source.type.startsWith("video/") : current && lesson?.kind === "document";
+  const several = canAttach && mode === "file" && !isDocument && !!(source || (current && !lesson?.external)); // к видеофайлу можно добавить ещё
   const external = mode === "link" ? url.trim() : "";
   const canSave =
     title.trim() && (mode === "text" ? description.trim() : mode === "plan" || current || source || external);
@@ -117,8 +122,11 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
       window.removeEventListener("drop", stay);
     };
   }, []);
-  const choose = (f?: File) => {
+  const choose = (picked?: FileList | null) => {
+    // Несколько видео сразу: первое по имени становится главным, остальные встают за ним
+    const [f, ...rest] = Array.from(picked || []).sort((a, b) => a.name.localeCompare(b.name, "ru", { numeric: true }));
     if (!f) return;
+    if (rest.length && (!canAttach || ![f, ...rest].every(isVideoFile))) return setError("Сразу несколько файлов можно выбрать, только если все они видео. PDF добавьте ниже, в материалы.");
     if (strict && !f.type.startsWith("video/") && uploadType(f) !== "application/pdf") return setError("В этом курсе можно загрузить только видео или PDF.");
     if (!fitsUpload(f)) {
       setError(messages.size);
@@ -130,6 +138,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
     setMedia({});
     setFile(f);
     setMinutes("");
+    void clips.add(rest);
     if (!title.trim()) setTitle(f.name.replace(/\.\w+$/, "").slice(0, 120));
   };
   const submit = async (operation: "save" | "hide" | "move") => {
@@ -137,6 +146,8 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
     if (operation === "hide" && !(await ask(`Удалить ${lesson?.parent ? "файл" : "урок"} «${lesson?.title}»?`, `${parts.length ? `Вместе с ним исчезнут файлы внутри: ${parts.length}. ` : ""}Вернуть можно в разделе «Удалённые».`))) return;
     if (operation === "move" && !(await ask("Перенести урок в выбранный курс?", "Файлы, задание и отметки участников переедут вместе с ним. Сначала сохраните изменения урока.", "Перенести")))
       return;
+    // Без длины первого видео нельзя понять, где на общей дорожке начинается второе
+    if (operation === "save" && several && clips.list.length && !Number(minutes)) return setError("Укажите длительность видео 1 в минутах: браузер не смог определить её сам.");
     const abort = new AbortController();
     controller.current = abort;
     setBusy("Сохранение");
@@ -168,40 +179,59 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           mode === "text"
             ? null
             : minutes
-              ? Number(minutes) === Math.ceil((lesson?.duration || 0) / 60) && !source
-                ? lesson?.duration
+              ? Number(minutes) === Math.ceil(firstLength / 60) && !source
+                ? firstLength
                 : Number(minutes) * 60
               : null,
+      };
+      const total = 1 + clips.files.length, uploaded = new Map<File, string>();
+      const send = async (f: File, n: number) => {
+        const path = await clips.upload(f, abort.signal, (label, pct) => {
+          setBusy(total > 1 ? `Видео ${n} из ${total}. ${label}` : label);
+          setPercent(pct);
+        });
+        abort.signal.throwIfAborted();
+        uploaded.set(f, path);
+        return path;
+      };
+      // Остальные видео: сохранённые называем по номеру, новые загружаем. Длина урока это сумма всех
+      const withClips = async (length: number | null | undefined) => {
+        if (!several) return { duration: length, ...(lesson?.clips?.length ? { clips: [] } : {}) };
+        for (const [i, f] of clips.files.entries()) await send(f, i + 2);
+        setBusy("Сохранение");
+        return {
+          duration: length || clips.seconds ? (length || 0) + clips.seconds : length,
+          ...(clips.dirty ? { clips: clips.list.map((c) => (c.local ? { path: uploaded.get(c.local), name: c.name, size: c.size, duration: c.duration, type: c.local.type } : { keep: c.keep })) } : {}),
+        };
       };
       if (operation === "hide") await hideLesson(lesson!);
       else if (operation === "move") await adminRetry("lesson.move", { moves: [{ id: lesson?.lessonId, post: Number(transfer) }] });
       else if (!savedId && source) {
-        const path = await uploadLesson(source, abort.signal, (label, pct) => {
-          setBusy(label);
-          setPercent(pct);
-        });
-        abort.signal.throwIfAborted();
-        setBusy("Сохранение");
         const length = player.current?.duration;
+        const path = await send(source, 1);
+        const more = await withClips(length && Number.isFinite(length) ? Math.round(length) : target.duration);
+        setBusy("Сохранение");
         await save("lesson.save", {
           ...target,
           path,
           size: source.size,
           type: uploadType(source),
           name: source.name,
-          duration: length && Number.isFinite(length) ? Math.round(length) : target.duration,
+          ...more,
         });
-        forgetFiles([path]);
+        forgetFiles([...uploaded.values()]);
       } else if (!savedId && external) {
         const url = /^[\w-]{8,40}$/.test(external) ? "https://kinescope.io/" + external : external;
-        await save("lesson.save", { ...target, url });
+        await save("lesson.save", { ...target, url, ...(await withClips(target.duration)) });
       } else if (!savedId) {
         const { post, position, ...details } = target;
         const data = lesson?.lessonId ? details : { ...details, post, position };
         await save(lesson?.lessonId ? "lesson.update" : "lesson.plan", {
           ...data,
+          ...(await withClips(target.duration)),
           ...(mode === "text" ? { kind: "text" } : {}),
         });
+        forgetFiles([...uploaded.values()]);
       }
       if (task) {
         if (!id) throw Error("lesson");
@@ -221,7 +251,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
     } catch (e) {
       setError(
         abort.signal.aborted
-          ? "Загрузка на паузе. Нажмите «Продолжить» или выберите этот же файл позже."
+          ? "Загрузка на паузе. Нажмите «Продолжить» или выберите те же файлы позже."
           : messages[(e as Error).message] || "Не удалось сохранить. Проверьте соединение и повторите.",
       );
     } finally {
@@ -280,11 +310,11 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => {
                 e.preventDefault();
-                if (!busy) choose(e.dataTransfer.files[0]);
+                if (!busy) choose(e.dataTransfer.files);
               }}
             >
               <Ico n="add" />
-              <b>{file ? file.name : current ? "Выбрать замену" : "Выбрать или перетащить файл"}</b>
+              <b>{file ? (clips.list.length ? "Видео 1. " : "") + file.name : current ? (clips.list.length ? "Заменить видео 1" : "Выбрать замену") : "Выбрать или перетащить файл"}</b>
               <small>
                 {file
                   ? (file.size / 1048576).toFixed(1) + " МБ"
@@ -292,15 +322,17 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
               </small>
               <input
                 type="file"
+                multiple={canAttach}
                 accept={strict ? "video/*,.mkv,.pdf" : undefined}
                 aria-label="Выбрать файл"
                 onChange={(e) => {
-                  choose(e.target.files?.[0]);
+                  choose(e.target.files);
                   e.target.value = "";
                 }}
               />
             </label>
           )}
+          {several && clips.editor}
           {mode === "link" && (
             <label className={m("f")}>
               Ссылка на запись или ID Kinescope
@@ -326,7 +358,7 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           {current && <small>Материал уже добавлен. При сохранении без замены он останется на месте.</small>}
           {mode !== "text" && !isDocument && (
             <label className={m("f")}>
-              Длительность, мин
+              {several && clips.list.length ? "Длительность видео 1, мин" : "Длительность, мин"}
               <input
                 type="number"
                 min={0}
@@ -453,16 +485,16 @@ export function LessonEditor({ item, lesson, name = "", onDone }: Props) {
           >
             Назад
           </button>
-          <button className={m("main")} disabled={!!busy || !canSave} onClick={() => submit("save")}>
+          <button className={m("main")} disabled={!!busy || !canSave || clips.reading} onClick={() => submit("save")}>
             {busy
               ? busy === "Сохранение"
                 ? "Сохраняем…"
                 : busy + " " + percent + "%"
               : savedId
                 ? materials ? "Повторить сохранение материалов" : "Повторить сохранение задания"
-                : error && (source || homework.dirty)
+                : error && (source || homework.dirty || clips.files.length)
                   ? "Продолжить"
-                  : source
+                  : source || clips.files.length
                     ? "Загрузить и сохранить"
                     : mode === "plan"
                       ? "Запланировать"

@@ -7,6 +7,7 @@ import { canSplit, countParts, partName, partsRoot, SINGLE_BYTES, splitSize } fr
 import { storedParts } from "@/lib/part-storage";
 import { bigKey, finishBig, isS3, newKey, openBig, partUrl, putUrl, s3Ready, s3Remove, s3Size } from "@/lib/media-s3";
 import { copyPart, leftToMove, relink } from "@/lib/media-move";
+import { MAX_CLIPS, type StoredClip } from "@/lib/clips";
 import { embedOf } from "@/lib/video";
 
 export const dynamic = "force-dynamic";
@@ -21,6 +22,21 @@ function details(b: Record<string, unknown>) {
   if (typeof b.release === "string") patch.release_on = /^20\d\d-\d\d-\d\d$/.test(b.release) ? b.release : null;
   if (b.duration !== undefined) patch.duration = Number(b.duration) > 0 ? Math.min(86400, Math.round(Number(b.duration))) : null;
   return patch;
+}
+
+// Второе и следующие видео урока: keep это номер уже сохранённого, остальные только что загружены. null: файл не дошёл
+async function clipsOf(list: unknown[], id: number): Promise<StoredClip[] | null> {
+  if (list.length > MAX_CLIPS) return null;
+  const { data, error } = id ? await getServiceClient().from("lessons").select("clips").eq("id", id).maybeSingle() : { data: null, error: null };
+  if (error) throw error;
+  const old = (data?.clips || []) as StoredClip[];
+  const clips = await Promise.all((list as Record<string, unknown>[]).map(async (c): Promise<StoredClip | null> => {
+    if (Number.isInteger(c?.keep)) return old[c.keep as number] ?? null;
+    const path = text(c?.path, 150), size = Number(c?.size), duration = Math.round(Number(c?.duration)), name = text(c?.name, 200);
+    if (!isS3(path) || !name || !(duration > 0 && duration < 86400) || !text(c?.type, 80).startsWith("video/")) return null;
+    return size > 0 && (await s3Size(path)) === size ? { path, name, size, duration } : null;
+  }));
+  return clips.every((c) => c !== null) ? clips : null;
 }
 
 // Что скрыто и каким видео из Telegram не хватает файла
@@ -138,6 +154,10 @@ export async function POST(req: Request) {
         catch (e) { console.error("lesson.save", e); return fail("storage", 503); }
       } else if (!size && !embed && !/^[\w-]+\.\w+$/.test(path)) return fail("fields", 400);
       const type = text(b.type, 80), own = details(b);
+      if (Array.isArray(b.clips)) {
+        try { if (!(own.clips = await clipsOf(b.clips, Number(b.id)))) return fail("incomplete", 409); }
+        catch (e) { console.error("lesson.clips", e); return fail("storage", 503); }
+      }
       const source = {
         file_size: embed ? null : Number(b.size) || null,
         kind: embed || type.startsWith("video/") ? "video" : "document",
@@ -202,6 +222,10 @@ export async function POST(req: Request) {
     }
     case "lesson.update": {
       const patch = details(b);
+      if (Array.isArray(b.clips)) {
+        try { if (!(patch.clips = await clipsOf(b.clips, Number(b.id)))) return fail("incomplete", 409); }
+        catch (e) { console.error("lesson.clips", e); return fail("storage", 503); }
+      }
       if (b.kind === "text") {
         if (!patch.description) return fail("lesson", 400);
         patch.kind = "text";

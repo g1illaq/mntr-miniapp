@@ -91,7 +91,7 @@ export function useTaskEditor(id?: number | null, parts: Lesson[] = [], { materi
     if (other) return warn("Сюда можно добавить только PDF и видео. Файл «" + other.name + "» не подходит.");
     const invalid = files.find((f) => !validFile(f));
     if (invalid)
-      return warn("Проверьте размер и формат файла «" + invalid.name + "». PDF до 512 МБ, остальные файлы до 50 МБ.");
+      return warn("Проверьте размер и формат файла «" + invalid.name + "». PDF до 512 МБ, остальные файлы до 50 МБ. Большое видео добавьте выше, кнопкой «Добавить ещё видео».");
     const extra = files.map((local): Entry => ({ id: "n" + count.current++, name: local.name, size: local.size, local, image: fileKind(local.name) === "image" }));
     warn("");
     // Картинки держим вместе: новые листы идут сразу за последним, чтение и файлы остаются ниже

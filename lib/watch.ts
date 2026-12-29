@@ -13,6 +13,8 @@ export function joinRanges(...lists: (Range[] | null | undefined)[]): Range[] {
   return out;
 }
 export const covered = (r: Range[] | null | undefined) => (r || []).reduce((s, [a, b]) => s + b - a, 0);
+// Часть отрезков между двумя секундами: по ней видно, сколько посмотрели одного видео из нескольких
+export const clipRanges = (r: Range[] | null | undefined, from: number, to: number) => (r || []).map(([a, b]): Range => [Math.max(a, from), Math.min(b, to)]).filter(([a, b]) => b > a);
 // Первое место, которое ещё не смотрели
 export const firstGap = (r: Range[]) => (r.length && r[0][0] <= GAP ? r[0][1] : 0);
 

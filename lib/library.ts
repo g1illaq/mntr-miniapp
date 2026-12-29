@@ -2,6 +2,7 @@ import { getServiceClient } from "@/lib/supabase";
 import type { ItemKind, Lesson, LibraryItem } from "@/lib/types";
 import { stripEmoji } from "@/lib/text";
 import { topicOf } from "@/lib/community";
+import type { StoredClip } from "@/lib/clips";
 import { groupParts, inPlace, isReference, markParts, splitsHomework, welcomeMoved } from "@/lib/lesson-parts";
 export { stripEmoji };
 
@@ -48,6 +49,7 @@ export interface LessonRow {
   thumb_url: string | null;
   mime_type?: string | null;
   position: number | null;
+  clips?: StoredClip[] | null;
   hidden: boolean | null;
   release_on?: string | null;
   published_at?: string | null;
@@ -209,6 +211,7 @@ function layOut(post: PostRow, rows: LessonRow[]): Laid {
     kind: !row ? "stub" : row.kind === "document" || row.kind === "text" ? row.kind : "video",
     lessonId: row?.id ?? null,
     playable: !!row && isPlayable(row),
+    ...(row?.clips?.length ? { clips: row.clips.map(({ name, size, duration }) => ({ name, size, duration })) } : {}),
     external: !!row?.video_url,
     tgLink: lessonLink(post.message_id, row),
     releaseOn: row?.release_on ?? null,

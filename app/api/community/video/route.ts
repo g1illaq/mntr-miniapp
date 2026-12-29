@@ -18,12 +18,14 @@ export async function GET(req: Request) {
   if (error) return dbFail("video", error);
   if (!data || data.hidden || !isPlayable(data)) return fail("empty", 404);
 
+  // Остальные видео урока всегда лежат в Timeweb
+  const more = data.clips?.length ? { clips: await Promise.all(data.clips.map((c) => viewUrl(c.path, LINK_TTL))) } : {};
   if (data.video_url) return NextResponse.json({ embed: data.video_url });
   if (data.storage_path) {
-    if (isS3(data.storage_path)) return NextResponse.json({ src: await viewUrl(data.storage_path, LINK_TTL) });
-    if (splitSize(data.storage_path)) return NextResponse.json({ src: mediaLink(data.id) });
+    if (isS3(data.storage_path)) return NextResponse.json({ src: await viewUrl(data.storage_path, LINK_TTL), ...more });
+    if (splitSize(data.storage_path)) return NextResponse.json({ src: mediaLink(data.id), ...more });
     const link = await db.storage.from("lessons").createSignedUrl(data.storage_path, LINK_TTL);
-    return link.error ? dbFail("video", link.error) : NextResponse.json({ src: link.data.signedUrl });
+    return link.error ? dbFail("video", link.error) : NextResponse.json({ src: link.data.signedUrl, ...more });
   }
-  return NextResponse.json({ src: mediaLink(data.id) });
+  return NextResponse.json({ src: mediaLink(data.id), ...more });
 }

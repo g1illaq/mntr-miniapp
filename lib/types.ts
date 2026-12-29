@@ -1,5 +1,7 @@
 export type ItemKind = "course" | "collection" | "video" | "article" | "promo";
 
+import type { Clip } from "@/lib/clips";
+
 export interface Lesson {
   key: string;            // "<postMessageId>:<position>" — стабилен и для заглушек, и для реальных уроков
   postMessageId: number;  // курс, в котором урок показан
@@ -20,6 +22,7 @@ export interface Lesson {
   media?: "image" | "audio" | null; // что внутри файла, если это не документ
   label?: string;          // подпись вместо «Урок N» по месту в списке
   parent?: string;         // ключ урока, внутри которого лежит этот файл
+  clips?: Clip[];          // второе и следующие видео урока, duration урока это сумма всех
   parts?: Lesson[];        // файлы внутри урока: домашнее задание, чтение, иллюстрации
 }
 

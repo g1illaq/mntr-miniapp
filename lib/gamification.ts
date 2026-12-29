@@ -1,7 +1,8 @@
 import type { Lesson, LessonState, LibraryItem, ProgressState } from "@/lib/types";
 import { NEWS_DAYS, NEWS_FROM } from "@/lib/community";
 import { isReference, justMark, noPoints, toPass } from "@/lib/lesson-parts";
-import { covered, WATCH_ENOUGH, type Range } from "@/lib/watch";
+import { clipTrack } from "@/lib/clips";
+import { clipRanges, covered, WATCH_ENOUGH, type Range } from "@/lib/watch";
 
 export const WEEK_GOAL = 3;
 
@@ -29,6 +30,7 @@ export function canPass(l: Lesson, s: { watched?: Range[] | null; note?: string 
   if (noPoints(l.postMessageId)) return l.playable || l.kind === "text"; // баллов нет, верим на слово
   if (l.kind === "text" || (l.kind === "document" && l.playable)) return (s.note || "").trim().length >= NOTE_MIN;
   if (!l.playable) return false;
+  if (l.clips) return clipTrack(l.duration, l.clips).every(([a, b]) => covered(clipRanges(s.watched, a, b)) >= (b - a) * 0.9); // каждое видео урока
   return l.external || !l.duration || covered(s.watched) >= l.duration * 0.9; // длина файла и запись в базе могут чуть расходиться
 }
 // Раньше хранили только место остановки, и до него видео смотрели подряд

@@ -342,3 +342,12 @@ textarea.note::placeholder { color: #c3d2f5; }
 .file-page { width: 100%; margin-bottom: 8px; background: #fff; overflow: hidden; }
 .file-page canvas { display: block; width: 100%; height: 100%; }
 .file-note { padding: 40px 24px; text-align: center; display: grid; gap: 16px; justify-items: center; }
+
+/* Урок из нескольких видео: переключатель под плеером */
+.clips { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; }
+.clips button { min-height: 56px; padding: 8px 16px; border-radius: 20px; text-align: left; background: #fff; border: 1px solid var(--line); color: var(--deep); }
+.clips b, .clips small { display: block; }
+.clips b { font-size: 15px; font-weight: 600; }
+.clips small { margin-top: 2px; font-size: 13px; color: #55617f; }
+.clips button[aria-pressed="true"] { background: var(--tone); border-color: var(--tone); color: #fff; }
+.clips button[aria-pressed="true"] small { color: rgba(255,255,255,.86); }

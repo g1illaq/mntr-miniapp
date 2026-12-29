@@ -756,6 +756,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                                   {teaser(l) && <small className="mn-about">{teaser(l)}</small>}
                                   <small>
                                     {[
+                                      l.clips?.length ? `${l.clips.length + 1} видео` : "",
                                       l.duration ? Math.ceil(l.duration / 60) + " мин" : "",
                                       data?.completions && !l.parent ? "Прошли " + (data.completions[l.key] || 0) : "",
                                       ...inside(i, l, tasks),
