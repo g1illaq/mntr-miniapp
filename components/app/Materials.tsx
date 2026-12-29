@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { LibraryItem } from "@/lib/types";
 import { TOPICS, type Topic } from "@/lib/community";
 import { courseProgress, formatDate, plural } from "@/lib/gamification";
@@ -13,51 +14,84 @@ import { lessonCount } from "@/lib/lesson-parts";
 
 const TONES = ["mind", "navigation", "thrive", "realization"];
 
-export function Materials() {
-  const { items, news, push, openLesson, admin } = useApp();
-  const rest = items.filter((i) => !i.topic && i.kind !== "promo");
+const norm = (t: string) => t.toLowerCase().replace(/ё/g, "е");
+const FOUND_MAX = 30;
 
+// Поиск сразу по курсам и урокам: слова могут стоять в любом порядке
+function Found({ query }: { query: string }) {
+  const { items, push, openLesson } = useApp();
+  const words = norm(query).split(/\s+/).filter(Boolean), has = (t: string) => { const x = norm(t); return words.every((w) => x.includes(w)); };
+  const courses = items.filter((i) => i.kind !== "promo" && has(`${i.title} ${i.subtitle || ""}`));
+  const lessons = items.filter((i) => i.kind !== "promo").flatMap((item) => item.lessons.filter((l) => !l.parent && has(l.title)).map((lesson) => ({ item, lesson })));
+  if (!courses.length && !lessons.length) return <section className={m("panel")}><h2>Ничего не нашлось</h2><p style={{ fontSize: 15, color: "var(--soft)", marginTop: 6 }}>Попробуйте одно короткое слово: «цели», «продажи», «сон».</p></section>;
   return (
-    <main className={m("view")}>
-      <h1 className={m("big")} style={{ fontSize: 36 }}>Материалы</h1>
-      {news.length > 0 && (
-        <section className={m("panel news")}>
-          <h2>Новое</h2>
-          {news.slice(0, 5).map((n) => (
-            <button key={n.key} className={m("item")} onClick={() => (n.lesson ? openLesson(n.item, n.lesson) : push({ type: "item", id: n.item.id }))}>
-              <span><b>{n.title}</b><small>{n.note}, {formatDate(n.at)}</small></span><Ico n="next" size={20} />
-            </button>
-          ))}
-        </section>
-      )}
-      <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
-        <button className={m("item")} onClick={() => push({ type: "tips" })}><span><b>Польза из чата</b><small>Находки участников. Добавьте свою</small></span><Ico n="next" size={20} /></button>
-      </section>
-      <h2 className={m("sub")}>Темы</h2>
-      <div className={m("two")}>
-        {TOPICS.map((t, i) => {
-          const list = items.filter((x) => x.topic === t.key), inside = list.reduce((s, x) => s + lessonCount(x), 0), n = list.length;
-          const blocks = t.key === "library" ? plural(n, "раздел", "раздела", "разделов") : plural(n, "курс", "курса", "курсов");
-          return (
-            <button key={t.key} className={m(`dir ${TONES[(i + (i >> 1)) % 4]}`)} onClick={() => push({ type: "topic", key: t.key })}>
-              <span><b>{t.title}</b><small>{n ? `${n} ${blocks}` : "Скоро"}{inside > 0 && <><br />{inside} {plural(inside, "материал", "материала", "материалов")}</>}</small></span>
-              <span style={{ zoom: 0.84 }}>{topicArt(t.key)}</span>
-            </button>
-          );
-        })}
-        {/* Нечётное число тем: последнее место занимает такая же плитка, а не пустота */}
-        {TOPICS.length % 2 > 0 && (
-          <div className={m("dir soon")}><span><b>Новые курсы</b><small>Скоро добавим</small></span><Ico n="add" size={40} /></div>
-        )}
-      </div>
-      <Bonuses />
-      {rest.length > 0 && (
+    <>
+      {courses.length > 0 && <><h2 className={m("sub")}>Курсы</h2><section className={m("panel today")}><Rows list={courses} /></section></>}
+      {lessons.length > 0 && (
         <>
-          <h2 className={m("sub")}>Ещё для участников</h2>
-          <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}><Rows list={rest} /></section>
+          <h2 className={m("sub")}>Уроки</h2>
+          <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
+            {lessons.slice(0, FOUND_MAX).map(({ item, lesson }) => (
+              <button key={lesson.key} className={m("item")} onClick={() => (lesson.playable || lesson.kind === "text" ? openLesson(item, lesson) : push({ type: "item", id: item.id }))}>
+                <span><b>{lesson.title}</b><small>{item.title}</small></span><Ico n="next" size={20} />
+              </button>
+            ))}
+          </section>
+          {lessons.length > FOUND_MAX && <p className={m("sub")} style={{ fontSize: 14 }}>Показаны первые {FOUND_MAX}. Уточните запрос.</p>}
         </>
       )}
-      {admin && <button className={m("main")} onClick={() => push({ type: "admin" })}>Открыть админку</button>}
+    </>
+  );
+}
+
+export function Materials() {
+  const { items, news, push, openLesson, admin } = useApp();
+  const [query, setQuery] = useState(""), [allNews, setAllNews] = useState(false);
+  const rest = items.filter((i) => !i.topic && i.kind !== "promo"), fresh = news.slice(0, allNews ? 5 : 1), more = Math.min(news.length, 5) - 1;
+
+  return (
+    <main className={m("view home")}>
+      <h1 className={m("big")} style={{ fontSize: 36 }}>Материалы</h1>
+      <label className={m("search")}>
+        <Ico n="find" size={20} />
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Найти курс или урок" aria-label="Найти курс или урок" autoComplete="off" />
+      </label>
+      {query.trim() ? <Found query={query} /> : (
+        <>
+          {fresh.length > 0 && (
+            <section className={m("panel news")}>
+              {fresh.map((n) => (
+                <button key={n.key} className={m("item")} onClick={() => (n.lesson ? openLesson(n.item, n.lesson) : push({ type: "item", id: n.item.id }))}>
+                  <span><small>{n.note}, {formatDate(n.at)}</small><b>{n.title}</b></span><Ico n="next" size={20} />
+                </button>
+              ))}
+              {more > 0 && <button className={m("link")} onClick={() => setAllNews(!allNews)} aria-expanded={allNews}>{allNews ? "Свернуть" : `Ещё ${more} ${plural(more, "новинка", "новинки", "новинок")}`}</button>}
+            </section>
+          )}
+          <div className={m("two")}>
+            {TOPICS.map((t, i) => {
+              const list = items.filter((x) => x.topic === t.key), inside = list.reduce((s, x) => s + lessonCount(x), 0), n = list.length;
+              const blocks = t.key === "library" ? plural(n, "раздел", "раздела", "разделов") : plural(n, "курс", "курса", "курсов");
+              return (
+                <button key={t.key} className={m(`dir ${TONES[(i + (i >> 1)) % 4]}`)} onClick={() => push({ type: "topic", key: t.key })}>
+                  <span><b>{t.title}</b><small>{n ? `${n} ${blocks}` : "Скоро"}{inside > 0 && <><br />{inside} {plural(inside, "материал", "материала", "материалов")}</>}</small></span>
+                  <span style={{ zoom: 0.84 }}>{topicArt(t.key)}</span>
+                </button>
+              );
+            })}
+            {/* Нечётное число тем: последнее место занимает такая же плитка, а не пустота */}
+            {TOPICS.length % 2 > 0 && (
+              <div className={m("dir soon")}><span><b>Новые курсы</b><small>Скоро добавим</small></span><Ico n="add" size={40} /></div>
+            )}
+          </div>
+          <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
+            <button className={m("item")} onClick={() => push({ type: "tips" })}><span><b>Польза из чата</b><small>Находки участников</small></span><Ico n="next" size={20} /></button>
+            <Rows list={rest} />
+          </section>
+          <Bonuses />
+          {admin && <button className={m("main")} onClick={() => push({ type: "admin" })}>Открыть админку</button>}
+        </>
+      )}
     </main>
   );
 }

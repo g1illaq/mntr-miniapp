@@ -54,6 +54,7 @@ const inside = (i: LibraryItem, l: Lesson, tasks: Record<number, TaskSize> | nul
     extra ? "К уроку: " + files(extra) : "",
   ];
 };
+const FORMATS = ["Все", "Видео", "Файлы", "Тексты", "Из чата"];
 const missing = (i: LibraryItem) => i.lessons.filter(pendingLesson).length;
 const date = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
 const status = (l: Lesson) =>
@@ -404,6 +405,10 @@ export function Workspace({ member, account }: { member?: number; account: React
   const list = byTopic.filter(
     (i) => (!only || missing(i)) && (matches(i.title) || i.lessons.some((l) => matches(l.title))),
   );
+  // Уроки блока в выбранном формате с учётом поиска и «Ждут загрузки»: по ним же считаем числа на кнопках
+  const ofFormat = (i: LibraryItem, format: string) => i.lessons.filter((l) =>
+    (l.kind === "document" ? "Файлы" : l.kind === "text" ? "Тексты" : "Видео") === format && (!only || pendingLesson(l)) && (matches(l.title) || matches(i.title)));
+  const resetFilters = () => { focusBlock(0); search(""); filterTopic(""); filter(false); setLibraryFilter("Все"); };
   const blocks = page === "courses" && focus ? list.filter((i) => i.id === focus) : list;
   const lessons = blocks.flatMap((i) => i.lessons);
   const counters = lessons.filter(pendingLesson).length;
@@ -547,104 +552,34 @@ export function Workspace({ member, account }: { member?: number; account: React
                 </button>
               </div>
               <section className="m-panel mn-filters">
-                <div className="mn-options">
-                  <small>Тема</small>
-                  <div>
-                    {[
-                      { key: "", title: "Все темы" },
-                      ...TOPICS,
-                      ...(items.some((i) => !i.topic) ? [{ key: "other", title: "Без темы" }] : []),
-                    ].map((t) => (
-                      <button
-                        key={t.key}
-                        aria-pressed={topic === t.key}
-                        onClick={() => {
-                          filterTopic(t.key);
-                          focusBlock(0);
-                        }}
-                      >
-                        {t.title}{" "}
-                        <span>{t.key ? items.filter((i) => (i.topic || "other") === t.key).length : items.length}</span>
-                      </button>
+                <div className="mn-pick">
+                  <label className="mn-look">
+                    <Ico n="find" size={17} />
+                    <input aria-label="Поиск" type="search" placeholder="Найти блок или урок" value={find} onChange={(e) => { search(e.target.value); focusBlock(0); }} />
+                  </label>
+                  <select aria-label="Тема" data-on={!!topic || undefined} value={topic} onChange={(e) => { filterTopic(e.target.value); focusBlock(0); }}>
+                    <option value="">Все темы ({items.length})</option>
+                    {[...TOPICS, ...(items.some((i) => !i.topic) ? [{ key: "other", title: "Без темы" }] : [])].map((t) => (
+                      <option key={t.key} value={t.key}>{t.title} ({items.filter((i) => (i.topic || "other") === t.key).length})</option>
                     ))}
-                  </div>
+                  </select>
+                  {page === "courses" && (
+                    <select aria-label="Блок" data-on={!!focus || undefined} value={focus} onChange={(e) => { focusBlock(Number(e.target.value)); search(""); filter(false); }}>
+                      <option value={0}>Все блоки ({byTopic.length})</option>
+                      {[...TOPICS, { key: "other", title: "Без темы" }].map((t) => {
+                        const own = byTopic.filter((i) => (i.topic || "other") === t.key);
+                        return own.length > 0 && <optgroup key={t.key} label={t.title}>{own.map((i) => <option key={i.id} value={i.id}>{i.title} ({i.lessons.filter((l) => !l.parent).length})</option>)}</optgroup>;
+                      })}
+                    </select>
+                  )}
                 </div>
-                {page === "courses" && (
-                  <div className="mn-options">
-                    <small>Блок</small>
-                    <div>
-                      <button aria-pressed={!focus} onClick={() => focusBlock(0)}>
-                        Все блоки
-                      </button>
-                      {byTopic.length <= 9 ? (
-                        byTopic.map((i) => (
-                          <button
-                            aria-pressed={focus === i.id}
-                            key={i.id}
-                            onClick={() => {
-                              focusBlock(i.id);
-                              search("");
-                              filter(false);
-                            }}
-                          >
-                            {i.title} <span>{i.lessons.filter((l) => !l.parent).length}</span>
-                          </button>
-                        ))
-                      ) : (
-                        <select
-                          aria-label="Выбрать блок"
-                          value={focus}
-                          onChange={(e) => {
-                            focusBlock(Number(e.target.value));
-                            search("");
-                            filter(false);
-                          }}
-                        >
-                          <option value={0}>Выбрать блок</option>
-                          {byTopic.map((i) => (
-                            <option key={i.id} value={i.id}>
-                              {i.title}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </div>
-                  </div>
-                )}
-                {page === "library" && (
-                  <div className="mn-options">
-                    <small>Формат</small>
-                    <div>
-                      {["Все", "Видео", "Файлы", "Тексты", "Из чата"].map((f) => (
-                        <button key={f} onClick={() => setLibraryFilter(f)} aria-pressed={libraryFilter === f}>
-                          {f}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-                <div className="mn-search">
-                  <Ico n="find" size={17} />
-                  <input
-                    aria-label="Поиск"
-                    type="search"
-                    placeholder="Найти блок или урок"
-                    value={find}
-                    onChange={(e) => {
-                      search(e.target.value);
-                      focusBlock(0);
-                    }}
-                  />
-                  <button
-                    className="mn-action"
-                    aria-pressed={only}
-                    onClick={() => {
-                      filter(!only);
-                      focusBlock(0);
-                    }}
-                  >
-                    Ждут загрузки
-                  </button>
+                <div className="mn-chips">
+                  {page === "library" && FORMATS.map((f) => {
+                    const n = f === "Все" ? 0 : f === "Из чата" ? list.filter((i) => i.fromChat).length : list.reduce((s, i) => s + ofFormat(i, f).length + (!i.lessons.length && f === "Тексты" ? 1 : 0), 0);
+                    return <button key={f} aria-pressed={libraryFilter === f} disabled={f !== "Все" && !n && libraryFilter !== f} onClick={() => setLibraryFilter(f)}>{f === "Все" ? "Все форматы" : f}{f !== "Все" && <span>{n}</span>}</button>;
+                  })}
+                  <button className="mn-wait" aria-pressed={only} onClick={() => { filter(!only); focusBlock(0); }}>Ждут загрузки<span>{byTopic.reduce((s, i) => s + missing(i), 0)}</span></button>
+                  {(topic || focus || find || only || (page === "library" && libraryFilter !== "Все")) && <button className="mn-reset" onClick={resetFilters}>Сбросить</button>}
                 </div>
               </section>
               {notice && <p role="status" className="mn-notice">{notice}</p>}
@@ -665,12 +600,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                   Ничего не найдено.{" "}
                   <button
                     className="mn-link"
-                    onClick={() => {
-                      focusBlock(0);
-                      search("");
-                      filterTopic("");
-                      filter(false);
-                    }}
+                    onClick={resetFilters}
                   >
                     Сбросить фильтры
                   </button>
@@ -684,12 +614,8 @@ export function Workspace({ member, account }: { member?: number; account: React
               ) : (
                 <section className="m-panel">
                   {blocks.map((i) => {
-                    const test = (kind: string) =>
-                      (kind === "document" ? "Файлы" : kind === "text" ? "Тексты" : "Видео") === libraryFilter;
-                    const rows = i.lessons.filter(
-                      (l) => test(l.kind) && (!only || pendingLesson(l)) && (matches(l.title) || matches(i.title)),
-                    );
-                    if (!i.lessons.length && test("text"))
+                    const rows = ofFormat(i, libraryFilter);
+                    if (!i.lessons.length && libraryFilter === "Тексты")
                       return (
                         <button key={i.id} className="mn-row" onClick={() => open(i, "settings")}>
                           <span className="mn-grow">

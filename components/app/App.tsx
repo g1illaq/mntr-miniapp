@@ -22,7 +22,7 @@ import { SprintView } from "./Sprint";
 import { AboutView, ChatsView } from "./About";
 import { GoalView } from "./Goal";
 import { People, PersonView } from "./People";
-import { Me, MineView, RemoveView } from "./Me";
+import { Me, RemoveView } from "./Me";
 import { Survey, Welcome } from "./Survey";
 import { Library } from "./Library";
 import { PathScreen } from "./Path";
@@ -312,7 +312,6 @@ export default function App() {
               if (r.type === "bonus") return <Layer key={i} hidden={hidden}><BonusView id={r.key} /></Layer>;
               if (r.type === "tips") return <Layer key={i} hidden={hidden}><TipsView /></Layer>;
               if (r.type === "goal") return <Layer key={i} hidden={hidden}><GoalView start={r.step} /></Layer>;
-              if (r.type === "mine") return <Layer key={i} hidden={hidden}><MineView /></Layer>;
               if (r.type === "remove") return <Layer key={i} hidden={hidden}><RemoveView /></Layer>;
               return null;
             })}
