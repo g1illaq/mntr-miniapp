@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { allRows } from "@/lib/all-rows";
-import { PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINTS } from "@/lib/community";
+import { PLAN_UNTIL_HOUR, REPORT_UNTIL_HOUR, SPRINT_XP, SPRINTS } from "@/lib/community";
 import { dbFail, fail } from "@/lib/community-server";
 import { firstDay, sprintClock, type DayRow, type GoalRow } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
@@ -9,7 +9,7 @@ import { getServiceClient } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 const APP_URL = "https://mntr-miniapp.vercel.app/next?sprint=1";
-const MORNING = PLAN_FROM_HOUR, EVENING = REPORT_FROM_HOUR; // когда открывается окно
+const MORNING = 9, EVENING = 21; // когда приходит расписание базы: окна открыты раньше, но в шесть утра не будим
 const BATCH = 20; // Telegram принимает до 30 сообщений в секунду
 
 // Ключ база создает сама (v7_reminders.sql) и прикладывает к вызову по расписанию. Снаружи таблица закрыта
@@ -55,9 +55,9 @@ export async function POST(req: Request) {
         const row = today.get(g.user_id);
         let text = "";
         if (firstDay(s, g) > day) continue; // записался сегодня после утреннего окна
-        if (hour === MORNING && !row?.in_time) text = `Доброе утро! План на день открыт до ${PLAN_UNTIL_HOUR}:00. Запишите пункты, это плюс 5 баллов.`;
+        if (hour === MORNING && !row?.in_time) text = `Доброе утро! План на день открыт до ${PLAN_UNTIL_HOUR}:00. Запишите пункты, это плюс ${SPRINT_XP.plan} баллов.`;
         if (hour === EVENING && row?.report == null) text = `Как прошёл день? Отчёт открыт до ${REPORT_UNTIL_HOUR}:00. Отметьте, что получилось.`;
-        if (hour === EVENING && day === s.end && !g.outcome) text = `${text ? `${text}\n\n` : ""}Сегодня последний день спринта. Отметьте, получилось ли достичь цели.`;
+        if (hour === EVENING && day === s.end && !g.outcome) text = `${text ? `${text}\n\n` : ""}Сегодня последний день спринта. Отметьте итог: плюс ${SPRINT_XP.finish} баллов при любом исходе.`;
         if (text) queue.push({ chat: g.user_id, text });
       }
     }

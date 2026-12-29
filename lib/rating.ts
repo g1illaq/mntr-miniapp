@@ -1,24 +1,44 @@
 import { noPoints, toPass } from "@/lib/lesson-parts";
 import { isArticle, noteCounts, XP } from "@/lib/gamification";
+import { ANSWER, CAPS, CONTENT_MONTHS, DEED_XP, doneIn, FIRST_MONTH, GOAL_PRACTICE, PEOPLE_XP, STUDY_DAY, type GoalPlan, type Part } from "@/lib/community";
 import { PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINT_XP, SPRINTS, STREAK_DAYS, type Mark, type Outcome, type PlanItem, type Sprint, type SprintDay } from "@/lib/community";
 import type { LibraryItem } from "@/lib/types";
 
 // Подсчет баллов на сервере. Баллы нигде не хранятся: каждый раз считаются из отметок, поэтому не расходятся с ними
 export interface ProgressRow { user_id: number; lesson_key: string; status: string; completed_at: string | null; note: string | null; note_at: string | null }
 export interface ReadRow { user_id: number; post_id: number; completed_at: string }
-export interface Score { points: number; lessons: number; notes: number }
+export interface Score extends Record<Part, number> { points: number; lessons: number; notes: number }
+export const ZERO: Score = { points: 0, lessons: 0, notes: 0, study: 0, deed: 0, people: 0, sprint: 0 };
+// Всё, что приносит баллы помимо уроков
+export interface Extra {
+  member: { goals?: Record<string, string>; goal_plans?: Record<string, GoalPlan>; done: Record<string, number[]> } | null;
+  questions: { call_date: string; created_at: string }[];
+  tips: { created_at: string }[];
+  sprints: GoalRow[]; days: DayRow[];
+}
 
 const HOUR = 3600000;
 // Москва весь год живет по UTC+3
 export const moscowMonth = (at: string | number) => new Date(new Date(at).getTime() + 3 * HOUR).toISOString().slice(0, 7);
 
-// Баллы одного участника по месяцам
-export function scoreMonths(items: LibraryItem[], rows: ProgressRow[], reads: ReadRow[]): Record<string, Score> {
-  const out: Record<string, Score> = {};
-  const add = (at: string, points: number, what?: "lessons" | "notes") => {
-    const s = (out[moscowMonth(at)] ??= { points: 0, lessons: 0, notes: 0 });
-    s.points += points;
-    if (what) s[what]++;
+// До первого месяца рейтинга показываем уже его: цель и практики января ставят в конце декабря
+export const ratingMonth = (now = Date.now()) => { const m = moscowMonth(now); return m < FIRST_MONTH ? FIRST_MONTH : m; };
+export function monthBefore(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`;
+}
+
+/*
+  Баллы одного участника по месяцам. У каждого направления свой потолок, у учёбы ещё и дневной.
+  until: считать только то, что сделано до этого дня включительно (нужно для «Лучшего старта»).
+*/
+export function scoreMonths(items: LibraryItem[], rows: ProgressRow[], reads: ReadRow[], extra: Extra, until = "9999"): Record<string, Score> {
+  const out: Record<string, Score> = {}, daily: Record<string, number> = {};
+  const of = (month: string) => (out[month] ??= { ...ZERO });
+  const study = (at: string, points: number, what?: "lessons" | "notes") => {
+    const day = moscowDay(at), s = of(day.slice(0, 7));
+    if (day > until) return;
+    if (what) { daily[day] = (daily[day] || 0) + points; s[what]++; } else s.study += points; // курс целиком идёт сверх дневного потолка
   };
   const byKey = new Map(rows.map((r) => [r.lesson_key, r]));
   const readAt = new Map(reads.map((r) => [Number(r.post_id), r.completed_at]));
@@ -28,20 +48,50 @@ export function scoreMonths(items: LibraryItem[], rows: ProgressRow[], reads: Re
     for (const l of lessons) {
       const r = byKey.get(l.key);
       if (r?.status !== "completed" || !r.completed_at) continue;
-      add(r.completed_at, free ? 0 : XP.lesson, "lessons");
+      study(r.completed_at, free ? 0 : XP.lesson, "lessons");
       done.push(r.completed_at);
       // Заметка приносит баллы, когда урок пройден
-      if (!free && r.note_at && noteCounts(r.note, seen)) add(Date.parse(r.note_at) > Date.parse(r.completed_at) ? r.note_at : r.completed_at, XP.note, "notes");
+      if (!free && r.note_at && noteCounts(r.note, seen)) study(Date.parse(r.note_at) > Date.parse(r.completed_at) ? r.note_at : r.completed_at, XP.note, "notes");
     }
     if (item.lessons.length) {
-      if (!free && lessons.length && done.length === lessons.length) add(done.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)!, XP.course);
-    } else if (isArticle(item) && readAt.has(item.id)) add(readAt.get(item.id)!, XP.article, "lessons");
+      if (!free && lessons.length && done.length === lessons.length) study(done.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)!, XP.course);
+    } else if (isArticle(item) && readAt.has(item.id)) study(readAt.get(item.id)!, XP.article, "lessons");
+  }
+  for (const [day, points] of Object.entries(daily)) of(day.slice(0, 7)).study += Math.min(STUDY_DAY, points);
+
+  // Дело: цель, практики недели с ответом и рассказ об итоге месяца
+  const { goals = {}, goal_plans = {}, done = {} } = extra.member || {};
+  for (const month of CONTENT_MONTHS) {
+    const plan = goal_plans[month.id], goal = !!goals[month.id];
+    const counts = (a?: { text: string; at: string }) => !!a && a.text.trim().length >= ANSWER.min && moscowDay(a.at) <= until;
+    let points = goal ? DEED_XP.goal : 0;
+    for (const week of doneIn(done, month)) if (month.practices[week] === GOAL_PRACTICE ? goal : counts(plan?.answers?.[week])) points += DEED_XP.practice;
+    if (goal && counts(plan?.review)) points += DEED_XP.review;
+    if (points) of(month.id).deed += points;
+  }
+
+  // Комьюнити: один вопрос к каждому созвону и одна находка в день
+  const calls = new Map<string, string>();
+  for (const q of extra.questions) { const at = moscowDay(q.created_at), was = calls.get(q.call_date); if (!was || at < was) calls.set(q.call_date, at); }
+  for (const day of calls.values()) if (day <= until) of(day.slice(0, 7)).people += PEOPLE_XP.question;
+  for (const day of new Set(extra.tips.map((t) => moscowDay(t.created_at)))) if (day <= until) of(day.slice(0, 7)).people += PEOPLE_XP.tip;
+
+  // Спринт целиком относится к месяцу, в котором он начался
+  const clock = sprintClock();
+  for (const g of extra.sprints) {
+    const s = SPRINTS.find((x) => x.id === g.sprint);
+    if (s && s.start <= until) of(s.start.slice(0, 7)).sprint += scoreSprint(s, g, extra.days.filter((d) => d.sprint === s.id), clock).points;
+  }
+
+  for (const s of Object.values(out)) {
+    s.points = 0;
+    for (const k of Object.keys(CAPS) as Part[]) { s[k] = Math.min(CAPS[k], s[k]); s.points += s[k]; }
   }
   return out;
 }
 
 export const sumScores = (list: Score[]): Score =>
-  list.reduce((a, b) => ({ points: a.points + b.points, lessons: a.lessons + b.lessons, notes: a.notes + b.notes }), { points: 0, lessons: 0, notes: 0 });
+  list.reduce((a, b) => { const s = { ...a }; for (const k of Object.keys(ZERO) as (keyof Score)[]) s[k] += b[k]; return s; }, { ...ZERO });
 
 // Места: при равных баллах место общее. Команда в таблице видна, но место и подарок не занимает
 export function rank<T extends { name: string; points: number; team: boolean }>(rows: T[]): (T & { place: number | null })[] {
@@ -90,7 +140,7 @@ export function scoreSprint(s: Sprint, g: GoalRow, rows: DayRow[], clock: { day:
     const plan = mark(!!r?.in_time, past, clock.hour, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR);
     const report = mark(r?.report != null, past, clock.hour, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR);
     const planPoints = plan === "ok" ? SPRINT_XP.plan : 0;
-    const reportPoints = report === "ok" ? SPRINT_XP.report + (r!.outcome ? SPRINT_XP[r!.outcome] : 0) : 0;
+    const reportPoints = report === "ok" ? SPRINT_XP.report : 0;
     const full = plan === "ok" && report === "ok";
     if (full) { streak++; closed++; } else if (plan === "miss" || report === "miss") streak = 0;
     const bonus = full && streak % STREAK_DAYS === 0;
@@ -98,6 +148,6 @@ export function scoreSprint(s: Sprint, g: GoalRow, rows: DayRow[], clock: { day:
     total += points;
     days.push({ day, items: r?.items ?? [], comment: r?.report ?? "", plan, report, planPoints, reportPoints, points, bonus });
   }
-  total += g.outcome === "done" ? SPRINT_XP.goal : g.outcome === "part" ? SPRINT_XP.goal / 2 : 0;
+  if (g.outcome) total += SPRINT_XP.finish;
   return { points: total, streak, closed, days };
 }

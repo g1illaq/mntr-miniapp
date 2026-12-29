@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { CAPS, STUDY_DAY } from "@/lib/community";
 import { courseProgress, dayCounts, dayKey, formatDate, LEVELS, plural, points, startOfWeek, WEEK_GOAL, XP } from "@/lib/gamification";
 import { toPass } from "@/lib/lesson-parts";
 import { useApp } from "./ctx";
@@ -117,6 +118,7 @@ export function PathScreen() {
         </div>
         <div className="bar" style={{ height: 6, margin: "16px 0 8px" }}><i style={{ width: `${Math.max(lv.ratio * 100, 2)}%` }} /></div>
         <div className="t-meta">{lv.next ? `Еще ${points(lv.next.xp - lv.xp)} до уровня «${lv.next.name}»` : "Максимальный уровень. Вы задаете ритм сообществу."}</div>
+        <div className="t-meta" style={{ marginTop: 6 }}>Здесь все баллы за учёбу. В рейтинг месяца идёт до {STUDY_DAY} в день и до {CAPS.study} за месяц.</div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "6px 16px", marginTop: 16, paddingTop: 14, borderTop: "1px solid var(--line)" }}>
           {[["Урок", XP.lesson], ["Курс целиком", XP.course], ["Статья", XP.article], ["Заметка к уроку", XP.note]].map(([l, v]) => (
             <div key={l} className="t-meta" style={{ display: "flex", justifyContent: "space-between" }}>

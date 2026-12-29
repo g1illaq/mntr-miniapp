@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, initData } from "@/lib/client";
 import type { LibraryItem } from "@/lib/types";
-import { moscowToday, type CommunityEvent, type CommunityState, type GoalPlan, type MemberCard, type MemberProfile } from "@/lib/community";
+import { moscowToday, type CommunityEvent, type CommunityState, type GoalPlan, type MemberCard, type MemberProfile, type Outcome } from "@/lib/community";
 
 export type ProfileForm = MemberProfile & { consent: boolean };
 
@@ -17,6 +17,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const errorText = (e: unknown) =>
   ({
+    answer: "Напишите пару предложений, от 30 знаков",
+    over: "Месяц закончился, его баллы уже закрыты",
     early: "Эта практика ещё не открылась",
     auth: "Закройте приложение и откройте его из бота заново",
     member: "Приложение доступно только участникам MNTR",
@@ -74,7 +76,8 @@ export function useCommunity(enabled: boolean) {
 
   return {
     status, state, people, peopleFailed, loadPeople, retry,
-    mark: useCallback((month: string, week: number, done: boolean) => change("POST", "practice", { month, week, done }), [change]),
+    mark: useCallback((month: string, week: number, done: boolean, text?: string) => change("POST", "practice", { month, week, done, text }), [change]),
+    saveReview: useCallback((month: string, review: { text: string; outcome: Outcome }) => change("POST", "goal", { month, review }), [change]),
     saveGoal: useCallback((month: string, text: string, plan?: GoalPlan) => change("POST", "goal", { month, text, plan }), [change]),
     saveProfile: useCallback((form: ProfileForm) => change("PUT", "profile", form), [change]),
     removeProfile: useCallback(() => change("DELETE", "profile"), [change]),

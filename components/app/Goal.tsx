@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { haptic } from "@/lib/client";
-import { currentMonth, GOAL_MAX, GOAL_TASKS, goalWeek, goalWeeks, humanDate, monthEnd, monthNo, MONTHS, type GoalPlan } from "@/lib/community";
+import { ANSWER, currentMonth, DEED_XP, GOAL_MAX, GOAL_TASKS, goalWeek, goalWeeks, humanDate, monthEnd, monthNo, MONTHS, OUTCOMES, REVIEW_FROM, reviewOpen, type GoalPlan, type Outcome } from "@/lib/community";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
 
@@ -36,11 +36,43 @@ export function GoalTasks({ only, one }: { only?: number; one?: number }) {
   ));
 }
 
-export function GoalView({ start }: { start?: number }) {
+// Итог месяца: честный рассказ приносит баллы при любом исходе
+function Review({ month, plan }: { month: string; plan: GoalPlan }) {
+  const { community, saveReview } = useApp();
+  const was = plan.review, open = reviewOpen(month, community.state.today);
+  const [text, setText] = useState(was?.text || ""), [outcome, setOutcome] = useState<Outcome | null>(was?.outcome || null);
+  const [edit, setEdit] = useState(!was), [busy, setBusy] = useState(false);
+  if (!open && !was) return <section className={m("panel mine")}><span className={m("num")}>+{DEED_XP.review}</span><div><b>Итог месяца</b><small>Откроется {humanDate(`${month}-${REVIEW_FROM}`)}. Баллы за честный рассказ, даже если цель не достигнута</small></div></section>;
+  if (was && !edit) {
+    return (
+      <section className={m("panel")}>
+        <small>Итог месяца: {OUTCOMES.find((o) => o.key === was.outcome)?.label.toLowerCase()}</small>
+        <p style={{ marginTop: 6, whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{was.text}</p>
+        {open && <button className={m("link")} onClick={() => setEdit(true)}>Изменить</button>}
+      </section>
+    );
+  }
+  const send = async () => { setBusy(true); if (outcome && (await saveReview(month, { text, outcome }))) setEdit(false); setBusy(false); };
+  return (
+    <section className={m("panel")}>
+      <div className={m("bar")}><h2>Итог месяца</h2>{!was && <b style={{ fontWeight: 600 }}>+{DEED_XP.review} баллов</b>}</div>
+      <small style={{ margin: "4px 0 12px" }}>Баллы за честный рассказ, даже если цель не достигнута</small>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} role="group" aria-label="Получилось?">
+        {OUTCOMES.map((o) => <button key={o.key} className={m("pill")} aria-pressed={outcome === o.key} onClick={() => { haptic("select"); setOutcome(o.key); }}>{o.label}</button>)}
+      </div>
+      <label className={m("f")} style={{ marginTop: 14 }}>Что получилось, что нет и почему
+        <textarea value={text} maxLength={ANSWER.max} rows={4} style={{ minHeight: 110 }} placeholder="Пара предложений своими словами" onChange={(e) => setText(e.target.value)} />
+      </label>
+      <button className={m("main")} style={{ marginTop: 12 }} disabled={busy || !outcome || text.trim().length < ANSWER.min} onClick={send}>{busy ? "Сохраняем…" : "Сохранить итог"}</button>
+    </section>
+  );
+}
+
+export function GoalView({ start, review }: { start?: number; review?: boolean }) {
   const { community, pop } = useApp();
   const { today, goals, plans } = community.state;
   const month = currentMonth(today).id, goal = goals[month] || "", plan = plans[month];
-  const [step, setStep] = useState<number | null>(start ?? (plan?.tasks.length ? null : goal ? 1 : 0));
+  const [step, setStep] = useState<number | null>(review ? null : start ?? (plan?.tasks.length ? null : goal ? 1 : 0));
   if (step !== null) return <GoalForm step={step} setStep={setStep} onDone={() => setStep(null)} />;
   const p = plan || EMPTY, now = goalWeek(month, today);
   return (
@@ -53,12 +85,14 @@ export function GoalView({ start }: { start?: number }) {
         {p.by && <small style={{ marginTop: 3 }}>Срок: {humanDate(p.by)}</small>}
         {p.tasks.length > 0 && <GoalBar plan={p} />}
       </section>
+      {goal && (reviewOpen(month, today) || p.review) && <Review month={month} plan={p} />}
       {goalWeeks(month).map((w, i) => p.tasks.some((t) => t.week === i) && (
         <section key={w} className={m("panel")}>
           <h2>{i + 1} неделя</h2><small>{w}{i === now ? ", идёт сейчас" : ""}</small>
           <div style={{ marginTop: 8 }}><GoalTasks only={i} /></div>
         </section>
       ))}
+      {goal && !reviewOpen(month, today) && !p.review && <Review month={month} plan={p} />}
       <button className={m("main")} onClick={() => setStep(p.tasks.length ? 2 : 1)}>{p.tasks.length ? "Изменить задачи" : "Разложить на задачи"}</button>
       <button className={m("link")} onClick={() => setStep(0)}>Изменить цель</button>
     </main>

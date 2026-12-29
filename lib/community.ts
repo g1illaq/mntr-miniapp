@@ -72,20 +72,42 @@ export const EVENT_TYPES = [CALL, "Эфир", "Урок", "Анонс", "Спр�
 export const NEWS_FROM = "2027-01-01T00:00:00+03:00";
 export const NEWS_DAYS = 30; // столько дней материал остаётся новым
 
-/* ── Рейтинг активности: подарки месяца правятся здесь ───────────── */
+/* ── Рейтинг месяца: баллы, потолки и подарки правятся здесь ─────── */
+// Баллы за уроки, заметки, статьи и курсы лежат в XP (gamification.ts), за спринт в SPRINT_XP
+export const DEED_XP = { goal: 20, practice: 20, review: 50 };
+export const PEOPLE_XP = { question: 10, tip: 5 };
+// Потолок каждого направления за месяц: одним только просмотром или одним только чатом рейтинг не выиграть
+export const CAPS = { study: 300, deed: 150, people: 50, sprint: 300 };
+export type Part = keyof typeof CAPS;
+export const PARTS: Record<Part, string> = { study: "Учёба", deed: "Дело", people: "Комьюнити", sprint: "Спринт" };
+export const STUDY_DAY = 30;    // за уроки, статьи и заметки больше за один день не начисляем
+export const ANSWER = { min: 30, max: 1000 }; // ответ к практике и рассказ об итоге месяца
+export const REVIEW_FROM = 25;  // с этого числа открыт итог месяца, закрывается вместе с месяцем
 export const ACTIVE_FROM = 100; // столько баллов за месяц делают его активным
 export const MONTH_GIFTS = [
   { from: ACTIVE_FROM, title: "Знак активного месяца", note: "Остаётся в вашем годе навсегда" },
   { from: 250, title: "Вопрос вне очереди", note: "Разберём его первым на созвоне комьюнити" },
+  { from: 400, title: "Разбор вашей цели", note: "Коротко разберём её на созвоне комьюнити" },
 ];
-export const TOP_GIFT = { places: 3, title: "Книга в подарок", note: "Трём участникам с лучшим результатом месяца" };
+export const FIRST_MONTH = "2027-01";  // с этого месяца идёт рейтинг, прошлого месяца для роста у него ещё нет
+export const START_DAYS = 14;          // «Лучший старт» считаем за столько первых дней первого месяца
+export const BOOK_FROM = 100;          // меньше баллов за учёбу: книгу не вручаем
+export const BOOK_PAUSE = "3 месяца";  // одному человеку книга не чаще
+export const booksOf = (month: string) => [
+  { key: "top", title: "Первое место", note: "больше всех баллов за месяц" },
+  month === FIRST_MONTH
+    ? { key: "rise", title: "Лучший старт", note: `больше всех баллов за первые ${START_DAYS} дней` }
+    : { key: "rise", title: "Рост месяца", note: "сильнее всех прибавил к прошлому месяцу" },
+  { key: "help", title: "Вклад", note: "больше всех помог другим, имена называете вы" },
+];
 
-export interface RatingRow { id: number; name: string; photo: string; mine: boolean; team: boolean; place: number | null; points: number; lessons: number; notes: number }
+export interface RatingRow { id: number; name: string; photo: string; mine: boolean; team: boolean; place: number | null; points: number; lessons: number; notes: number; study: number; deed: number; people: number; sprint: number }
 export interface RatingState {
   month: string; prev: string;
   lists: Record<"month" | "prev" | "all", RatingRow[]>;
   idle: Record<"month" | "prev" | "all", number>; // сколько участников ещё без баллов
   mine: Record<string, number>; // мои баллы по месяцам
+  rise: Record<"month" | "prev", { name: string; plus: number } | null>; // кто сейчас претендует на книгу за рост, без первого места
 }
 // ai: совет написал Claude, иначе он собран по правилам из тех же показателей
 export interface Advice { ai: boolean; text: string; steps: string[] }
@@ -94,11 +116,13 @@ export interface Advice { ai: boolean; text: string; steps: string[] }
 export interface Sprint { id: string; title: string; start: string; end: string; team?: boolean } // team — виден только команде
 export const SPRINTS: Sprint[] = [
   { id: "2027-02", title: "Спринт февраля", start: "2027-02-01", end: "2027-02-21" },
+  { id: "2027-04", title: "Спринт апреля", start: "2027-04-01", end: "2027-04-21" },
+  { id: "2027-06", title: "Спринт июня", start: "2027-06-01", end: "2027-06-21" },
 ];
-export const SPRINT_GIFT = { places: 3, title: "Книга в подарок", note: "Трём самым активным и продуктивным" };
 // Окна по московскому времени. Не заполнил в своё окно: блок закрывается без баллов
-export const PLAN_FROM_HOUR = 9, PLAN_UNTIL_HOUR = 10, REPORT_FROM_HOUR = 21, REPORT_UNTIL_HOUR = 22;
-export const SPRINT_XP = { plan: 5, report: 5, done: 10, part: 5, none: 0, goal: 30, streak: 10 };
+export const PLAN_FROM_HOUR = 6, PLAN_UNTIL_HOUR = 11, REPORT_FROM_HOUR = 19, REPORT_UNTIL_HOUR = 24;
+// Отчёт и итог приносят одинаково при любом исходе: за честное «не вышло» баллы не снимаем
+export const SPRINT_XP = { plan: 5, report: 5, streak: 10, finish: 20 };
 export const STREAK_DAYS = 3;   // столько дней подряд вовремя дают бонус
 export const JOIN_DAYS = 3;     // записаться можно в первые дни спринта
 export const SPRINT_TEXT = { min: 10, max: 1000 };
@@ -144,7 +168,10 @@ export type ChatLinks = Record<string, string>;
 export const GOAL_MAX = 160;
 // Цель раскладывают по шагам: результат, как проверить и к какому числу, задачи по неделям
 export interface GoalTask { text: string; week: number; done: boolean } // week: 0–3
-export interface GoalPlan { measure: string; by: string; tasks: GoalTask[] }
+export interface Answer { text: string; at: string }
+// answers: ответы к практикам месяца по номеру недели, review: рассказ об итоге месяца
+export interface GoalPlan { measure: string; by: string; tasks: GoalTask[]; answers?: Record<string, Answer>; review?: Answer & { outcome: Outcome } }
+export const reviewOpen = (month: string, today: string) => today >= `${month}-${REVIEW_FROM}` && today <= monthEnd(month);
 export const GOAL_TASKS = { max: 20, length: 120 };
 
 /* ── Аналитика в админке ─────────────────────────────────────────── */
@@ -152,6 +179,7 @@ export interface LessonPlace { title: string; item: string; position: string; sh
 export interface MemberStat {
   id: number; name: string; photo: string; job: string; username: string; team: boolean; level: number; joined: string;
   last: string | null; lessons: number; notes: number; points: number; month: number;
+  plus: number; parts: Record<"month" | "points", Record<Part, number>>; // plus: рост к прошлому месяцу, parts: баллы по направлениям
   stopped: LessonPlace | null; goal: string; tasks: [number, number]; // где остановился, цель на этот месяц и сколько задач сделано из всех
 }
 export interface MemberDetails extends MemberStat {

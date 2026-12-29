@@ -3,7 +3,7 @@
 import { createContext, useContext } from "react";
 import type { Lesson, LibraryItem, LessonState, ProgressState } from "@/lib/types";
 import type { Achievement, Activity, News } from "@/lib/gamification";
-import type { GoalPlan, Topic } from "@/lib/community";
+import type { GoalPlan, Outcome, Topic } from "@/lib/community";
 import type { Community } from "@/lib/community-client";
 
 export type Tab = "home" | "calendar" | "materials" | "people" | "me";
@@ -11,7 +11,7 @@ export type Route =
   | { type: "item"; id: number }
   | { type: "lesson"; id: number; key: string }
   | { type: "notes" | "library" | "path" | "remove" | "rating" | "sprint" | "about" | "tips" | "chats" }
-  | { type: "goal"; step?: number }
+  | { type: "goal"; step?: number; review?: boolean }
   | { type: "topic"; key: Topic; chat?: boolean }
   | { type: "bonus"; key: string }
   | { type: "admin"; post?: number; topic?: Topic; chat?: boolean; member?: number }
@@ -47,7 +47,9 @@ export interface AppCtx {
   setArticleDone: (item: LibraryItem, done: boolean) => void;
   toggleSaved: (id: number) => void;
   community: Community;
-  markPractice: (month: string, week: number, done: boolean) => void;
+  markPractice: (month: string, week: number, done: boolean, text?: string) => Promise<boolean>; // text: ответ, без него практика не засчитывается
+  saveReview: (month: string, review: { text: string; outcome: Outcome }) => Promise<boolean>;
+  room: number; // сколько баллов за уроки и заметки ещё можно получить сегодня
   setGoal: (month: string, text: string, plan?: GoalPlan) => Promise<boolean>; // false: не сохранилось
   editProfile: () => void;
   removeProfile: () => void;

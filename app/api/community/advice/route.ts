@@ -6,6 +6,7 @@ import { moscowToday, type Advice } from "@/lib/community";
 import { dbFail, findMember, requireMember } from "@/lib/community-server";
 import { loadCourses } from "@/lib/library";
 import type { ReadRow } from "@/lib/rating";
+import { loadExtra } from "@/lib/rating-extra";
 import { getServiceClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -18,13 +19,14 @@ export async function GET(req: Request) {
   if (user instanceof NextResponse) return user;
   const db = getServiceClient(), today = moscowToday();
   try {
-    const [items, member, progress, reads] = await Promise.all([
+    const [items, member, progress, reads, extra] = await Promise.all([
       loadCourses(), findMember(user.id),
       allRows<AdviceRow>((a, b) => db.from("lesson_progress").select("*").eq("user_id", user.id).order("lesson_key").range(a, b)),
       allRows<ReadRow>((a, b) => db.from("completed_materials").select("user_id,post_id,completed_at").eq("user_id", user.id).order("post_id").range(a, b)),
+      loadExtra(user.id),
     ]);
     if (member.error) throw member.error;
-    const f = factsOf(items, member.data, progress, reads, today), rules = ruleAdvice(f);
+    const f = factsOf(items, member.data, progress, reads, extra(member.data), today), rules = ruleAdvice(f);
     // Без анкеты нет и согласия на обработку данных, поэтому в ИИ ничего не отправляем
     if (!aiReady() || !member.data) return NextResponse.json(rules);
 

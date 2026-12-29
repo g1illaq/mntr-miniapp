@@ -24,7 +24,7 @@ const SPEEDS = [1, 1.25, 1.5, 2];
 const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
 export function LessonView({ id, lessonKey }: { id: number; lessonKey: string }) {
-  const { items, progress, completeLesson, resetLesson, touchLesson, openLesson, push, pop, depth } = useApp();
+  const { items, progress, completeLesson, resetLesson, touchLesson, openLesson, push, pop, depth, room } = useApp();
   const item = items.find((i) => i.id === id);
   const lesson = item?.lessons.find((l) => l.key === lessonKey);
   const state = lesson ? progress.lessons[lesson.key] : undefined;
@@ -280,7 +280,7 @@ export function LessonView({ id, lessonKey }: { id: number; lessonKey: string })
         {!book && !reference && <section className="panel" style={{ padding: 16, marginTop: 14 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 10 }}>
             <label htmlFor="note" style={{ fontWeight: 600 }}>{homework ? "Заметки для домашней работы" : "Главная мысль урока"}</label>
-            <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : free ? "" : note.trim().length < NOTE_MIN ? `+${points(XP.note)}, от ${NOTE_MIN} знаков` : `+${points(XP.note)}`}</span>
+            <span className="t-meta" style={{ fontSize: 12 }}>{noteSaved ? "Сохранено" : free || !room ? "" : note.trim().length < NOTE_MIN ? `+${points(XP.note)}, от ${NOTE_MIN} знаков` : `+${points(XP.note)}`}</span>
           </div>
           <textarea
             id="note"

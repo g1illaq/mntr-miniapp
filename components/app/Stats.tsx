@@ -148,10 +148,19 @@ export function MemberStats({ id }: { id: number }) {
                   <ul className={m("list")} style={{ marginTop: 6 }}>{plan.tasks.filter((t) => t.week === i).map((t, n) => <li key={n}><i className={m(t.done ? "tick on" : "tick")}>{t.done && <Ico n="ok" size={16} />}</i><span>{t.text}</span></li>)}</ul>
                 </div>
               ))}
+              {plan?.review && <div style={{ marginTop: 10 }}><small>Итог месяца: {OUTCOMES.find((o) => o.key === plan.review!.outcome)?.label.toLowerCase()}</small><p>{plan.review.text}</p></div>}
             </div>
           );
         })}
       </Block>
+
+      {Object.values(x.plans).some((p) => Object.keys(p.answers || {}).length) && (
+        <Block title="Ответы к практикам">
+          {Object.keys(x.plans).sort().reverse().flatMap((month) => Object.entries(x.plans[month].answers || {}).map(([week, a]) => (
+            <div key={month + week} className={m("note")}><small>{monthName(month)}, неделя {Number(week) + 1}, {formatDate(a.at)}</small><p>{a.text}</p></div>
+          )))}
+        </Block>
+      )}
 
       {x.sprints.map((s) => (
         <Block key={s.title} title={s.title}>

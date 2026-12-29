@@ -1,5 +1,5 @@
 import type { Lesson, LessonState, LibraryItem, ProgressState } from "@/lib/types";
-import { NEWS_DAYS, NEWS_FROM } from "@/lib/community";
+import { CAPS, NEWS_DAYS, NEWS_FROM, STUDY_DAY } from "@/lib/community";
 import { isReference, justMark, noPoints, toPass } from "@/lib/lesson-parts";
 import { clipTrack } from "@/lib/clips";
 import { clipRanges, covered, WATCH_ENOUGH, type Range } from "@/lib/watch";
@@ -81,6 +81,28 @@ export interface Activity {
   lessonKey?: string;
   title: string;
   itemTitle: string;
+}
+
+// Сколько баллов за учёбу ещё поместится сегодня и в этом месяце. Дни московские, как в рейтинге. Дату заметки не знаем, считаем её днём урока
+export function studyRoom(items: LibraryItem[], p: ProgressState, now = Date.now()): { today: number; month: number } {
+  const day = (at: string | number) => new Date(new Date(at).getTime() + 10800000).toISOString().slice(0, 10);
+  const today = day(now), days: Record<string, number> = {}, seen = new Set<string>();
+  let courses = 0;
+  const add = (at: string, n: number) => { const d = day(at); if (d.slice(0, 7) === today.slice(0, 7)) days[d] = (days[d] || 0) + n; };
+  for (const item of items) {
+    if (noPoints(item.messageId)) continue;
+    const lessons = toPass(item.lessons), ends: string[] = [];
+    for (const l of lessons) {
+      const s = p.lessons[l.key];
+      if (s?.status !== "completed" || !s.completedAt) continue;
+      ends.push(s.completedAt);
+      add(s.completedAt, XP.lesson + (noteCounts(s.note, seen) ? XP.note : 0));
+    }
+    if (lessons.length && ends.length === lessons.length && day(Math.max(...ends.map((x) => Date.parse(x)))).slice(0, 7) === today.slice(0, 7)) courses += XP.course;
+    if (isArticle(item) && p.posts[String(item.id)]) add(p.posts[String(item.id)], XP.article);
+  }
+  const month = Math.max(0, CAPS.study - courses - Object.values(days).reduce((n, x) => n + Math.min(STUDY_DAY, x), 0));
+  return { today: Math.min(month, Math.max(0, STUDY_DAY - (days[today] || 0))), month };
 }
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;

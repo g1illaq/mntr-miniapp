@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { allRows } from "@/lib/all-rows";
 import { ADMIN_IDS } from "@/lib/auth";
-import { currentMonth, levelFor, moscowToday, SPRINTS, type MemberDetails, type MemberStat, type StatsState } from "@/lib/community";
+import { CAPS, currentMonth, levelFor, moscowToday, SPRINTS, type Part, type MemberDetails, type MemberStat, type StatsState } from "@/lib/community";
 import { dbFail, fail, requireAdmin, type MemberRow } from "@/lib/community-server";
 import { lessonShare } from "@/lib/gamification";
 import { toPass } from "@/lib/lesson-parts";
 import { loadCourses } from "@/lib/library";
 import { lessonName } from "@/lib/lesson-parts";
-import { moscowMonth, pickSprint, scoreMonths, scoreSprint, sprintClock, sumScores, type DayRow, type GoalRow, type ProgressRow, type ReadRow } from "@/lib/rating";
+import { monthBefore, pickSprint, ratingMonth, scoreMonths, scoreSprint, sprintClock, sumScores, type DayRow, type GoalRow, type ProgressRow, type ReadRow, type Score } from "@/lib/rating";
+import { loadExtra } from "@/lib/rating-extra";
 import { getServiceClient } from "@/lib/supabase";
 import type { LessonState } from "@/lib/types";
 import type { Range } from "@/lib/watch";
@@ -23,15 +24,16 @@ const group = <T extends { user_id: number }>(rows: T[]) => {
   for (const r of rows) { const l = map.get(r.user_id); if (l) l.push(r); else map.set(r.user_id, [r]); }
   return (id: number) => map.get(id) || [];
 };
+const partsOf = (s?: Score) => Object.fromEntries((Object.keys(CAPS) as Part[]).map((k) => [k, s?.[k] || 0])) as Record<Part, number>;
 const latest = (dates: (string | null | undefined)[]) => dates.filter(Boolean).sort((a, b) => Date.parse(a!) - Date.parse(b!)).at(-1) || null;
 
 // Аналитика для того, кто управляет сообществом. ?id= открывает одного участника целиком
 export async function GET(req: Request) {
   const user = requireAdmin(req);
   if (user instanceof NextResponse) return user;
-  const db = getServiceClient(), clock = sprintClock(), now = Date.now(), month = moscowMonth(now), goalMonth = currentMonth(moscowToday()).id; // до января цель ставят уже на январь
+  const db = getServiceClient(), clock = sprintClock(), now = Date.now(), month = ratingMonth(now), goalMonth = currentMonth(moscowToday()).id; // до января цель ставят уже на январь
   try {
-    const [items, members, progress, reads, goals, days, questions] = await Promise.all([
+    const [items, members, progress, reads, goals, days, questions, extra] = await Promise.all([
       loadCourses(),
       allRows<Member>((a, b) => db.from("members").select("*").order("id").range(a, b)),
       allRows<Progress>((a, b) => db.from("lesson_progress").select("*").order("user_id").order("lesson_key").range(a, b)),
@@ -39,6 +41,7 @@ export async function GET(req: Request) {
       allRows<GoalRow>((a, b) => db.from("sprint_goals").select("*").order("user_id").order("sprint").range(a, b)),
       allRows<DayRow & { created_at: string }>((a, b) => db.from("sprint_days").select("*").order("user_id").order("sprint").order("day").range(a, b)),
       allRows<Question>((a, b) => db.from("call_questions").select("*").order("id").range(a, b)),
+      loadExtra(),
     ]);
     const byKey = new Map(items.flatMap((item) => item.lessons.map((lesson) => [lesson.key, { item, lesson }] as const)));
     const of = { progress: group(progress), reads: group(reads), goals: group(goals), days: group(days), questions: group(questions) };
@@ -53,13 +56,14 @@ export async function GET(req: Request) {
     const known = (id: number) => of.progress(id).filter((r) => byKey.has(r.lesson_key));
 
     const stat = (row: Member): MemberStat => {
-      const rows = known(row.user_id), scores = scoreMonths(items, rows, of.reads(row.user_id)), all = sumScores(Object.values(scores));
+      const rows = known(row.user_id), scores = scoreMonths(items, rows, of.reads(row.user_id), extra(row)), all = sumScores(Object.values(scores));
       const open = rows.filter((r) => r.status !== "completed").sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
       return {
         id: row.id, name: row.profile.name, photo: row.photo || "", job: row.profile.job, username: row.username || "", team: ADMIN_IDS.includes(row.user_id),
         level: levelFor(row.done, row.expert), joined: row.created_at,
         last: latest([row.created_at, ...rows.map((r) => r.updated_at), ...of.reads(row.user_id).map((r) => r.completed_at), ...of.goals(row.user_id).map((g) => g.created_at), ...of.days(row.user_id).map((d) => d.created_at), ...of.questions(row.user_id).map((q) => q.created_at)]),
         lessons: all.lessons, notes: rows.filter((r) => r.note?.trim()).length, points: all.points, month: scores[month]?.points || 0,
+        plus: (scores[month]?.points || 0) - (scores[monthBefore(month)]?.points || 0), parts: { month: partsOf(scores[month]), points: partsOf(all) },
         stopped: open ? place(open) : null, goal: row.goals?.[goalMonth] || "",
         tasks: ((t) => [t.filter((x) => x.done).length, t.length] as [number, number])(row.goal_plans?.[goalMonth]?.tasks || []),
       };
@@ -70,7 +74,7 @@ export async function GET(req: Request) {
       const row = members.find((x) => x.id === Number(id));
       if (!row) return fail("member", 404);
       const rows = known(row.user_id).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
-      const scores = scoreMonths(items, rows, of.reads(row.user_id));
+      const scores = scoreMonths(items, rows, of.reads(row.user_id), extra(row));
       const details: MemberDetails = {
         ...stat(row), profile: row.profile, goals: row.goals ?? {}, plans: row.goal_plans ?? {}, practices: row.done,
         months: Object.entries(scores).map(([m, s]) => ({ month: m, points: s.points })).sort((a, b) => a.month.localeCompare(b.month)),

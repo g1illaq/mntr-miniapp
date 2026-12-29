@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { haptic } from "@/lib/client";
-import { currentMonth, goalPace, MONTH_GIFTS, MONTHS, MONTHS_OF, monthNo, TOP_GIFT, type Advice, type RatingRow, type RatingState } from "@/lib/community";
+import { CAPS, currentMonth, goalPace, MONTH_GIFTS, MONTHS, MONTHS_OF, FIRST_MONTH, monthNo, PARTS, type Advice, type RatingRow, type RatingState } from "@/lib/community";
 import { useCommunityData } from "@/lib/community-client";
 import { formatDate, lessonShare, plural, points } from "@/lib/gamification";
 import { useApp } from "./ctx";
 import { Avatar, BackButton, m } from "./dawn";
-import { ACTIVITY, PointTiles } from "./Points";
+import { Books, PART_KEYS } from "./Points";
 
 export interface PlaceRow { id: number; name: string; photo: string; mine: boolean; team: boolean; place: number | null; points: number }
 // Таблица мест, общая для рейтинга активности и спринта. top: баллы лидера, тогда под именем видна полоса
@@ -31,14 +31,15 @@ export function LoadFailed({ onRetry }: { onRetry: () => void }) {
 
 type Period = keyof RatingState["lists"];
 const monthName = (id: string) => MONTHS[monthNo(id) - 1];
-const did = (r: RatingRow) => `${r.lessons} ${plural(r.lessons, "материал", "материала", "материалов")}, ${r.notes} ${plural(r.notes, "заметка", "заметки", "заметок")}`;
+// За что набраны баллы, начиная с главного
+const did = (r: RatingRow) => PART_KEYS.filter((k) => r[k] > 0).sort((a, b) => r[b] - r[a]).map((k) => `${PARTS[k].toLowerCase()} ${r[k]}`).join(", ");
 
 // Сколько до следующего места или насколько вы впереди
 function gapText(list: RatingRow[], own: RatingRow | undefined): string {
   if (!own || own.team) return "Команда вне конкурса";
   const rivals = list.filter((r) => !r.team && r.points > 0);
   const above = rivals.filter((r) => r.points > own.points).at(-1), below = rivals.find((r) => r.points < own.points);
-  if (!own.points) return "Пройдите урок, и вы войдёте в таблицу";
+  if (!own.points) return "Запишите цель или пройдите урок, и вы войдёте в таблицу";
   if (above) return `Чтобы подняться выше, нужно ещё ${points(above.points - own.points + 1)}`;
   return below ? `Вы впереди на ${points(own.points - below.points)}` : "Вы впереди";
 }
@@ -84,7 +85,15 @@ function Common({ data }: { data: RatingState }) {
           {period !== "prev" && <><small style={{ margin: "4px 0 14px" }}>Пройдите урок и запишите главную мысль</small><button className={m("main")} onClick={() => setTab("materials")}>К материалам</button></>}
         </section>
       )}
-      {period !== "all" && <section className={m("panel mine")}><span className={m("num")}>1–{TOP_GIFT.places}</span><div><small>Места с подарком</small><b>{TOP_GIFT.title}</b></div></section>}
+      {(period === "month" || (period === "prev" && data.prev >= FIRST_MONTH)) && (
+        <section className={m("panel")}>
+          <h2>3 книги за {monthName(period === "month" ? data.month : data.prev).toLowerCase()}</h2>
+          <Books month={period === "month" ? data.month : data.prev} who={{
+            top: podium[0] ? `${podium.filter((r) => r.place === 1).map((r) => r.name).join(", ")}: ${points(podium[0].points)}` : "",
+            rise: data.rise[period] ? `${data.rise[period].name}: ${(period === "month" ? data.month : data.prev) === FIRST_MONTH ? points(data.rise[period].plus) : `+${data.rise[period].plus}`}` : "",
+          }} />
+        </section>
+      )}
     </>
   );
 }
@@ -159,10 +168,15 @@ function Own({ data }: { data: RatingState }) {
         <h2>{monthName(data.month)} в цифрах</h2>
         <div className={m("met")}>
           <div><strong>{mine}</strong><b>{plural(mine, "балл", "балла", "баллов")}</b><small>{was ? `в прошлом месяце ${was}` : "за месяц"}</small></div>
-          <div><strong>{own?.lessons || 0}</strong><b>{plural(own?.lessons || 0, "материал", "материала", "материалов")}</b><small>пройдено</small></div>
+          <div><strong>{own?.lessons || 0}</strong><b>{plural(own?.lessons || 0, "материал", "материала", "материалов")}</b><small>пройдено за месяц</small></div>
           <div><strong>{own?.notes || 0}</strong><b>{plural(own?.notes || 0, "заметка", "заметки", "заметок")}</b><small>с баллами</small></div>
           <div><strong>{stats.streak}</strong><b>{plural(stats.streak, "день", "дня", "дней")} подряд</b><small>лучшая серия {stats.best}</small></div>
         </div>
+        {PART_KEYS.map((k) => <div key={k} className={m("goal")}><span>{PARTS[k]}<em style={{ fontStyle: "normal", flex: "none" }}>{own?.[k] || 0} из {CAPS[k]}</em></span><i><i style={{ width: `${((own?.[k] || 0) / CAPS[k]) * 100}%` }} /></i></div>)}
+      </section>
+      <section className={m("panel")}>
+        <h2>До награды</h2>
+        {!gift && <small>Все награды месяца уже ваши</small>}
         {gift && <div className={m("goal")}><span>{gift.title}<em style={{ fontStyle: "normal", flex: "none" }}>ещё {gift.from - mine}</em></span><i><i style={{ width: `${(mine / gift.from) * 100}%` }} /></i></div>}
       </section>
       <section className={m("panel")}>
@@ -200,7 +214,7 @@ function Own({ data }: { data: RatingState }) {
 }
 
 export function RatingView() {
-  const { pop } = useApp();
+  const { pop, push } = useApp();
   const { data, failed, load } = useCommunityData<RatingState>("rating");
   const [own, setOwn] = useState(false);
   return (
@@ -215,8 +229,9 @@ export function RatingView() {
       {data && (
         <section className={m("panel")}>
           <h2>За что баллы</h2>
-          <PointTiles list={ACTIVITY} />
-          <p className={m("rule")}>Участники видят ваше <b>имя и баллы</b>. Цель, заметки и историю видите <b>вы и команда MNTR</b>.</p>
+          <div className={m("gifts")}>{PART_KEYS.map((k) => <div key={k}><strong>{PARTS[k]}</strong><span>до <b>{CAPS[k]}</b> баллов в месяц</span></div>)}</div>
+          <button className={m("pill")} style={{ width: "100%", margin: "6px 0 2px" }} onClick={() => push({ type: "about" })}>Все правила</button>
+          <p className={m("rule")}>Участники видят ваше <b>имя и баллы</b>. Цель, ответы, заметки и историю видите <b>вы и команда MNTR</b>.</p>
         </section>
       )}
     </main>

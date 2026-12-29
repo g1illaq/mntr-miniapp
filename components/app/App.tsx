@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
 import { api, useProgress, tgApp, initData, haptic } from "@/lib/client";
 import { mayLeave } from "@/lib/lesson-upload";
-import { achievements, activities, bestStreak, levelOf, newsOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
+import { achievements, activities, bestStreak, levelOf, newsOf, points, streak, studyRoom, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
 import { BOOK, groupParts, isReference, noPoints, toPass } from "@/lib/lesson-parts";
-import { currentMonth, doneIn, GOAL_PRACTICE, lightOf, opensOn, type GoalPlan } from "@/lib/community";
+import { currentMonth, doneIn, DEED_XP, GOAL_PRACTICE, lightOf, opensOn, type GoalPlan, type Outcome } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
 import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
 import { Backdrop, BackButton, Layer, m, monthScene, READ_SCENE, TAB_SCENE, type Scene } from "./dawn";
@@ -36,6 +36,7 @@ import { WeekRing } from "./Ring";
 
 interface Toast { title: string; sub?: string; ring?: number }
 
+const FULL = "баллы за сегодня уже набраны";
 export default function App() {
   const [user, setUser] = useState<AppCtx["user"]>({ id: null, firstName: "", photo: null });
   const [access, setAccess] = useState<"loading" | "ok" | "denied" | "offer" | "preview" | "outside" | "closed">("loading");
@@ -112,7 +113,7 @@ export default function App() {
 
   /* ── Анкета ─────────────────────────────────────────────────────── */
   const { status, state: person } = community;
-  const { mark, saveGoal, saveProfile, removeProfile: remove } = community;
+  const { mark, saveGoal, saveReview: sendReview, saveProfile, removeProfile: remove } = community;
   const hasProfile = !!person.profile;
   // Без анкеты дальше не пускаем: пока она не заполнена, вместо приложения открыта она
   const step = survey ?? (status === "ready" && !hasProfile ? 0 : null);
@@ -140,11 +141,20 @@ export default function App() {
     } catch (e) { setToast({ title: errorText(e) }); }
   }, [remove]);
 
-  const markPractice = useCallback(async (month: string, week: number, done: boolean) => {
+  const markPractice = useCallback(async (month: string, week: number, done: boolean, text?: string) => {
     try {
-      if ((await mark(month, week, done)) && done) haptic("success");
-    } catch (e) { setToast({ title: errorText(e) }); }
+      if (!(await mark(month, week, done, text))) return false;
+      if (done) { haptic("success"); setToast({ title: "Практика засчитана", sub: `+${points(DEED_XP.practice)}` }); }
+      return true;
+    } catch (e) { setToast({ title: errorText(e) }); return false; }
   }, [mark]);
+  const saveReview = useCallback(async (month: string, review: { text: string; outcome: Outcome }) => {
+    try {
+      if (!(await sendReview(month, review))) return false;
+      haptic("success"); setToast({ title: "Итог месяца записан", sub: `+${points(DEED_XP.review)}` });
+      return true;
+    } catch (e) { setToast({ title: errorText(e) }); return false; }
+  }, [sendReview]);
 
   // Практика «Запишите цель» отмечается сама, когда цель записана
   const goalMonth = currentMonth(person.today), goalWeekNo = goalMonth.practices.indexOf(GOAL_PRACTICE);
@@ -177,6 +187,7 @@ export default function App() {
     const xp = totalXp(items, progress);
     return { streak: streak(acts), best: bestStreak(acts), week: weekCount(acts), xp, level: levelOf(xp), lessonsDone: acts.filter((a) => a.kind === "lesson").length };
   }, [acts, items, progress]);
+  const room = useMemo(() => studyRoom(items, progress), [items, progress]);
   const badges = useMemo(() => achievements(items, progress, acts), [items, progress, acts]);
 
   const news = useMemo(() => newsOf(items), [items]);
@@ -209,11 +220,13 @@ export default function App() {
     haptic("success");
     const weekAfter = stats.week + 1;
     const courseDone = toPass(item.lessons).every((l) => l.key === lesson.key || progress.lessons[l.key]?.status === "completed");
-    const sub = (n: number, text = "") => [noPoints(item.messageId) ? "" : `+${points(n)}`, text].filter(Boolean).join(" · ");
+    // Больше дневного и месячного потолка не обещаем
+    const got = (n: number) => { const lesson = Math.min(room.today, XP.lesson); return lesson + Math.min(n - XP.lesson, room.month - lesson); };
+    const sub = (n: number, text = "") => [noPoints(item.messageId) ? "" : got(n) > 0 ? `+${points(got(n))}` : FULL, text].filter(Boolean).join(" · ");
     if (courseDone && item.lessons.length > 1) setToast({ title: "Курс пройден", sub: sub(XP.lesson + XP.course), ring: weekAfter });
     else if (weekAfter === WEEK_GOAL) setToast({ title: "Кольцо недели замкнуто", sub: sub(XP.lesson, `${WEEK_GOAL} из ${WEEK_GOAL}`), ring: weekAfter });
     else setToast({ title: lesson.label === BOOK ? "Учебник просмотрен" : "Урок пройден", sub: sub(XP.lesson, `неделя ${Math.min(weekAfter, WEEK_GOAL)} из ${WEEK_GOAL}`), ring: weekAfter });
-  }, [progress.lessons, setLesson, stats.week]);
+  }, [progress.lessons, room, setLesson, stats.week]);
 
   const resetLesson = useCallback((lesson: Lesson) => setLesson(lesson.key, null), [setLesson]);
 
@@ -226,9 +239,9 @@ export default function App() {
     setPostDone(item.id, done);
     if (done) {
       haptic("success");
-      setToast({ title: "Отмечено как прочитанное", sub: `+${points(XP.article)}`, ring: stats.week + 1 });
+      setToast({ title: "Отмечено как прочитанное", sub: room.today > 0 ? `+${points(Math.min(room.today, XP.article))}` : FULL, ring: stats.week + 1 });
     }
-  }, [setPostDone, stats.week]);
+  }, [room, setPostDone, stats.week]);
 
   const toggleSaved = useCallback((id: number) => {
     haptic("light");
@@ -242,7 +255,7 @@ export default function App() {
   const ctx: AppCtx = {
     user, items, files, loading, error, progress, acts, stats, badges, news, newIds, tab, setTab, libraryFilter, setLibraryFilter,
     push, pop, depth: stack.filter((r) => r.type === "item" || r.type === "lesson").length, openLesson, admin, reload, completeLesson, resetLesson, touchLesson,
-    setArticleDone, toggleSaved, community, markPractice, setGoal, editProfile, removeProfile, openCalendar,
+    setArticleDone, toggleSaved, community, markPractice, saveReview, room: room.today, setGoal, editProfile, removeProfile, openCalendar,
   };
 
   if (access !== "loading" && access !== "ok") return <Gate reason={access} enter={() => setAccess("ok")} />;
@@ -311,7 +324,7 @@ export default function App() {
               if (r.type === "chats") return <Layer key={i} hidden={hidden}><ChatsView /></Layer>;
               if (r.type === "bonus") return <Layer key={i} hidden={hidden}><BonusView id={r.key} /></Layer>;
               if (r.type === "tips") return <Layer key={i} hidden={hidden}><TipsView /></Layer>;
-              if (r.type === "goal") return <Layer key={i} hidden={hidden}><GoalView start={r.step} /></Layer>;
+              if (r.type === "goal") return <Layer key={i} hidden={hidden}><GoalView start={r.step} review={r.review} /></Layer>;
               if (r.type === "remove") return <Layer key={i} hidden={hidden}><RemoveView /></Layer>;
               return null;
             })}

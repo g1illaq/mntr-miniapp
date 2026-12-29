@@ -4,28 +4,45 @@ import { useState } from "react";
 import { plural } from "@/lib/gamification";
 import { toPass } from "@/lib/lesson-parts";
 import { useEvents } from "@/lib/community-client";
-import { currentMonth, doneIn, GOAL_CALL, GOAL_MAX, GOAL_PRACTICE, goalWeek, humanDate, monthNo, MONTHS, opensOn } from "@/lib/community";
+import { ANSWER, currentMonth, DEED_XP, doneIn, GOAL_CALL, GOAL_MAX, GOAL_PRACTICE, goalWeek, humanDate, monthNo, MONTHS, opensOn, reviewOpen } from "@/lib/community";
 import { useApp } from "./ctx";
 import { GoalBar, GoalTasks } from "./Goal";
 import { SprintRow } from "./Sprint";
 import { Ico, m } from "./dawn";
 
-// Практика недели одной строкой. Отметили: строка остаётся с галочкой, повторное нажатие снимает отметку
+// Практика недели одной строкой. Нажали: открывается поле, засчитывается она только с ответом
 function PracticeRow() {
   const { community, markPractice } = useApp();
-  const { today, done } = community.state;
-  const [just, setJust] = useState<number | null>(null);
+  const { today, done, plans } = community.state;
+  const [just, setJust] = useState<number | null>(null), [draft, setDraft] = useState<string | null>(null), [busy, setBusy] = useState(false), [open, setOpen] = useState(false);
   const month = currentMonth(today), closed = doneIn(done, month);
   // Про цель здесь не напоминаем: её просит карточка выше, а записанная цель отмечает практику сама
   const next = month.practices.findIndex((p, i) => p !== GOAL_PRACTICE && !closed.includes(i) && opensOn(month.id, i) <= today);
   const week = just ?? next;
   if (week < 0) return null;
-  const on = closed.includes(week);
+  const on = closed.includes(week), saved = plans[month.id]?.answers?.[week]?.text || "", text = draft ?? saved;
+  const send = async (yes: boolean) => {
+    setBusy(true); setJust(week);
+    if (await markPractice(month.id, week, yes, text)) { setOpen(false); setDraft(null); }
+    setBusy(false);
+  };
   return (
-    <button className={m("item")} role="checkbox" aria-checked={on} onClick={() => { setJust(week); markPractice(month.id, week, !on); }}>
-      <span><small>Практика недели {week + 1}</small><b>{month.practices[week]}</b></span>
-      <i className={m(on ? "tick on" : "tick")}>{on && <Ico n="ok" size={16} />}</i>
-    </button>
+    <>
+      <button className={m("item")} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span><small>Практика недели {week + 1}{on ? "" : `, +${DEED_XP.practice} баллов`}</small><b style={open ? { whiteSpace: "normal" } : undefined}>{month.practices[week]}</b></span>
+        <i className={m(on ? "tick on" : "tick")} aria-label={on ? "Засчитана" : "Не засчитана"} role="img">{on && <Ico n="ok" size={16} />}</i>
+      </button>
+      {open && (
+        <div style={{ padding: "4px 0 14px" }}>
+          <label className={m("f")}>Что сделали и что получилось
+            <textarea value={text} maxLength={ANSWER.max} rows={3} style={{ minHeight: 84 }} placeholder="Пара предложений своими словами" onChange={(e) => setDraft(e.target.value)} />
+          </label>
+          <button className={m("main")} style={{ marginTop: 10 }} disabled={busy || text.trim().length < ANSWER.min || (on && text === saved)} onClick={() => send(true)}>{busy ? "Сохраняем…" : on ? "Сохранить" : "Засчитать практику"}</button>
+          {on ? <button className={m("link")} disabled={busy} onClick={() => send(false)}>Снять отметку</button>
+            : <small style={{ marginTop: 8 }}>{text.trim().length < ANSWER.min ? `От ${ANSWER.min} знаков, сейчас ${text.trim().length}. ` : ""}Ответ видите вы и команда MNTR</small>}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -52,6 +69,7 @@ function GoalCard() {
           {plan && plan.tasks.length > 0 && <GoalBar plan={plan} />}
         </button>
         {next >= 0 && <div style={{ marginBottom: -8 }}><GoalTasks one={next} /></div>}
+        {reviewOpen(month.id, today) && !plan?.review && <button className={m("main")} style={{ marginTop: 14 }} onClick={() => push({ type: "goal", review: true })}>Подвести итог, +{DEED_XP.review}</button>}
         {!plan?.tasks.length && <button className={m("main")} style={{ marginTop: 14 }} onClick={() => push({ type: "goal" })}>Разложить на задачи</button>}
       </section>
     );

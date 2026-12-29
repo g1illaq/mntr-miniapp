@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { haptic } from "@/lib/client";
 import {
   humanDate, JOIN_DAYS, OUTCOMES, PLAN_FROM_HOUR, PLAN_ITEMS, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR,
-  SPRINT_GIFT, SPRINT_TEXT, SPRINT_WEEKS, SPRINT_XP, STREAK_DAYS, type Mark, type Outcome, type SprintDay, type SprintState,
+  CAPS, SPRINT_TEXT, SPRINT_WEEKS, SPRINT_XP, STREAK_DAYS, type Mark, type Outcome, type SprintDay, type SprintState,
 } from "@/lib/community";
 import { errorText, useCommunityData } from "@/lib/community-client";
 import { plural, points } from "@/lib/gamification";
@@ -100,7 +100,7 @@ function GoalCard({ s, send }: { s: Live; send: Send }) {
       {s.canEditGoal && <button className={m("link")} onClick={() => setEdit(true)}>Изменить цель</button>}
       {s.canFinish && (
         <div style={{ marginTop: 14 }}>
-          <small style={{ marginBottom: 8 }}>Получилось? За достигнутую цель +{points(SPRINT_XP.goal)}</small>
+          <small style={{ marginBottom: 8 }}>Получилось? За честный итог +{points(SPRINT_XP.finish)}, даже если не вышло</small>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }} role="group" aria-label="Итог спринта">
             {OUTCOMES.map((o) => <button key={o.key} className={m("pill")} aria-pressed={g.outcome === o.key} onClick={() => run(() => send("finish", { outcome: o.key satisfies Outcome }))}>{o.label}</button>)}
           </div>
@@ -276,11 +276,11 @@ function Body({ s, send }: { s: Live; send: Send }) {
       <section className={m("panel facts")}>
         {([
           [`План ${PLAN_TIME}`, SPRINT_XP.plan], [`Отчёт ${REPORT_TIME}`, SPRINT_XP.report],
-          ["Все пункты сделаны", SPRINT_XP.done], ["Сделана часть", SPRINT_XP.part],
-          [`Каждые ${STREAK_DAYS} полных дня подряд`, SPRINT_XP.streak], ["Цель спринта достигнута", SPRINT_XP.goal],
+          [`Каждые ${STREAK_DAYS} полных дня подряд`, SPRINT_XP.streak], ["Итог спринта", SPRINT_XP.finish],
         ] as const).map(([t, v]) => <div key={t} className={m("bar")}><span style={{ fontSize: 15 }}>{t}</span><b style={{ flex: "none" }}>+{points(v)}</b></div>)}
-        <small>Время московское. Не заполнили вовремя: блок закрывается и баллов не даёт. Записаться можно в первые {JOIN_DAYS} дня. Бот напомнит, когда откроются план и отчёт.</small>
-        <small>{SPRINT_GIFT.title}: {SPRINT_GIFT.note.toLowerCase()}. Участники видят ваше имя и баллы, а цель, планы и отчёты только команда MNTR.</small>
+        <p className={m("rule")}>Не успели вовремя: <b>0 баллов</b> за этот блок. Время <b>московское</b>, бот напомнит.</p>
+        <p className={m("rule")}>За отчёт баллы одинаковые, <b>даже если сделано не всё</b>. За спринт до <b>{CAPS.sprint}</b> в рейтинг месяца.</p>
+        <p className={m("rule")}>Записаться можно в первые <b>{JOIN_DAYS} дня</b>. Участники видят имя и баллы, остальное только команда MNTR.</p>
       </section>
     </>
   );

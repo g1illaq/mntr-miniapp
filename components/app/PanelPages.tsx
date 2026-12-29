@@ -1,7 +1,7 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { ask } from "@/lib/ask";
-import { ACTIVE_FROM, currentMonth, humanDate, MONTHS, monthNo, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINT_XP, TIP, TOP_GIFT, type CommunityEvent, type MemberStat, type QuestionsState, type SprintState, type StatsState, type TipsState } from "@/lib/community";
+import { ACTIVE_FROM, currentMonth, humanDate, MONTHS, monthNo, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, PARTS, BOOK_FROM, CAPS, SPRINT_XP, TIP, type Part, type CommunityEvent, type MemberStat, type QuestionsState, type SprintState, type StatsState, type TipsState } from "@/lib/community";
 import { errorText, useCommunityData } from "@/lib/community-client";
 import { formatDate, plural } from "@/lib/gamification";
 import { useApp } from "./ctx";
@@ -116,22 +116,23 @@ export function PeoplePage({ data, start }: { data: StatsState; start: PeopleFil
   );
 }
 
+const KEYS = Object.keys(CAPS) as Part[];
 export function RankingPage({ data }: { data: StatsState }) {
   const { push } = useApp();
   const [key, setKey] = useState<"month" | "points">("month");
   const list = crowd(data).sort((a, b) => b[key] - a[key]), scored = list.filter((x) => x[key] > 0);
   return (
     <>
-      <Head title="Рейтинг" note="Баллы за уроки, заметки и статьи. Команда в рейтинге не участвует">
+      <Head title="Рейтинг" note="Учёба, дело, комьюнити и спринт. Команда в рейтинге не участвует">
         <Chips value={key} set={setKey} list={[["month", "За месяц"], ["points", "За всё время"]]} />
       </Head>
       <Tiles list={[
         ["С баллами", scored.length, `из ${list.length} участников`], ["Начислено", list.reduce((n, x) => n + x[key], 0), key === "month" ? "баллов за месяц" : "баллов за всё время"],
-        ["Активный месяц", list.filter((x) => x.month >= ACTIVE_FROM).length, `от ${ACTIVE_FROM} баллов, дают знак`], [TOP_GIFT.title, TOP_GIFT.places, "лучшим за месяц"],
+        ["Активный месяц", list.filter((x) => x.month >= ACTIVE_FROM).length, `от ${ACTIVE_FROM} баллов, дают знак`], ["Могут получить книгу", list.filter((x) => x.parts.month.study >= BOOK_FROM).length, `от ${BOOK_FROM} баллов за учёбу`],
       ]} />
-      <Table heads={["Участник", ">Место", ">Баллы", ">Уроков", ">Заметок", "Был"]} empty="Участников пока нет" rows={list.map((x, i) => ({
+      <Table heads={["Участник", ">Место", ">Баллы", ...KEYS.map((k) => `>${PARTS[k]}`), ...(key === "month" ? [">Рост"] : []), "Был"]} empty="Участников пока нет" rows={list.map((x, i) => ({
         key: x.id, open: () => push({ type: "admin", member: x.id }),
-        cells: [<Who key="w" x={x} i={i} />, x[key] ? list.findIndex((y) => y[key] === x[key]) + 1 : "–", <b key="p">{number(x[key])}</b>, number(x.lessons), number(x.notes), <Seen key="s" x={x} />],
+        cells: [<Who key="w" x={x} i={i} />, x[key] ? list.findIndex((y) => y[key] === x[key]) + 1 : "–", <b key="p">{number(x[key])}</b>, ...KEYS.map((k) => number(x.parts[key][k])), ...(key === "month" ? [x.plus > 0 ? `+${number(x.plus)}` : number(x.plus)] : []), <Seen key="s" x={x} />],
       }))} />
     </>
   );

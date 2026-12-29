@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { openLink } from "@/lib/client";
-import { CHAT_LINKS, CHATS, MANAGER, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, QUESTION, TIP, type ChatLinks } from "@/lib/community";
+import { CHAT_LINKS, CHATS, currentMonth, MANAGER, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, QUESTION, TIP, type ChatLinks } from "@/lib/community";
 import { errorText, useCommunityData } from "@/lib/community-client";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
 import { LoadFailed } from "./Rating";
-import { ACTIVITY, Gifts, PointTiles, SPRINT } from "./Points";
+import { Books, Gifts, PointRules } from "./Points";
 
 // Число или короткое слово впереди, чтобы список читался взглядом
 const PARTS: [string, string, string][] = [
@@ -63,7 +63,7 @@ export function ChatsView() {
 }
 
 export function AboutView() {
-  const { pop, admin } = useApp();
+  const { pop, admin, community } = useApp();
   const { data, send } = useCommunityData<ChatLinks>("chats");
   const [edit, setEdit] = useState(false);
   return (
@@ -75,20 +75,25 @@ export function AboutView() {
         <section className={m("panel")}>{CHAT_LINKS.map((c) => <LinkForm key={c.key + (data[c.key] || "")} name={c.key} title={c.title} start={data[c.key] || ""} send={send} />)}<button className={m("link")} onClick={() => setEdit(false)}>Готово</button></section>
       ) : <button className={m("link")} onClick={() => setEdit(true)}>Изменить ссылки, видите только вы</button>)}
       <section className={m("panel")}>
-        <h2>Баллы активности</h2>
-        <PointTiles list={ACTIVITY} />
-        <h2 style={{ marginTop: 22 }}>Что они дают</h2>
-        <Gifts />
+        <h2>За что баллы</h2>
+        <PointRules />
         <p className={m("rule")}>Каждый месяц счёт <b>с нуля</b>. Общий <b>сохраняется</b>.</p>
       </section>
       <section className={m("panel")}>
-        <h2>Баллы спринта</h2>
-        <PointTiles list={SPRINT} />
+        <h2>Что дают баллы</h2>
+        <Gifts />
+      </section>
+      <section className={m("panel")}>
+        <h2>3 книги каждый месяц</h2>
+        <Books month={currentMonth(community.state.today).id} />
+      </section>
+      <section className={m("panel")}>
+        <h2>Время спринта</h2>
         <div className={m("gifts")}>
           <div><strong>{PLAN_FROM_HOUR}:00–{PLAN_UNTIL_HOUR}:00</strong><span>План на день</span></div>
           <div><strong>{REPORT_FROM_HOUR}:00–{REPORT_UNTIL_HOUR}:00</strong><span>Отчёт за день</span></div>
         </div>
-        <p className={m("rule")}>Опоздали? <b>0 баллов</b> за этот блок, прежние <b>не сгорают</b>. Время московское, рейтинг у спринта свой.</p>
+        <p className={m("rule")}>Опоздали? <b>0 баллов</b> за этот блок, прежние <b>не сгорают</b>. Время московское, баллы спринта идут в <b>рейтинг месяца</b>.</p>
       </section>
       <section className={m("panel")}>
         <h2>Что здесь есть</h2>

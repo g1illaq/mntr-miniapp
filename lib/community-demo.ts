@@ -24,7 +24,8 @@ export async function demo(method: string, path: string, b?: any): Promise<any> 
   if (path === "questions") return { team: false, list: [] };
   if (path === "chats") return {};
   if (path === "events" || path === "tips") return [];
-  if (path === "goal") { goals = { ...goals, [b.month]: b.text }; if (b.plan) plans = { ...plans, [b.month]: b.plan }; }
+  if (path === "goal" && b.review) plans = { ...plans, [b.month]: { ...(plans[b.month] || { measure: "", by: "", tasks: [] }), review: { ...b.review, at: "2027-01-22T09:00:00Z" } } };
+  else if (path === "goal") { goals = { ...goals, [b.month]: b.text }; if (b.plan) plans = { ...plans, [b.month]: b.plan }; }
   if (path === "members") {
     if (!profile) return { members: others };
     const { goal: _goal, show, ...p } = profile;
