@@ -29,10 +29,11 @@ export const TOPICS = [
   { key: "health", title: "Энергия и здоровье", note: "Сон, силы и забота о теле" },
   { key: "finance", title: "Финансовая грамотность", note: "Деньги, инвестиции, правила сделок" },
   { key: "ai", title: "ИИ", note: "Нейросети, промты и инструменты" },
-  { key: "learning", title: "Эффективное обучение", note: "Чтение, речь и книги" },
+  { key: "learning", title: "Эффективное обучение", note: "Чтение, речь и общение" },
   { key: "marketing", title: "Маркетинг и продажи", note: "Профессии, продвижение и заработок" },
   { key: "values", title: "Духовность и религия", note: "Коран, намерение, внутренняя опора" },
   { key: "biohacking", title: "Биохакинг", note: "Анализы, питание, сон и восстановление" },
+  { key: "library", title: "Библиотека комьюнити", note: "Книги с отзывами и рецензиями" },
 ] as const;
 export type Topic = (typeof TOPICS)[number]["key"];
 export const isTopic = (v: unknown): v is Topic => TOPICS.some((t) => t.key === v);
@@ -45,7 +46,7 @@ const TAG_TOPIC: [string, Topic][] = [
   ["здоровье", "health"], ["биохакинг", "biohacking"],
   ["привычки", "habits"], ["фокус", "habits"],
   ["цели", "goals"], ["эффективность", "goals"],
-  ["обучение", "learning"], ["библиотека", "learning"], ["softskills", "learning"],
+  ["обучение", "learning"], ["библиотека", "library"], ["softskills", "learning"],
   ["фундамент", "foundation"], ["саморазвитие", "foundation"],
 ];
 export const topicOf = (saved: string | null | undefined, tags: string[]): Topic | null =>

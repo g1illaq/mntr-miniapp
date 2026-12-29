@@ -40,7 +40,7 @@ export function ItemView({ id }: { id: number }) {
   if (item.kind === "promo" && !item.topic) return <Layer><main className={m("view")}><BackButton onClick={pop} /><Bonuses /></main></Layer>;
   // Видео из одного урока сразу открываем плеером
   if (item.kind === "video" && item.lessons.length === 1) return <LessonView id={item.id} lessonKey={item.lessons[0].key} />;
-  return item.lessons.length > 0 || item.kind === "course" ? <CourseView item={item} /> : <ArticleView item={item} />;
+  return item.lessons.length > 0 || item.kind === "course" || (item.kind === "collection" && item.topic === "library") ? <CourseView item={item} /> : <ArticleView item={item} />;
 }
 
 // Синяя шапка экрана: где мы и как называется
@@ -57,10 +57,11 @@ export function Stats({ list }: { list: LibraryItem[] }) {
   const out = list.reduce((n, i) => n + releasedCount(i), 0);
   const done = list.reduce((n, i) => n + courseProgress(i, progress).done, 0);
   const { sec, more } = studyTime(list);
-  const u = list.length === 1 ? unit(list[0].kind) : unit("course");
+  const books = list[0]?.topic === "library";
+  const u = books || list.length === 1 ? unit(list[0].kind) : unit("course");
   const cells: [string, string][] = [];
   if (total) cells.push([`${total}`, `${plural(total, u.one, u.few, u.many)} всего`]);
-  if (sec) cells.push([formatDuration(sec), more ? "минимум на весь курс" : "на весь курс"]);
+  if (sec) cells.push([formatDuration(sec), (more ? "минимум " : "") + (books ? "на всё" : "на весь курс")]);
   if (total) cells.push([`${out}`, out < total ? `уже вышло, впереди ещё ${total - out}` : "вышло, доступны все"], [`${done}`, "пройдено вами"]);
   return cells.length ? <div className="stat-grid">{cells.map(([n, t]) => <div key={t}><b>{n}</b><small>{t}</small></div>)}</div> : null;
 }
@@ -116,12 +117,12 @@ function CourseView({ item }: { item: LibraryItem }) {
       <div className="sheet-body">
         {(item.subtitle || item.body) && (
           <section className="panel lead">
-            <h2>О чём курс</h2>
+            <h2>{item.topic === "library" ? "Что здесь" : "О чём курс"}</h2>
             {item.subtitle && <p>{item.subtitle}</p>}
             {makhraj > 0 && <p>Кроме уроков внутри <strong>{makhraj}</strong> {plural(makhraj, "видео", "видео", "видео")} о махрадже.</p>}
             {item.body && (
               <>
-                <button className="more" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen}>{aboutOpen ? "Свернуть описание" : "Подробнее о курсе"}</button>
+                <button className="more" onClick={() => setAboutOpen((v) => !v)} aria-expanded={aboutOpen}>{aboutOpen ? "Свернуть описание" : item.topic === "library" ? "Подробнее" : "Подробнее о курсе"}</button>
                 {aboutOpen && <Prose text={item.body} skip={item.title} />}
               </>
             )}

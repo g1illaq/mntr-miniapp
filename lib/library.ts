@@ -242,7 +242,8 @@ export function buildItem(post: PostRow, rows: LessonRow[], learners: number, mo
   return {
     id: post.id,
     messageId: post.message_id,
-    kind: kindOf(tags, lessons, visible, caption),
+    // Раздел библиотеки остаётся подборкой, даже пока в него не перенесли ни одной книги
+    kind: topic === "library" && (lessons.length || !post.body_own) ? "collection" : kindOf(tags, lessons, visible, caption),
     title,
     subtitle: post.summary ?? asCourse(subtitleOf(caption, raw)),
     body: post.body_own ?? cleanBody(caption, post.body),

@@ -95,21 +95,21 @@ function SubCourse({ item, no }: { item: LibraryItem; no: number }) {
 // Тема, а с chat её блок «Материалы из чата»: он открывается отдельным экраном, как курс
 export function TopicView({ topic, chat = false }: { topic: Topic; chat?: boolean }) {
   const { items, admin, push } = useApp();
-  const t = TOPICS.find((x) => x.key === topic)!;
+  const t = TOPICS.find((x) => x.key === topic)!, books = topic === "library";
   const all = items.filter((i) => i.topic === topic), list = all.filter((i) => i.fromChat === chat);
   const inChat = chat ? 0 : all.length - list.length;
   const count = (n: number) => `${n} ${plural(n, "материал", "материала", "материалов")}`;
   return (
     <main className="read light">
       <TopBar />
-      <Hero over={chat ? t.title : "Курс"} title={chat ? "Материалы из чата" : t.title} />
+      <Hero over={chat ? t.title : books ? "Материалы" : "Курс"} title={chat ? "Материалы из чата" : t.title} />
       <div className="sheet-body with-nav">
         <section className="panel lead">
-          <h2>{chat ? "Что здесь" : "О чём курс"}</h2>
+          <h2>{chat || books ? "Что здесь" : "О чём курс"}</h2>
           <p>{chat ? "Полезное, чем участники делились в чате по этой теме." : topicAbout(topic)}</p>
         </section>
         {list.length > 0 && <Stats list={list} />}
-        {list.length > 0 && <h2 className="split">{chat ? "Материалы" : "Подкурсы"}<b>{list.length}</b></h2>}
+        {list.length > 0 && <h2 className="split">{chat ? "Материалы" : books ? "Разделы" : "Подкурсы"}<b>{list.length}</b></h2>}
         {list.map((i, n) => <SubCourse key={i.id} item={i} no={n + 1} />)}
         {!list.length && !inChat && <section className="panel lead"><h2>Здесь пока пусто</h2><p>Первые материалы скоро появятся</p></section>}
         {!chat && (inChat > 0 || admin) && (

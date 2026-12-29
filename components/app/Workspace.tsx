@@ -679,7 +679,7 @@ export function Workspace({ member, account }: { member?: number; account: React
                 (libraryFilter === "Все" || libraryFilter === "Из чата" ? (
                 <Table heads={["Материал", "Тема", "Размещение", ">Готово", ">Изучали"]} rows={blocks.filter((i) => libraryFilter === "Все" || i.fromChat).map((i) => ({
                   key: i.id, open: () => (i.lessons.length ? select(i.id) : open(i, "settings")),
-                  cells: [<span key="t"><b>{i.title}</b><small>{!i.lessons.length ? "Статья" : missing(i) ? `ждут загрузки: ${missing(i)}` : "всё загружено"}</small></span>, <small key="n">{topicName(i)}</small>, <span key="p" className="mn-badge">{i.fromChat ? "Из чата" : "Основные"}</span>, i.lessons.length ? `${i.lessons.length - missing(i)} из ${i.lessons.length}` : "–", i.learners],
+                  cells: [<span key="t"><b>{i.title}</b><small>{!i.lessons.length ? (i.kind === "collection" ? "Пока пусто" : "Статья") : missing(i) ? `ждут загрузки: ${missing(i)}` : "всё загружено"}</small></span>, <small key="n">{topicName(i)}</small>, <span key="p" className="mn-badge">{i.fromChat ? "Из чата" : "Основные"}</span>, i.lessons.length ? `${i.lessons.length - missing(i)} из ${i.lessons.length}` : "–", i.learners],
                 }))} />
               ) : (
                 <section className="m-panel">
