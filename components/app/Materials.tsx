@@ -36,11 +36,12 @@ export function Materials() {
       <h2 className={m("sub")}>Темы</h2>
       <div className={m("two")}>
         {TOPICS.map((t, i) => {
-          const n = items.filter((x) => x.topic === t.key).length;
+          const list = items.filter((x) => x.topic === t.key), inside = list.reduce((s, x) => s + lessonCount(x), 0), n = list.length;
+          const blocks = t.key === "library" ? plural(n, "раздел", "раздела", "разделов") : plural(n, "курс", "курса", "курсов");
           return (
             <button key={t.key} className={m(`dir ${TONES[(i + (i >> 1)) % 4]}`)} onClick={() => push({ type: "topic", key: t.key })}>
-              <span><b>{t.title}</b><small>{n ? `${n} ${plural(n, "материал", "материала", "материалов")}` : "Скоро"}</small></span>
-              <span>{topicArt(t.key)}</span>
+              <span><b>{t.title}</b><small>{n ? `${n} ${blocks}` : "Скоро"}{inside > 0 && <><br />{inside} {plural(inside, "материал", "материала", "материалов")}</>}</small></span>
+              <span style={{ zoom: 0.84 }}>{topicArt(t.key)}</span>
             </button>
           );
         })}
@@ -108,7 +109,7 @@ export function TopicView({ topic, chat = false }: { topic: Topic; chat?: boolea
           <h2>{chat || books ? "Что здесь" : "О чём курс"}</h2>
           <p>{chat ? "Полезное, чем участники делились в чате по этой теме." : topicAbout(topic)}</p>
         </section>
-        {list.length > 0 && <Stats list={list} />}
+        {list.length > 0 && <Stats list={list} topic />}
         {list.length > 0 && <h2 className="split">{chat ? "Материалы" : books ? "Разделы" : "Подкурсы"}<b>{list.length}</b></h2>}
         {list.map((i, n) => <SubCourse key={i.id} item={i} no={n + 1} />)}
         {!list.length && !inChat && <section className="panel lead"><h2>Здесь пока пусто</h2><p>Первые материалы скоро появятся</p></section>}

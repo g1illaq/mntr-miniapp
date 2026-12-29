@@ -51,14 +51,15 @@ export function Hero({ over, title }: { over?: string; title: string }) {
 export const releasedCount = (i: LibraryItem) => lessonCount({ ...i, lessons: i.lessons.filter((l) => !pendingLesson(l)) });
 
 // Четыре числа о курсе: сколько уроков, сколько времени, сколько вышло и сколько пройдено
-export function Stats({ list }: { list: LibraryItem[] }) {
+// В теме лежат и видео, и тексты, и файлы, поэтому там считаем материалы
+export function Stats({ list, topic = false }: { list: LibraryItem[]; topic?: boolean }) {
   const { progress } = useApp();
   const total = list.reduce((n, i) => n + lessonCount(i), 0);
   const out = list.reduce((n, i) => n + releasedCount(i), 0);
   const done = list.reduce((n, i) => n + courseProgress(i, progress).done, 0);
   const { sec, more } = studyTime(list);
   const books = list[0]?.topic === "library";
-  const u = books || list.length === 1 ? unit(list[0].kind) : unit("course");
+  const u = unit(topic ? "collection" : list[0].kind);
   const cells: [string, string][] = [];
   if (total) cells.push([`${total}`, `${plural(total, u.one, u.few, u.many)} всего`]);
   if (sec) cells.push([formatDuration(sec), (more ? "минимум " : "") + (books ? "на всё" : "на весь курс")]);
