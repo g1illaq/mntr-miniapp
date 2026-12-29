@@ -49,20 +49,8 @@
 .m-nav button[aria-current] { flex: 2.7; background: #fff; color: var(--ink); }
 .m-nav button[aria-current] span { display: inline; }
 
-.m-task { display: flex; gap: 10px; margin-bottom: 14px; }
-.m-task > div:first-child { flex: 1; min-width: 0; }
-.m-task h2 { font-size: 19px; margin-top: 5px; min-height: 50px; }
-.m-gauge { position: relative; width: 138px; flex: none; }
-.m-gauge p { position: absolute; inset: 36px 0 auto; text-align: center; font-size: 30px; line-height: 1.2; font-weight: 300; }
-.m-gauge p b { font-size: 15px; font-weight: 500; }
-.m-gauge path { transition: opacity .6s; }
-.m-tile { min-height: 122px; border-radius: 28px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; border: 1px solid var(--m-line); background: var(--m-glass); -webkit-backdrop-filter: blur(22px); backdrop-filter: blur(22px); }
-.m-tile.m-blue { background: linear-gradient(165deg, #2f6fe8, #1b469f); border-color: transparent; }
-.m-tile b { display: block; font-size: 15px; line-height: 1.3; font-weight: 600; }
 .m-num { font-size: 38px; line-height: 1; font-weight: 300; letter-spacing: -1px; }
 .m-num em { font-style: normal; font-size: 13px; line-height: normal; font-weight: 600; letter-spacing: 0; margin-left: 7px; }
-.m-orbs { display: flex; }
-.m-orbs .m-ava + .m-ava { margin-left: -7px; }
 
 .m-ava { width: 42px; height: 42px; border-radius: 50%; flex: none; object-fit: cover; background: radial-gradient(circle at 35% 30%, #fff, #a9c4fa); color: var(--ink); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; overflow: hidden; }
 .m-ava.m-c1 { background: radial-gradient(circle at 35% 30%, #9cc3ff, #3f7deb); }
@@ -216,9 +204,13 @@
 
 /* Главная: цель и сводка */
 .m-goal-card h2 { overflow-wrap: anywhere; }
-.m-stats { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--m-line); }
-.m-stats b { display: block; font-size: 30px; line-height: 1.1; font-weight: 300; letter-spacing: -1px; }
-.m-view .m-stats small { line-height: 1.3; margin-top: 3px; }
+.m-home { gap: 14px; }
+.m-view.m-home > .m-grow { min-height: 56px; }
+.m-today { padding-top: 4px; padding-bottom: 4px; }
+.m-today .m-item { min-height: 62px; }
+.m-today .m-item > i { margin-right: -3px; }
+.m-today .m-item b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.m-today:empty { display: none; }
 
 .m-todo { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; font-size: 15px; line-height: 1.35; }
 .m-todo span { overflow-wrap: anywhere; }
@@ -289,8 +281,6 @@
   .m-dir { padding: 13px 12px; }
   .m-dir > span:last-child:not(:first-child) { zoom: .72; }
   .m-big { font-size: 32px; }
-  .m-gauge { width: 112px; }
-  .m-gauge p { top: 26px; font-size: 24px; }
 }
 
 /* Админка в браузере */

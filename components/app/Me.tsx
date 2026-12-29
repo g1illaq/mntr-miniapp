@@ -58,6 +58,7 @@ export function Me() {
           {community.status === "ready" && <button className={m("pill")} onClick={editProfile}>Анкета</button>}
         </div>
         <section className={m("panel")} style={{ paddingTop: 6, paddingBottom: 6 }}>
+          <button className={m("item")} onClick={() => push({ type: "mine" })}><span><b>Мои материалы</b><small>Поиск, избранное, заметки и пройденное</small></span><Ico n="next" size={20} /></button>
           <button className={m("item")} onClick={() => push({ type: "rating" })}>
             <span><b>Рейтинг активности</b><small>{own ? `${points(own.points)} за месяц${own.place ? `, ${own.place} место` : ""}` : "Баллы за уроки и заметки, подарки месяца"}</small></span><Ico n="next" size={20} />
           </button>

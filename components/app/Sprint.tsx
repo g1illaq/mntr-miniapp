@@ -35,25 +35,13 @@ function step(s: Live): string {
   return t?.report === "ok" ? `День закрыт, +${points(t.points)}` : "Завтра новый день";
 }
 
-export function SprintCard() {
+// Строка на главной и в разделе «Я»: видна, пока спринт идёт или скоро начнётся. На главной впереди то, что сделать
+export function SprintRow({ home = false }: { home?: boolean }) {
   const { push } = useApp();
   const { data } = useCommunityData<SprintState>("sprint");
   if (!visible(data)) return null;
-  return (
-    <button className={m("panel")} style={{ width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "14px 18px" }} onClick={() => push({ type: "sprint" })}>
-      <span style={{ flex: 1 }}>
-        <small>{data.sprint.title}{data.running && `, день ${dayNo(data)} из ${data.sprint.length}`}</small>
-        <b style={{ fontWeight: 600, display: "block", marginTop: 2 }}>{step(data)}</b>
-      </span>
-      <Ico n="next" size={20} />
-    </button>
-  );
-}
-// Строка в разделе «Я»: видна тогда же, когда карточка на главной
-export function SprintRow() {
-  const { push } = useApp();
-  const { data } = useCommunityData<SprintState>("sprint");
-  return visible(data) && <button className={m("item")} onClick={() => push({ type: "sprint" })}><span><b>{data.sprint.title}</b><small>{step(data)}</small></span><Ico n="next" size={20} /></button>;
+  const name = `${data.sprint.title}${home && data.running ? `, день ${dayNo(data)} из ${data.sprint.length}` : ""}`;
+  return <button className={m("item")} onClick={() => push({ type: "sprint" })}><span>{home ? <><small>{name}</small><b>{step(data)}</b></> : <><b>{name}</b><small>{step(data)}</small></>}</span><Ico n="next" size={20} /></button>;
 }
 
 // Отправка с общей ошибкой и блокировкой кнопки

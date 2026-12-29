@@ -10,7 +10,7 @@ export type Tab = "home" | "calendar" | "materials" | "people" | "me";
 export type Route =
   | { type: "item"; id: number }
   | { type: "lesson"; id: number; key: string }
-  | { type: "notes" | "library" | "path" | "mine" | "remove" | "rating" | "sprint" | "about" | "tips" }
+  | { type: "notes" | "library" | "path" | "mine" | "remove" | "rating" | "sprint" | "about" | "tips" | "chats" }
   | { type: "goal"; step?: number }
   | { type: "topic"; key: Topic; chat?: boolean }
   | { type: "bonus"; key: string }

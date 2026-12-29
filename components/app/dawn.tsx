@@ -54,21 +54,6 @@ export function Dots({ level }: { level: number }) {
   );
 }
 
-const TICKS = Array.from({ length: 40 }, (_, i) => {
-  const a = Math.PI * (1 - (i + 0.5) / 40), c = Math.cos(a), s = Math.sin(a);
-  return `M${(70 + 54 * c).toFixed(1)} ${(70 - 54 * s).toFixed(1)}L${(70 + 67 * c).toFixed(1)} ${(70 - 67 * s).toFixed(1)}`;
-});
-export function Gauge({ done, all }: { done: number; all: number }) {
-  return (
-    <div className={m("gauge")}>
-      <svg width="100%" viewBox="0 0 140 76" fill="none" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" aria-hidden>
-        {TICKS.map((d, i) => <path key={i} d={d} opacity={i < (done / all) * 40 ? 1 : 0.28} />)}
-      </svg>
-      <p>{done}<b> из {all}</b></p>
-    </div>
-  );
-}
-
 export function MonthPic({ month, look = "", note, mark }: { month: Month; look?: "" | "shut" | "cur"; note?: string; mark?: boolean }) {
   return (
     <div className={m(`pic ${look}`)}>

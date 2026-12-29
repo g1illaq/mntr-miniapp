@@ -18,8 +18,8 @@ export function GoalBar({ plan }: { plan: GoalPlan }) {
   );
 }
 
-// Задачи цели. only: показать одну неделю
-export function GoalTasks({ only }: { only?: number }) {
+// Задачи цели. only: показать одну неделю, one: одну задачу
+export function GoalTasks({ only, one }: { only?: number; one?: number }) {
   const { community, setGoal } = useApp();
   const { today, goals, plans } = community.state;
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export function GoalTasks({ only }: { only?: number }) {
     await setGoal(month, goals[month], { ...plan, tasks: plan.tasks.map((t, n) => (n === i ? { ...t, done: !t.done } : t)) });
     setBusy(false);
   };
-  return plan.tasks.map((t, i) => (only === undefined || t.week === only) && (
+  return plan.tasks.map((t, i) => (only === undefined || t.week === only) && (one === undefined || i === one) && (
     <button key={i} className={m("todo")} role="checkbox" aria-checked={t.done} disabled={busy} onClick={() => toggle(i)}>
       <i className={m(t.done ? "tick on" : "tick")}>{t.done && <Ico n="ok" size={16} />}</i><span>{t.text}</span>
     </button>

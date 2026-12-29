@@ -1,47 +1,31 @@
 "use client";
 
 import { useState } from "react";
-import { courseProgress, plural } from "@/lib/gamification";
+import { plural } from "@/lib/gamification";
 import { toPass } from "@/lib/lesson-parts";
 import { useEvents } from "@/lib/community-client";
-import { currentMonth, doneIn, GOAL_CALL, GOAL_MAX, GOAL_PRACTICE, goalWeek, humanDate, monthNo, MONTHS, MONTHS_OF, opensOn } from "@/lib/community";
+import { currentMonth, doneIn, GOAL_CALL, GOAL_MAX, GOAL_PRACTICE, goalWeek, humanDate, monthNo, MONTHS, opensOn } from "@/lib/community";
 import { useApp } from "./ctx";
 import { GoalBar, GoalTasks } from "./Goal";
-import { SprintCard } from "./Sprint";
-import { Avatar, Gauge, Ico, m } from "./dawn";
+import { SprintRow } from "./Sprint";
+import { Ico, m } from "./dawn";
 
-function PracticeCard() {
-  const { community, markPractice, push } = useApp();
-  const { today, done, goals } = community.state;
-  const month = currentMonth(today), closed = doneIn(done, month), all = month.practices.length;
-  if (!all) {
-    return <section className={m("panel")}><h2>Практики месяца скоро появятся</h2><small>Загляните сюда позже</small></section>;
-  }
-  const week = month.practices.findIndex((_, i) => !closed.includes(i));
-  const finished = week < 0;
-  const open = !finished && opensOn(month.id, week) <= today;
-  const needGoal = open && month.practices[week] === GOAL_PRACTICE && !goals[month.id]; // без цели отмечать нечего
-  const label = finished ? "Все практики закрыты" : open ? `Практика недели ${week + 1}` : `Откроется ${humanDate(opensOn(month.id, week))}`;
+// Практика недели одной строкой. Отметили: строка остаётся с галочкой, повторное нажатие снимает отметку
+function PracticeRow() {
+  const { community, markPractice } = useApp();
+  const { today, done } = community.state;
+  const [just, setJust] = useState<number | null>(null);
+  const month = currentMonth(today), closed = doneIn(done, month);
+  // Про цель здесь не напоминаем: её просит карточка выше, а записанная цель отмечает практику сама
+  const next = month.practices.findIndex((p, i) => p !== GOAL_PRACTICE && !closed.includes(i) && opensOn(month.id, i) <= today);
+  const week = just ?? next;
+  if (week < 0) return null;
+  const on = closed.includes(week);
   return (
-    <section className={m("panel")}>
-      <div className={m("task")}>
-        <div>
-          <small>{label}</small>
-          <h2>{finished ? `${MONTHS[monthNo(month.id) - 1]} пройден` : month.practices[week]}</h2>
-        </div>
-        <Gauge done={closed.length} all={all} />
-      </div>
-      {needGoal ? (
-        <button className={m("main")} onClick={() => push({ type: "goal", step: 0 })}>Записать цель</button>
-      ) : !finished && (
-        <button className={m(open ? "main check" : "main")} disabled={!open} onClick={() => markPractice(month.id, week, true)}>
-          {open ? <><span>Сделано</span><i><Ico n="ok" size={18} /></i></> : "Пока закрыта"}
-        </button>
-      )}
-      {closed.length > 0 && (
-        <button className={m("link")} onClick={() => markPractice(month.id, Math.max(...closed), false)}>Отменить последнюю отметку</button>
-      )}
-    </section>
+    <button className={m("item")} role="checkbox" aria-checked={on} onClick={() => { setJust(week); markPractice(month.id, week, !on); }}>
+      <span><small>Практика недели {week + 1}</small><b>{month.practices[week]}</b></span>
+      <i className={m(on ? "tick on" : "tick")}>{on && <Ico n="ok" size={16} />}</i>
+    </button>
   );
 }
 
@@ -58,7 +42,8 @@ function GoalCard() {
     setBusy(false);
   };
   if (goal) {
-    const week = goalWeek(month.id, today), some = plan?.tasks.some((t) => t.week === week);
+    // Здесь только следующий шаг, весь список открывается нажатием на карточку
+    const week = goalWeek(month.id, today), next = plan?.tasks.findIndex((t) => t.week === week && !t.done) ?? -1;
     return (
       <section className={m("panel goal-card")}>
         <button style={{ width: "100%" }} onClick={() => push({ type: "goal" })}>
@@ -66,8 +51,8 @@ function GoalCard() {
           <h2>{goal}</h2>
           {plan && plan.tasks.length > 0 && <GoalBar plan={plan} />}
         </button>
-        {some && <div style={{ marginTop: 8 }}><small>Задачи этой недели</small><GoalTasks only={week} /></div>}
-        <button className={m(plan?.tasks.length ? "link" : "main")} style={{ marginTop: plan?.tasks.length ? 4 : 14, marginBottom: plan?.tasks.length ? -8 : 0 }} onClick={() => push({ type: "goal" })}>{plan?.tasks.length ? "Весь план" : "Разложить на задачи"}</button>
+        {next >= 0 && <div style={{ marginBottom: -8 }}><GoalTasks one={next} /></div>}
+        {!plan?.tasks.length && <button className={m("main")} style={{ marginTop: 14 }} onClick={() => push({ type: "goal" })}>Разложить на задачи</button>}
       </section>
     );
   }
@@ -94,69 +79,50 @@ function GoalCard() {
   );
 }
 
-// Коротко о пройденном и вход туда, где остановились
-function Summary() {
-  const { items, acts, stats, progress, push, openLesson } = useApp();
+// Урок, на котором остановились, а у новичка вход в темы
+function LessonRow() {
+  const { items, progress, openLesson, setTab } = useApp();
   if (!items.length) return null;
-  const courses = items.filter((i) => i.kind !== "promo" && i.lessons.length > 1);
-  const finished = courses.filter((i) => courseProgress(i, progress).complete).length;
   const last = items.flatMap((item) => toPass(item.lessons).map((lesson) => ({ item, lesson, s: progress.lessons[lesson.key] })))
     .filter((x) => x.s?.status === "started" && x.item.kind !== "promo" && (x.lesson.playable || x.lesson.kind === "text"))
     .sort((a, b) => b.s.startedAt.localeCompare(a.s.startedAt))[0];
-  const cells: [number, string][] = [
-    [acts.length, plural(acts.length, "материал пройден", "материала пройдено", "материалов пройдено")],
-    [finished, `${plural(finished, "курс", "курса", "курсов")} из ${courses.length}`],
-    [stats.xp, plural(stats.xp, "балл", "балла", "баллов")],
-  ];
   return (
-    <section className={m("panel")} style={{ paddingBottom: 8 }}>
-      <button className={m("stats")} onClick={() => push({ type: "path" })} aria-label="Мой прогресс">
-        {cells.map(([n, t]) => <span key={t}><b>{n}</b><small>{t}</small></span>)}
-      </button>
-      <button className={m("item")} onClick={() => (last ? openLesson(last.item, last.lesson) : push({ type: "library" }))}>
-        <span><small>{last ? "Продолжить" : "Начать"}</small><b className="clamp-2">{last ? last.lesson.title : "Выбрать первый урок"}</b></span><Ico n="next" size={20} />
-      </button>
-    </section>
+    <button className={m("item")} onClick={() => (last ? openLesson(last.item, last.lesson) : setTab("materials"))}>
+      <span><small>{last ? "Продолжить урок" : "Уроки"}</small><b>{last ? last.lesson.title : "Выбрать урок"}</b></span><Ico n="next" size={20} />
+    </button>
   );
 }
 
 export function Home() {
-  const { community, items, setTab, openCalendar, push } = useApp();
+  const { community, items, openCalendar, push } = useApp();
   const { today } = community.state;
   const month = currentMonth(today);
   const next = useEvents(items).find((e) => e.date >= today);
-  const some = (community.people || []).slice(0, 3);
 
   return (
-    <main className={m("view")}>
+    <main className={m("view home")}>
       <div className={m("bar")}>
         <span style={{ fontSize: 15, fontWeight: 600 }}>Мы можем больше</span>
         <button className={m("pill")} onClick={() => push({ type: "about" })} aria-label="FAQ: как устроено комьюнити">FAQ</button>
       </div>
-      <h1 className={m("big")} style={{ fontSize: 42 }}>{MONTHS[monthNo(month.id) - 1]}<b>{month.theme || "Тема скоро"}</b></h1>
+      <h1 className={m("big")} style={{ fontSize: 38 }}>{MONTHS[monthNo(month.id) - 1]}<b>{month.theme || "Тема скоро"}</b></h1>
       <div className={m("grow")} />
       <GoalCard />
-      <Summary />
-      <SprintCard />
-      <PracticeCard />
-      <div className={m("two")}>
-        <button className={m("tile blue")} onClick={() => openCalendar(next?.date)}>
-          {next ? (
-            <>
-              <span className={m("num")}>{Number(next.date.slice(8))}<em>{MONTHS_OF[monthNo(next.date) - 1]}</em></span>
-              <span><b className="clamp-3">{next.title}</b><small>{[next.type, next.time].filter(Boolean).join(", ")}</small></span>
-            </>
-          ) : (
-            <><span className={m("num")}>0</span><span><b>Событий пока нет</b><small>Календарь</small></span></>
-          )}
-        </button>
-        <button className={m("tile")} onClick={() => setTab("people")}>
-          <span className={m("orbs")}>
-            {some.length ? some.map((p, i) => <Avatar key={p.id} name={p.name} photo={p.photo} i={i} />) : [0, 1, 2].map((i) => <Avatar key={i} name="" i={i} />)}
-          </span>
-          <span><b>Кто поможет</b><small>Наши компетенции</small></span>
+      <div className={m("chats")}>
+        <button onClick={() => push({ type: "chats" })}>
+          <Ico n="chat" size={24} /><span><b>Чаты комьюнити</b><small>Общий и женский чат</small></span><i>Открыть</i>
         </button>
       </div>
+      <section className={m("panel today")}>
+        <LessonRow />
+        <SprintRow home />
+        <PracticeRow />
+        {next && (
+          <button className={m("item")} onClick={() => openCalendar(next.date)}>
+            <span><small>{[humanDate(next.date), next.time, next.type.toLowerCase()].filter(Boolean).join(", ")}</small><b>{next.title}</b></span><Ico n="next" size={20} />
+          </button>
+        )}
+      </section>
     </main>
   );
 }

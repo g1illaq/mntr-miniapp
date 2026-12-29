@@ -6,6 +6,7 @@ import { CHAT_LINKS, CHATS, MANAGER, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FRO
 import { errorText, useCommunityData } from "@/lib/community-client";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
+import { LoadFailed } from "./Rating";
 import { ACTIVITY, Gifts, PointTiles, SPRINT } from "./Points";
 
 // Число или короткое слово впереди, чтобы список читался взглядом
@@ -32,6 +33,35 @@ function LinkForm({ name, title, start, send }: { name: string; title: string; s
   );
 }
 
+function Chats({ data, failed = false }: { data: ChatLinks | null; failed?: boolean }) {
+  return (
+    <div className={m("chats")}>
+      {!failed && CHATS.map((c) => (
+        <button key={c.key} disabled={!data?.[c.key]} onClick={() => openLink(data![c.key])}>
+          <Ico n="chat" size={24} /><span><b>{c.title}</b><small>{data && !data[c.key] ? "Скоро откроется" : c.note}</small></span><i>Перейти</i>
+        </button>
+      ))}
+      <button onClick={() => openLink(`https://t.me/${MANAGER}`)}>
+        <Ico n="me" size={24} /><span><b>Менеджер комьюнити</b><small>@{MANAGER}, поможет с любым вопросом</small></span><i>Написать</i>
+      </button>
+    </div>
+  );
+}
+
+// Чаты отдельным экраном: сюда ведёт кнопка на главной
+export function ChatsView() {
+  const { pop } = useApp();
+  const { data, failed, load } = useCommunityData<ChatLinks>("chats");
+  return (
+    <main className={m("view")}>
+      <BackButton onClick={pop} />
+      <h1 className={m("big")} style={{ fontSize: 36 }}>Чаты<b>комьюнити</b></h1>
+      {failed && !data && <LoadFailed onRetry={load} />}
+      <Chats data={data} failed={failed && !data} />
+    </main>
+  );
+}
+
 export function AboutView() {
   const { pop, admin } = useApp();
   const { data, send } = useCommunityData<ChatLinks>("chats");
@@ -40,16 +70,7 @@ export function AboutView() {
     <main className={`${m("view")} read`}>
       <BackButton onClick={pop} />
       <h1 className={m("big")} style={{ fontSize: 36 }}>Как устроено<b>комьюнити</b></h1>
-      <div className={m("chats")}>
-        {CHATS.map((c) => (
-          <button key={c.key} disabled={!data?.[c.key]} onClick={() => openLink(data![c.key])}>
-            <Ico n="chat" size={24} /><span><b>{c.title}</b><small>{data && !data[c.key] ? "Скоро откроется" : c.note}</small></span><i>Перейти</i>
-          </button>
-        ))}
-        <button onClick={() => openLink(`https://t.me/${MANAGER}`)}>
-          <Ico n="me" size={24} /><span><b>Менеджер комьюнити</b><small>@{MANAGER}, поможет с любым вопросом</small></span><i>Написать</i>
-        </button>
-      </div>
+      <Chats data={data} />
       {admin && data && (edit ? (
         <section className={m("panel")}>{CHAT_LINKS.map((c) => <LinkForm key={c.key + (data[c.key] || "")} name={c.key} title={c.title} start={data[c.key] || ""} send={send} />)}<button className={m("link")} onClick={() => setEdit(false)}>Готово</button></section>
       ) : <button className={m("link")} onClick={() => setEdit(true)}>Изменить ссылки, видите только вы</button>)}

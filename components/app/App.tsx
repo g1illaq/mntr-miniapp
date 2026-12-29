@@ -6,7 +6,7 @@ import { api, useProgress, tgApp, initData, haptic } from "@/lib/client";
 import { mayLeave } from "@/lib/lesson-upload";
 import { achievements, activities, bestStreak, levelOf, newsOf, points, streak, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
 import { BOOK, groupParts, isReference, noPoints, toPass } from "@/lib/lesson-parts";
-import { currentMonth, lightOf, type GoalPlan } from "@/lib/community";
+import { currentMonth, doneIn, GOAL_PRACTICE, lightOf, opensOn, type GoalPlan } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
 import { Ctx, type AppCtx, type LibraryFilter, type Route, type Tab } from "./ctx";
 import { Backdrop, BackButton, Layer, m, monthScene, READ_SCENE, TAB_SCENE, type Scene } from "./dawn";
@@ -19,7 +19,7 @@ import { BonusView } from "./Bonuses";
 import { TipsView } from "./Tips";
 import { RatingView } from "./Rating";
 import { SprintView } from "./Sprint";
-import { AboutView } from "./About";
+import { AboutView, ChatsView } from "./About";
 import { GoalView } from "./Goal";
 import { People, PersonView } from "./People";
 import { Me, MineView, RemoveView } from "./Me";
@@ -145,6 +145,11 @@ export default function App() {
       if ((await mark(month, week, done)) && done) haptic("success");
     } catch (e) { setToast({ title: errorText(e) }); }
   }, [mark]);
+
+  // Практика «Запишите цель» отмечается сама, когда цель записана
+  const goalMonth = currentMonth(person.today), goalWeekNo = goalMonth.practices.indexOf(GOAL_PRACTICE);
+  const goalDue = status === "ready" && goalWeekNo >= 0 && !!person.goals[goalMonth.id] && !doneIn(person.done, goalMonth).includes(goalWeekNo) && opensOn(goalMonth.id, goalWeekNo) <= person.today;
+  useEffect(() => { if (goalDue) mark(goalMonth.id, goalWeekNo, true).catch(() => {}); }, [goalDue, goalMonth.id, goalWeekNo, mark]);
 
   const setGoal = useCallback(async (month: string, text: string, plan?: GoalPlan) => {
     try {
@@ -303,6 +308,7 @@ export default function App() {
               if (r.type === "rating") return <Layer key={i} hidden={hidden}><RatingView /></Layer>;
               if (r.type === "sprint") return <Layer key={i} hidden={hidden}><SprintView /></Layer>;
               if (r.type === "about") return <Layer key={i} hidden={hidden}><AboutView /></Layer>;
+              if (r.type === "chats") return <Layer key={i} hidden={hidden}><ChatsView /></Layer>;
               if (r.type === "bonus") return <Layer key={i} hidden={hidden}><BonusView id={r.key} /></Layer>;
               if (r.type === "tips") return <Layer key={i} hidden={hidden}><TipsView /></Layer>;
               if (r.type === "goal") return <Layer key={i} hidden={hidden}><GoalView start={r.step} /></Layer>;
