@@ -25,7 +25,7 @@ export function dbFail(where: string, e: { message: string }) {
 
 const checked = new Map<number, number>();
 const MEMBER_TTL = 10 * 60 * 1000;
-// Этим аккаунтом Сафа смотрит приложение как человек со стороны: участие в канале не считаем, впускает только оплата
+// Этим аккаунтом Сафа смотрит приложение как человек со стороны: участие в канале не считаем, впускает оплата или главный чат
 const AS_GUEST = [7276417797];
 
 // Оплата из Tribute открывает приложение сама, вступать в канал для этого не нужно
@@ -42,7 +42,7 @@ async function letIn(user: TgUser): Promise<boolean> {
   if (grant === "on") return true;
   const byChannel = EDITOR_IDS.includes(user.id) || (CHANNEL_OPENS && !grant && !AS_GUEST.includes(user.id));
   if ((byChannel && (await checkChannelMembership(user.id))) || (await hasPaid(user.id))) return true;
-  return CHAT_OPENS && !grant && !AS_GUEST.includes(user.id) && inMainChat(user.id);
+  return CHAT_OPENS && !grant && inMainChat(user.id);
 }
 
 // Анкеты — личные данные: нужна проверенная подпись Telegram и участие в канале или оплаченная подписка
