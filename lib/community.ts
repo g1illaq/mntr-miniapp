@@ -101,7 +101,7 @@ export const booksOf = (month: string) => [
   month === FIRST_MONTH
     ? { key: "rise", title: "Лучший старт", note: `больше всех баллов за первые ${START_DAYS} дней` }
     : { key: "rise", title: "Рост месяца", note: "сильнее всех прибавил к прошлому месяцу" },
-  { key: "help", title: "Вклад", note: "больше всех помог другим, имена называете вы" },
+  { key: "goal", title: "Цель месяца", note: "сильнее всех продвинулся к своей цели" },
 ];
 
 export interface RatingRow { id: number; name: string; photo: string; mine: boolean; team: boolean; place: number | null; points: number; lessons: number; notes: number; study: number; deed: number; people: number; sprint: number }
