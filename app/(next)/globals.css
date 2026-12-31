@@ -351,3 +351,16 @@ textarea.note::placeholder { color: #c3d2f5; }
 .clips small { margin-top: 2px; font-size: 13px; color: #55617f; }
 .clips button[aria-pressed="true"] { background: var(--tone); border-color: var(--tone); color: #fff; }
 .clips button[aria-pressed="true"] small { color: rgba(255,255,255,.86); }
+
+/* Подписка в карточке человека: и в приложении, и в админке на компьютере */
+.mn-sub { margin: 14px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 18px; }
+.mn-sub dt { font-size: 13px; opacity: .7; }
+.mn-sub dd { margin: 2px 0 0; font-weight: 600; }
+.mn-sub small, .mn-sub-log small { display: block; font-weight: 400; }
+.mn-sub-title { margin: 20px 0 4px; font-size: 15px; font-weight: 600; }
+.mn-sub-log { margin: 0; padding: 0; list-style: none; }
+.mn-sub-log li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--m-line); }
+.mn-sub-log li > span:last-child { text-align: right; }
+.mn-sub-tag { display: inline-block; padding: 4px 11px; border-radius: 99px; font-size: 12.5px; font-weight: 600; background: #e3f4e6; color: #1a7a37; }
+.mn-sub-tag.warn { background: #fbecd2; color: #8f5400; }
+.mn-sub-tag.bad { background: #fdeaea; color: #c02626; }

@@ -30,7 +30,8 @@ const statusOf = (p: Payment, now: number): Status => {
   return left <= 0 ? "over" : p.kind === "cancelled" ? "off" : left < SOON * DAY ? "soon" : "on";
 };
 const BADGE: Record<Status, [string, string]> = { on: ["ok", "активна"], soon: ["warn", "скоро продление"], off: ["warn", "отменена"], over: ["bad", "закончилась"] };
-const Buyer = ({ p }: { p: Payment }) => <span><b>{p.name || (p.username ? "@" + p.username : "ID " + p.user)}</b><small>{[p.name && p.username && "@" + p.username, !p.member && "без анкеты"].filter(Boolean).join(", ")}</small></span>;
+const nameOf = (p: Payment) => p.name || (p.username ? "@" + p.username : "ID " + p.user);
+const Buyer = ({ p }: { p: Payment }) => <span><b>{nameOf(p)}</b><small>{[p.name && p.username && "@" + p.username, !p.member && "без анкеты"].filter(Boolean).join(", ")}</small></span>;
 
 // Одна строка на человека. Подписок может быть несколько: показываем ту, что продлится, а если такой нет, ту, что дольше действует
 interface Person { user: number; now: Payment; paid?: Payment; all: Payment[] }
@@ -52,14 +53,34 @@ function Next({ p, now }: { p: Payment; now: number }) {
   return <>{when(p.until)}<small>{left <= 0 ? "ждали, оплата не пришла" : `через ${left} ${plural(left, "день", "дня", "дней")}`}</small></>;
 }
 
-// Оплаты в карточке участника
+// Подписка одного человека: тариф, сроки, отмена и все события по порядку
+function Subscription({ x, now }: { x: Person; now: number }) {
+  const status = statusOf(x.now, now), [tone, name] = BADGE[status], price = x.paid?.amount ? `, ${money(x.paid.amount, x.paid.currency)}` : "";
+  const cancelled = x.now.kind === "cancelled" ? x.now : null, first = x.all[x.all.length - 1];
+  const rows: [string, ReactNode][] = [
+    ["Тариф", term(x.now) + price],
+    ["Последняя оплата", x.paid ? moment(x.paid.at) : "раньше, даты нет"],
+    ...(cancelled ? [["Отменена", moment(cancelled.at)] as [string, ReactNode]] : []),
+    [status === "over" ? "Доступ закончился" : "Оплачено до", x.now.until ? moment(x.now.until) : "без срока"],
+    ["Следующая оплата", <Next key="n" p={x.now} now={now} />],
+    ["Оплачено всего", <>{total(x.all)}<small>по данным с {day(first.at)}</small></>],
+  ];
+  return (
+    <>
+      <span className={`mn-sub-tag ${tone}`}>{name}</span>
+      <dl className="mn-sub">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+      <h3 className="mn-sub-title">История</h3>
+      <ul className="mn-sub-log">{x.all.map((p) => <li key={p.id}><span><b>{KIND[p.kind]}</b><small>{moment(p.at)}</small></span><span><b>{p.kind === "cancelled" ? "–" : money(p.amount, p.currency)}</b><small>{term(p)}</small></span></li>)}</ul>
+    </>
+  );
+}
+
+// Подписка в карточке участника
 export function MemberPayments({ id }: { id: number }) {
   const { data } = useCommunityData<PaymentsState>(`payments?member=${id}`), [now] = useState(() => Date.now());
   if (!data) return null;
   const x = peopleOf(data.list, now)[0];
-  if (!x) return <small>Оплат через Tribute не видно</small>;
-  const rows: [string, ReactNode][] = [["Тариф", term(x.now)], ["Оплата", x.paid ? moment(x.paid.at) : "раньше, даты нет"], ["Следующая оплата", <Next key="n" p={x.now} now={now} />], ["Оплачено всего", total(x.all)]];
-  return <dl style={{ margin: "10px 0 0", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: "12px 18px" }}>{rows.map(([k, v]) => <div key={k}><dt><small>{k}</small></dt><dd style={{ margin: "2px 0 0", fontWeight: 500 }}>{v}</dd></div>)}</dl>;
+  return x ? <Subscription x={x} now={now} /> : <small>Оплат с 1 декабря 2026 не видно. Если человек платил раньше, например сразу за полгода или год, этих данных у нас пока нет</small>;
 }
 
 type Only = "all" | Status | "left" | "history";
@@ -67,14 +88,23 @@ export function PaymentsPage() {
   const { push } = useApp();
   const { data, failed, load } = useCommunityData<PaymentsState>("payments");
   const [only, setOnly] = useState<Only>("all"), [find, setFind] = useState("");
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => Date.now()), [who, setWho] = useState(0);
   if (!data) return <><Head title="Оплаты" note="Подписки из Tribute" /><section className="m-panel">{failed ? <>Оплаты не загрузились. <button className="mn-link" onClick={load}>Повторить</button></> : "Загружаем…"}</section></>;
   const list = data.list, paid = list.filter((p) => p.kind !== "cancelled" && now - Date.parse(p.at) < 30 * DAY);
   const people = peopleOf(list, now), by = (s: Status) => people.filter((x) => statusOf(x.now, now) === s).length;
   const inChat = (user: number) => data.inChat[user] as boolean | undefined, known = people.filter((x) => inChat(x.user) !== undefined).length;
   const seek = (p: Payment) => `${p.name} ${p.username} ${p.user}`.toLowerCase().includes(find.trim().toLowerCase().replace(/^@/, ""));
   const several = new Set(list.map((p) => p.subscription)).size > 1;
-  const open = (p: Payment) => (p.member ? () => push({ type: "admin", member: p.member! }) : undefined);
+  const open = (p: Payment) => (p.member ? () => push({ type: "admin", member: p.member! }) : () => { setWho(p.user); window.scrollTo(0, 0); });
+  // Анкеты нет, поэтому нет и карточки участника: показываем подписку здесь же
+  const one = people.find((x) => x.user === who);
+  if (one) return (
+    <>
+      <button className="mn-link" onClick={() => setWho(0)}>Назад к оплатам</button>
+      <Head title={nameOf(one.now)} note={[one.now.name && one.now.username && "@" + one.now.username, "без анкеты в приложении", inChat(who) !== undefined && (inChat(who) ? "в чате" : "не в чате")].filter(Boolean).join(", ")} />
+      <section className="m-panel"><h2>Подписка</h2><Subscription x={one} now={now} /></section>
+    </>
+  );
   const rows = only === "history" ? list.filter(seek) : [];
   const shown = people.filter((x) => seek(x.now) && (only === "all" || (only === "left" ? inChat(x.user) === false : statusOf(x.now, now) === only)));
   return (
