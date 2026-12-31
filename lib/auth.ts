@@ -2,8 +2,8 @@ import crypto from "crypto";
 import { PANEL_COOKIE, panelUser } from "@/lib/panel";
 
 export const OWNER_IDS = [7276417797];
-// Материалами в новой версии управляет только Сафа, у остальных просмотр
-export const EDITOR_IDS = [172575833];
+// Полный доступ к админке: Сафа и Ахмад (@makeev_ahmad), у остальных просмотр. Сафа первая: вход по паролю открывается от её имени
+export const EDITOR_IDS = [172575833, 544665327];
 // Команда: вне мест в рейтинге, видит все вопросы к созвону
 export const ADMIN_IDS = [...OWNER_IDS, ...EDITOR_IDS];
 

@@ -49,7 +49,7 @@ export function Me() {
             <button key={t} className={m("item")} onClick={go}><span><b>{t}</b><small>{d}</small></span><Ico n="next" size={20} /></button>
           ))}
           <SprintRow />
-          {admin && <button className={m("item")} onClick={() => push({ type: "admin" })}><span><b>Админка</b><small>Видите только вы</small></span><Ico n="next" size={20} /></button>}
+          {admin && <button className={m("item")} onClick={() => push({ type: "admin" })}><span><b>Админка</b><small>Видит только команда</small></span><Ico n="next" size={20} /></button>}
         </section>
         <section className={m("panel")} style={{ padding: "18px 14px 10px" }}>
           <h2 style={{ padding: "0 4px" }}>Мой год</h2>
