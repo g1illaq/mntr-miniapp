@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const db = getServiceClient();
   try {
     const [rows, members] = await Promise.all([
-      allRows<PaymentRow>((a, b) => db.from("payments").select("*").order("at", { ascending: false }).order("event_id", { ascending: false }).range(a, b)),
+      allRows<PaymentRow & { name: string }>((a, b) => db.from("payments").select("*").order("at", { ascending: false }).order("event_id", { ascending: false }).range(a, b)),
       allRows<{ id: number; user_id: number; name: string | null }>((a, b) => db.from("members").select("id,user_id,name:profile->>name").order("id").range(a, b)),
     ]);
     const known = new Map(members.map((x) => [x.user_id, x]));
@@ -25,7 +25,7 @@ export async function GET(req: Request) {
       connected: !!process.env.TRIBUTE_API_KEY,
       inChat: await whoInMainChat([...new Set(ours.map((r) => r.user_id))]),
       list: ours.map((r) => ({
-        id: r.event_id, kind: r.kind, user: r.user_id, member: known.get(r.user_id)?.id ?? null, name: known.get(r.user_id)?.name || "", username: r.username || "",
+        id: r.event_id, kind: r.kind, user: r.user_id, member: known.get(r.user_id)?.id ?? null, name: known.get(r.user_id)?.name || r.name, username: r.username || "",
         subscription: r.subscription, period: r.period, type: r.type, amount: r.amount / 100, currency: r.currency, until: r.expires_at, at: r.at,
       })),
     };
