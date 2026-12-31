@@ -23,7 +23,7 @@ export interface CommunityState {
 
 /* ── Темы: материалы живут внутри них. Темы месяцев отдельно, в MONTH_TOPICS ───── */
 export const TOPICS = [
-  { key: "goals", title: "Цели и планирование", note: "Цели, фундамент личности и soft skills" },
+  { key: "goals", title: "Soft Skills", note: "Речь, мышление, цели и личная эффективность" },
   { key: "habits", title: "Привычки и фокус", note: "Внимание и устойчивые привычки" },
   { key: "health", title: "Энергия и здоровье", note: "Сон, силы и забота о теле" },
   { key: "finance", title: "Финансовая грамотность", note: "Деньги, инвестиции, правила сделок" },
