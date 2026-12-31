@@ -1,5 +1,5 @@
 import type { Lesson, LessonState, LibraryItem, ProgressState } from "@/lib/types";
-import { CAPS, NEWS_DAYS, NEWS_FROM, STUDY_DAY } from "@/lib/community";
+import { BASE_CAP, FRESH_CAP, NEWS_DAYS, NEWS_FROM } from "@/lib/community";
 import { isReference, justMark, noPoints, toPass } from "@/lib/lesson-parts";
 import { clipTrack } from "@/lib/clips";
 import { clipRanges, covered, WATCH_ENOUGH, type Range } from "@/lib/watch";
@@ -8,13 +8,20 @@ export const WEEK_GOAL = 3;
 
 export const LEVELS = [
   { xp: 0, name: "Новичок" },
-  { xp: 50, name: "Участник" },
-  { xp: 150, name: "Практик" },
-  { xp: 350, name: "Наставник" },
-  { xp: 700, name: "Ментор" },
+  { xp: 10, name: "Участник" },
+  { xp: 30, name: "Практик" },
+  { xp: 70, name: "Наставник" },
+  { xp: 140, name: "Ментор" },
 ];
 
-export const XP = { lesson: 10, article: 5, course: 50, note: 5 };
+// fresh: новый урок или материал, old: любой другой из библиотеки, note: заметка к уроку
+export const XP = { fresh: 5, old: 1, note: 1 };
+// Новинка: вышла не раньше NEWS_FROM и пройдена в первые NEWS_DAYS дней. Потом материал остаётся в библиотеке и считается старым
+export const isFresh = (item: Pick<LibraryItem, "publishedAt">, lesson: Pick<Lesson, "publishedAt"> | null, at: string | number) =>
+  [item.publishedAt, lesson?.publishedAt].some((d) => {
+    const from = d ? Date.parse(d) : NaN, done = new Date(at).getTime();
+    return from >= Date.parse(NEWS_FROM) && from <= done && done - from <= NEWS_DAYS * 86400000;
+  });
 export const NOTE_MIN = 20;
 // Заметка приносит баллы, если в ней есть мысль и она не скопирована из другого урока
 export function noteCounts(note: string | null | undefined, seen: Set<string>): boolean {
@@ -83,26 +90,24 @@ export interface Activity {
   itemTitle: string;
 }
 
-// Сколько баллов за учёбу ещё поместится сегодня и в этом месяце. Дни московские, как в рейтинге. Дату заметки не знаем, считаем её днём урока
-export function studyRoom(items: LibraryItem[], p: ProgressState, now = Date.now()): { today: number; month: number } {
-  const day = (at: string | number) => new Date(new Date(at).getTime() + 10800000).toISOString().slice(0, 10);
-  const today = day(now), days: Record<string, number> = {}, seen = new Set<string>();
-  let courses = 0;
-  const add = (at: string, n: number) => { const d = day(at); if (d.slice(0, 7) === today.slice(0, 7)) days[d] = (days[d] || 0) + n; };
+// Сколько баллов за учёбу ещё поместится в этом месяце: отдельно за новинки, отдельно за старые материалы и заметки. Месяц московский, как в рейтинге.
+// Дату заметки не знаем, считаем её днём урока
+export function studyRoom(items: LibraryItem[], p: ProgressState, now = Date.now()): { fresh: number; base: number } {
+  const month = (at: string | number) => new Date(new Date(at).getTime() + 10800000).toISOString().slice(0, 7);
+  const seen = new Set<string>();
+  let fresh = 0, base = 0;
+  const add = (item: LibraryItem, lesson: Lesson | null, at: string) => { if (month(at) === month(now)) { if (isFresh(item, lesson, at)) fresh += XP.fresh; else base += XP.old; } };
   for (const item of items) {
     if (noPoints(item.messageId)) continue;
-    const lessons = toPass(item.lessons), ends: string[] = [];
-    for (const l of lessons) {
+    for (const l of toPass(item.lessons)) {
       const s = p.lessons[l.key];
       if (s?.status !== "completed" || !s.completedAt) continue;
-      ends.push(s.completedAt);
-      add(s.completedAt, XP.lesson + (noteCounts(s.note, seen) ? XP.note : 0));
+      add(item, l, s.completedAt);
+      if (noteCounts(s.note, seen) && month(s.completedAt) === month(now)) base += XP.note;
     }
-    if (lessons.length && ends.length === lessons.length && day(Math.max(...ends.map((x) => Date.parse(x)))).slice(0, 7) === today.slice(0, 7)) courses += XP.course;
-    if (isArticle(item) && p.posts[String(item.id)]) add(p.posts[String(item.id)], XP.article);
+    if (isArticle(item) && p.posts[String(item.id)]) add(item, null, p.posts[String(item.id)]);
   }
-  const month = Math.max(0, CAPS.study - courses - Object.values(days).reduce((n, x) => n + Math.min(STUDY_DAY, x), 0));
-  return { today: Math.min(month, Math.max(0, STUDY_DAY - (days[today] || 0))), month };
+  return { fresh: Math.max(0, FRESH_CAP - fresh), base: Math.max(0, BASE_CAP - base) };
 }
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -181,14 +186,15 @@ export { dayKey };
 export function totalXp(items: LibraryItem[], p: ProgressState): number {
   let xp = 0;
   const seen = new Set<string>();
+  const got = (item: LibraryItem, lesson: Lesson | null, at: string) => (isFresh(item, lesson, at) ? XP.fresh : XP.old);
   for (const item of items) {
     if (noPoints(item.messageId)) continue;
-    const c = courseProgress(item, p);
-    xp += item.lessons.filter((l) => p.lessons[l.key]?.status === "completed" && noteCounts(p.lessons[l.key]?.note, seen)).length * XP.note;
-    if (item.lessons.length) {
-      xp += c.done * XP.lesson;
-      if (c.complete) xp += XP.course;
-    } else if (c.complete && isArticle(item)) xp += XP.article;
+    for (const l of toPass(item.lessons)) {
+      const s = p.lessons[l.key];
+      if (s?.status === "completed" && s.completedAt) xp += got(item, l, s.completedAt) + (noteCounts(s.note, seen) ? XP.note : 0);
+    }
+    const read = p.posts[String(item.id)];
+    if (isArticle(item) && read) xp += got(item, null, read);
   }
   return xp;
 }

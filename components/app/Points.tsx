@@ -1,14 +1,14 @@
-import { ANSWER, booksOf, BOOK_FROM, BOOK_PAUSE, CAPS, DEED_XP, MONTH_GIFTS, PARTS, PEOPLE_XP, REVIEW_FROM, SPRINT_XP, STREAK_DAYS, STUDY_DAY, type Part } from "@/lib/community";
+import { ANSWER, booksOf, BOOK_FRESH, BOOK_PAUSE, CAPS, DEED_XP, MONTH_GIFTS, PARTS, PEOPLE_XP, REVIEW_FROM, SPRINT_XP, STREAK_DAYS, BASE_CAP, FRESH_CAP, NEWS_DAYS, type Part } from "@/lib/community";
 import { NOTE_MIN, XP } from "@/lib/gamification";
+import type { ReactNode } from "react";
 import { m } from "./dawn";
 
 type Tile = [number, string, string]; // баллы, за что, уточнение в несколько слов
-const RULES: Record<Part, { list: Tile[]; note?: string }> = {
-  study: { note: `За уроки, статьи и заметки не больше ${STUDY_DAY} в день`, list: [
-    [XP.lesson, "Урок", "пройден целиком"],
+const RULES: Record<Part, { list: Tile[]; note?: ReactNode }> = {
+  study: { note: <>За новинки до <b>{FRESH_CAP}</b>, за прошлые уроки и заметки до <b>{BASE_CAP}</b></>, list: [
+    [XP.fresh, "Новинка", `урок или материал не старше ${NEWS_DAYS} дней`],
+    [XP.old, "Прошлый урок", "или статья из библиотеки"],
     [XP.note, "Заметка", `от ${NOTE_MIN} знаков, своими словами`],
-    [XP.article, "Статья", "прочитана"],
-    [XP.course, "Весь курс", "сверх дневных баллов"],
   ] },
   deed: { list: [
     [DEED_XP.goal, "Цель месяца", "записана"],
@@ -46,7 +46,7 @@ export function Books({ month, who = {} }: { month: string; who?: Record<string,
   return (
     <>
       <div className={m("parts")}>{booksOf(month).map((b, i) => <div key={b.key}><strong>{i + 1}</strong><span><b>{b.title}</b><small>{b.note}</small>{who[b.key] && <em>{who[b.key]}</em>}</span></div>)}</div>
-      <p className={m("rule")}>Для книги нужно минимум <b>{BOOK_FROM} баллов за учёбу</b>. Одному человеку она достаётся не чаще раза в <b>{BOOK_PAUSE}</b>.</p>
+      <p className={m("rule")}>Чтобы получить книгу, пройдите за месяц хотя бы <b>{BOOK_FRESH} новинки</b>. Одному человеку книга достаётся не чаще раза в <b>{BOOK_PAUSE}</b>.</p>
     </>
   );
 }

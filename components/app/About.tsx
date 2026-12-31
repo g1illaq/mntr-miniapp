@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { openLink } from "@/lib/client";
-import { CHAT_LINKS, CHATS, currentMonth, MANAGER, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, QUESTION, TIP, type ChatLinks } from "@/lib/community";
+import { CAPS, CHAT_LINKS, CHATS, currentMonth, MANAGER, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, QUESTION, TIP, type ChatLinks } from "@/lib/community";
 import { errorText, useCommunityData } from "@/lib/community-client";
 import { useApp } from "./ctx";
 import { BackButton, Ico, m } from "./dawn";
@@ -77,7 +77,7 @@ export function AboutView() {
       <section className={m("panel")}>
         <h2>За что баллы</h2>
         <PointRules />
-        <p className={m("rule")}>Каждый месяц счёт <b>с нуля</b>. Общий <b>сохраняется</b>.</p>
+        <p className={m("rule")}>За обычный месяц до <b>100</b>, спринт добавляет до <b>{CAPS.sprint}</b>. Каждый месяц баллы <b>обновляются</b>, поэтому шанс есть у всех. Баллы за всё время <b>сохраняются</b>.</p>
       </section>
       <section className={m("panel")}>
         <h2>Что дают баллы</h2>

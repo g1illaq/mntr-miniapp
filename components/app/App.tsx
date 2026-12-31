@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Lesson, LibraryItem, LessonState } from "@/lib/types";
 import { api, useProgress, tgApp, initData, haptic } from "@/lib/client";
 import { mayLeave } from "@/lib/lesson-upload";
-import { achievements, activities, bestStreak, levelOf, newsOf, points, streak, studyRoom, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
+import { achievements, activities, bestStreak, isFresh, levelOf, newsOf, points, streak, studyRoom, totalXp, weekCount, WEEK_GOAL, XP } from "@/lib/gamification";
 import { BOOK, groupParts, isReference, noPoints, toPass } from "@/lib/lesson-parts";
 import { currentMonth, doneIn, DEED_XP, GOAL_PRACTICE, lightOf, opensOn, type GoalPlan, type Outcome } from "@/lib/community";
 import { errorText, useCommunity, type ProfileForm } from "@/lib/community-client";
@@ -36,7 +36,7 @@ import { WeekRing } from "./Ring";
 
 interface Toast { title: string; sub?: string; ring?: number }
 
-const FULL = "баллы за сегодня уже набраны";
+const FULL = "баллы за учёбу в этом месяце уже набраны";
 export default function App() {
   const [user, setUser] = useState<AppCtx["user"]>({ id: null, firstName: "", photo: null });
   const [access, setAccess] = useState<"loading" | "ok" | "denied" | "offer" | "preview" | "outside" | "closed">("loading");
@@ -188,6 +188,8 @@ export default function App() {
     return { streak: streak(acts), best: bestStreak(acts), week: weekCount(acts), xp, level: levelOf(xp), lessonsDone: acts.filter((a) => a.kind === "lesson").length };
   }, [acts, items, progress]);
   const room = useMemo(() => studyRoom(items, progress), [items, progress]);
+  // Сколько принесёт урок или статья, если отметить сейчас
+  const gain = useCallback((item: LibraryItem, lesson: Lesson | null) => (isFresh(item, lesson, Date.now()) ? Math.min(room.fresh, XP.fresh) : Math.min(room.base, XP.old)), [room]);
   const badges = useMemo(() => achievements(items, progress, acts), [items, progress, acts]);
 
   const news = useMemo(() => newsOf(items), [items]);
@@ -220,13 +222,12 @@ export default function App() {
     haptic("success");
     const weekAfter = stats.week + 1;
     const courseDone = toPass(item.lessons).every((l) => l.key === lesson.key || progress.lessons[l.key]?.status === "completed");
-    // Больше дневного и месячного потолка не обещаем
-    const got = (n: number) => { const lesson = Math.min(room.today, XP.lesson); return lesson + Math.min(n - XP.lesson, room.month - lesson); };
-    const sub = (n: number, text = "") => [noPoints(item.messageId) ? "" : got(n) > 0 ? `+${points(got(n))}` : FULL, text].filter(Boolean).join(" · ");
-    if (courseDone && item.lessons.length > 1) setToast({ title: "Курс пройден", sub: sub(XP.lesson + XP.course), ring: weekAfter });
-    else if (weekAfter === WEEK_GOAL) setToast({ title: "Кольцо недели замкнуто", sub: sub(XP.lesson, `${WEEK_GOAL} из ${WEEK_GOAL}`), ring: weekAfter });
-    else setToast({ title: lesson.label === BOOK ? "Учебник просмотрен" : "Урок пройден", sub: sub(XP.lesson, `неделя ${Math.min(weekAfter, WEEK_GOAL)} из ${WEEK_GOAL}`), ring: weekAfter });
-  }, [progress.lessons, room, setLesson, stats.week]);
+    const got = gain(item, lesson); // больше месячного потолка не обещаем
+    const sub = (text = "") => [noPoints(item.messageId) ? "" : got > 0 ? `+${points(got)}` : FULL, text].filter(Boolean).join(" · ");
+    if (courseDone && item.lessons.length > 1) setToast({ title: "Курс пройден", sub: sub(), ring: weekAfter });
+    else if (weekAfter === WEEK_GOAL) setToast({ title: "Кольцо недели замкнуто", sub: sub(`${WEEK_GOAL} из ${WEEK_GOAL}`), ring: weekAfter });
+    else setToast({ title: lesson.label === BOOK ? "Учебник просмотрен" : "Урок пройден", sub: sub(`неделя ${Math.min(weekAfter, WEEK_GOAL)} из ${WEEK_GOAL}`), ring: weekAfter });
+  }, [gain, progress.lessons, setLesson, stats.week]);
 
   const resetLesson = useCallback((lesson: Lesson) => setLesson(lesson.key, null), [setLesson]);
 
@@ -239,9 +240,9 @@ export default function App() {
     setPostDone(item.id, done);
     if (done) {
       haptic("success");
-      setToast({ title: "Отмечено как прочитанное", sub: room.today > 0 ? `+${points(Math.min(room.today, XP.article))}` : FULL, ring: stats.week + 1 });
+      setToast({ title: "Отмечено как прочитанное", sub: gain(item, null) > 0 ? `+${points(gain(item, null))}` : FULL, ring: stats.week + 1 });
     }
-  }, [room, setPostDone, stats.week]);
+  }, [gain, setPostDone, stats.week]);
 
   const toggleSaved = useCallback((id: number) => {
     haptic("light");
@@ -255,7 +256,7 @@ export default function App() {
   const ctx: AppCtx = {
     user, items, files, loading, error, progress, acts, stats, badges, news, newIds, tab, setTab, libraryFilter, setLibraryFilter,
     push, pop, depth: stack.filter((r) => r.type === "item" || r.type === "lesson").length, openLesson, admin, reload, completeLesson, resetLesson, touchLesson,
-    setArticleDone, toggleSaved, community, markPractice, saveReview, room: room.today, setGoal, editProfile, removeProfile, openCalendar,
+    setArticleDone, toggleSaved, community, markPractice, saveReview, room: room.base, setGoal, editProfile, removeProfile, openCalendar,
   };
 
   if (access !== "loading" && access !== "ok") return <Gate reason={access} enter={() => setAccess("ok")} />;

@@ -62,7 +62,7 @@ export async function GET(req: Request) {
         id: row.id, name: row.profile.name, photo: row.photo || "", job: row.profile.job, username: row.username || "", team: ADMIN_IDS.includes(row.user_id),
         level: levelFor(row.done, row.expert), joined: row.created_at,
         last: latest([row.created_at, ...rows.map((r) => r.updated_at), ...of.reads(row.user_id).map((r) => r.completed_at), ...of.goals(row.user_id).map((g) => g.created_at), ...of.days(row.user_id).map((d) => d.created_at), ...of.questions(row.user_id).map((q) => q.created_at)]),
-        lessons: all.lessons, notes: rows.filter((r) => r.note?.trim()).length, points: all.points, month: scores[month]?.points || 0,
+        lessons: all.lessons, notes: rows.filter((r) => r.note?.trim()).length, points: all.points, month: scores[month]?.points || 0, fresh: scores[month]?.fresh || 0,
         plus: (scores[month]?.points || 0) - (scores[monthBefore(month)]?.points || 0), parts: { month: partsOf(scores[month]), points: partsOf(all) },
         stopped: open ? place(open) : null, goal: row.goals?.[goalMonth] || "",
         tasks: ((t) => [t.filter((x) => x.done).length, t.length] as [number, number])(row.goal_plans?.[goalMonth]?.tasks || []),

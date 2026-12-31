@@ -1,14 +1,14 @@
 import { noPoints, toPass } from "@/lib/lesson-parts";
-import { isArticle, noteCounts, XP } from "@/lib/gamification";
-import { ANSWER, CAPS, CONTENT_MONTHS, DEED_XP, doneIn, FIRST_MONTH, GOAL_PRACTICE, PEOPLE_XP, STUDY_DAY, type GoalPlan, type Part } from "@/lib/community";
+import { isArticle, isFresh, noteCounts, XP } from "@/lib/gamification";
+import { ANSWER, BASE_CAP, CAPS, CONTENT_MONTHS, DEED_XP, doneIn, FIRST_MONTH, FRESH_CAP, GOAL_PRACTICE, PEOPLE_XP, type GoalPlan, type Part } from "@/lib/community";
 import { PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, SPRINT_XP, SPRINTS, STREAK_DAYS, type Mark, type Outcome, type PlanItem, type Sprint, type SprintDay } from "@/lib/community";
 import type { LibraryItem } from "@/lib/types";
 
 // Подсчет баллов на сервере. Баллы нигде не хранятся: каждый раз считаются из отметок, поэтому не расходятся с ними
 export interface ProgressRow { user_id: number; lesson_key: string; status: string; completed_at: string | null; note: string | null; note_at: string | null }
 export interface ReadRow { user_id: number; post_id: number; completed_at: string }
-export interface Score extends Record<Part, number> { points: number; lessons: number; notes: number }
-export const ZERO: Score = { points: 0, lessons: 0, notes: 0, study: 0, deed: 0, people: 0, sprint: 0 };
+export interface Score extends Record<Part, number> { points: number; lessons: number; notes: number; fresh: number } // fresh: сколько новинок пройдено
+export const ZERO: Score = { points: 0, lessons: 0, notes: 0, fresh: 0, study: 0, deed: 0, people: 0, sprint: 0 };
 // Всё, что приносит баллы помимо уроков
 export interface Extra {
   member: { goals?: Record<string, string>; goal_plans?: Record<string, GoalPlan>; done: Record<string, number[]> } | null;
@@ -29,35 +29,38 @@ export function monthBefore(month: string): string {
 }
 
 /*
-  Баллы одного участника по месяцам. У каждого направления свой потолок, у учёбы ещё и дневной.
+  Баллы одного участника по месяцам. У каждого направления свой потолок, внутри учёбы отдельно за новинки и за старое с заметками.
   until: считать только то, что сделано до этого дня включительно (нужно для «Лучшего старта»).
 */
 export function scoreMonths(items: LibraryItem[], rows: ProgressRow[], reads: ReadRow[], extra: Extra, until = "9999"): Record<string, Score> {
-  const out: Record<string, Score> = {}, daily: Record<string, number> = {};
+  const out: Record<string, Score> = {}, base: Record<string, number> = {};
   const of = (month: string) => (out[month] ??= { ...ZERO });
-  const study = (at: string, points: number, what?: "lessons" | "notes") => {
+  // Новинки идут в study, старое и заметки копятся отдельно: у них свой потолок
+  const old = (day: string, points: number) => { base[day.slice(0, 7)] = (base[day.slice(0, 7)] || 0) + points; };
+  const pass = (item: LibraryItem, lesson: LibraryItem["lessons"][number] | null, at: string, free = false) => {
     const day = moscowDay(at), s = of(day.slice(0, 7));
     if (day > until) return;
-    if (what) { daily[day] = (daily[day] || 0) + points; s[what]++; } else s.study += points; // курс целиком идёт сверх дневного потолка
+    s.lessons++;
+    if (free) return;
+    if (isFresh(item, lesson, at)) { s.fresh++; s.study += XP.fresh; } else old(day, XP.old);
   };
   const byKey = new Map(rows.map((r) => [r.lesson_key, r]));
   const readAt = new Map(reads.map((r) => [Number(r.post_id), r.completed_at]));
   const seen = new Set<string>();
   for (const item of items) {
-    const done: string[] = [], free = noPoints(item.messageId), lessons = toPass(item.lessons);
-    for (const l of lessons) {
+    const free = noPoints(item.messageId);
+    for (const l of toPass(item.lessons)) {
       const r = byKey.get(l.key);
       if (r?.status !== "completed" || !r.completed_at) continue;
-      study(r.completed_at, free ? 0 : XP.lesson, "lessons");
-      done.push(r.completed_at);
+      pass(item, l, r.completed_at, free);
       // Заметка приносит баллы, когда урок пройден
-      if (!free && r.note_at && noteCounts(r.note, seen)) study(Date.parse(r.note_at) > Date.parse(r.completed_at) ? r.note_at : r.completed_at, XP.note, "notes");
+      if (free || !r.note_at || !noteCounts(r.note, seen)) continue;
+      const day = moscowDay(Date.parse(r.note_at) > Date.parse(r.completed_at) ? r.note_at : r.completed_at);
+      if (day <= until) { of(day.slice(0, 7)).notes++; old(day, XP.note); }
     }
-    if (item.lessons.length) {
-      if (!free && lessons.length && done.length === lessons.length) study(done.sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1)!, XP.course);
-    } else if (isArticle(item) && readAt.has(item.id)) study(readAt.get(item.id)!, XP.article, "lessons");
+    if (isArticle(item) && readAt.has(item.id)) pass(item, null, readAt.get(item.id)!);
   }
-  for (const [day, points] of Object.entries(daily)) of(day.slice(0, 7)).study += Math.min(STUDY_DAY, points);
+  for (const [month, s] of Object.entries(out)) s.study = Math.min(FRESH_CAP, s.study) + Math.min(BASE_CAP, base[month] || 0);
 
   // Дело: цель, практики недели с ответом и рассказ об итоге месяца
   const { goals = {}, goal_plans = {}, done = {} } = extra.member || {};

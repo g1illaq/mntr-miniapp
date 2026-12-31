@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { allRows } from "@/lib/all-rows";
 import { PLAN_UNTIL_HOUR, REPORT_UNTIL_HOUR, SPRINT_XP, SPRINTS } from "@/lib/community";
 import { dbFail, fail } from "@/lib/community-server";
+import { points } from "@/lib/gamification";
 import { firstDay, sprintClock, type DayRow, type GoalRow } from "@/lib/rating";
 import { getServiceClient } from "@/lib/supabase";
 
@@ -55,9 +56,9 @@ export async function POST(req: Request) {
         const row = today.get(g.user_id);
         let text = "";
         if (firstDay(s, g) > day) continue; // записался сегодня после утреннего окна
-        if (hour === MORNING && !row?.in_time) text = `Доброе утро! План на день открыт до ${PLAN_UNTIL_HOUR}:00. Запишите пункты, это плюс ${SPRINT_XP.plan} баллов.`;
+        if (hour === MORNING && !row?.in_time) text = `Доброе утро! План на день открыт до ${PLAN_UNTIL_HOUR}:00. Запишите пункты, это плюс ${points(SPRINT_XP.plan)}.`;
         if (hour === EVENING && row?.report == null) text = `Как прошёл день? Отчёт открыт до ${REPORT_UNTIL_HOUR}:00. Отметьте, что получилось.`;
-        if (hour === EVENING && day === s.end && !g.outcome) text = `${text ? `${text}\n\n` : ""}Сегодня последний день спринта. Отметьте итог: плюс ${SPRINT_XP.finish} баллов при любом исходе.`;
+        if (hour === EVENING && day === s.end && !g.outcome) text = `${text ? `${text}\n\n` : ""}Сегодня последний день спринта. Отметьте итог: плюс ${points(SPRINT_XP.finish)} при любом исходе.`;
         if (text) queue.push({ chat: g.user_id, text });
       }
     }

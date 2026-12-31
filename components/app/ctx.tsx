@@ -49,7 +49,7 @@ export interface AppCtx {
   community: Community;
   markPractice: (month: string, week: number, done: boolean, text?: string) => Promise<boolean>; // text: ответ, без него практика не засчитывается
   saveReview: (month: string, review: { text: string; outcome: Outcome }) => Promise<boolean>;
-  room: number; // сколько баллов за уроки и заметки ещё можно получить сегодня
+  room: number; // сколько баллов за заметки и старые материалы ещё можно получить в этом месяце
   setGoal: (month: string, text: string, plan?: GoalPlan) => Promise<boolean>; // false: не сохранилось
   editProfile: () => void;
   removeProfile: () => void;

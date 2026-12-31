@@ -1,9 +1,9 @@
 "use client";
 import { useState, type ReactNode } from "react";
 import { ask } from "@/lib/ask";
-import { ACTIVE_FROM, currentMonth, humanDate, MONTHS, monthNo, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, PARTS, BOOK_FROM, CAPS, SPRINT_XP, TIP, type Part, type CommunityEvent, type MemberStat, type QuestionsState, type SprintState, type StatsState, type TipsState } from "@/lib/community";
+import { ACTIVE_FROM, currentMonth, humanDate, MONTHS, monthNo, PLAN_FROM_HOUR, PLAN_UNTIL_HOUR, REPORT_FROM_HOUR, REPORT_UNTIL_HOUR, PARTS, BOOK_FRESH, CAPS, SPRINT_XP, TIP, type Part, type CommunityEvent, type MemberStat, type QuestionsState, type SprintState, type StatsState, type TipsState } from "@/lib/community";
 import { errorText, useCommunityData } from "@/lib/community-client";
-import { formatDate, plural } from "@/lib/gamification";
+import { formatDate, plural, points } from "@/lib/gamification";
 import { useApp } from "./ctx";
 import { Avatar } from "./dawn";
 import { Prose } from "./Prose";
@@ -128,7 +128,7 @@ export function RankingPage({ data }: { data: StatsState }) {
       </Head>
       <Tiles list={[
         ["С баллами", scored.length, `из ${list.length} участников`], ["Начислено", list.reduce((n, x) => n + x[key], 0), key === "month" ? "баллов за месяц" : "баллов за всё время"],
-        ["Активный месяц", list.filter((x) => x.month >= ACTIVE_FROM).length, `от ${ACTIVE_FROM} баллов, дают знак`], ["Могут получить книгу", list.filter((x) => x.parts.month.study >= BOOK_FROM).length, `от ${BOOK_FROM} баллов за учёбу`],
+        ["Активный месяц", list.filter((x) => x.month >= ACTIVE_FROM).length, `от ${ACTIVE_FROM} баллов, дают знак`], ["Могут получить книгу", list.filter((x) => x.fresh >= BOOK_FRESH).length, `от ${BOOK_FRESH} новинок за месяц`],
       ]} />
       <Table heads={["Участник", ">Место", ">Баллы", ...KEYS.map((k) => `>${PARTS[k]}`), ...(key === "month" ? [">Рост"] : []), "Был"]} empty="Участников пока нет" rows={list.map((x, i) => ({
         key: x.id, open: () => push({ type: "admin", member: x.id }),
@@ -170,8 +170,8 @@ export function SprintPage({ data }: { data: StatsState }) {
       <Head title={title} note={`${humanDate(start)} – ${humanDate(end)}, ${length} ${plural(length, "день", "дня", "дней")}`} />
       <Tiles list={[
         left > 0 ? ["До старта", `${left} ${plural(left, "день", "дня", "дней")}`, humanDate(start)] : ["Участвуют", s.list.length, "записались"],
-        ["План утром", `${PLAN_FROM_HOUR}:00 – ${PLAN_UNTIL_HOUR}:00`, s.running ? `сегодня сдали ${data.sprint?.plans ?? 0}` : `+${SPRINT_XP.plan} баллов, по Москве`],
-        ["Отчёт вечером", `${REPORT_FROM_HOUR}:00 – ${REPORT_UNTIL_HOUR}:00`, s.running ? `сегодня сдали ${data.sprint?.reports ?? 0}` : `+${SPRINT_XP.report} баллов, по Москве`],
+        ["План утром", `${PLAN_FROM_HOUR}:00 – ${PLAN_UNTIL_HOUR}:00`, s.running ? `сегодня сдали ${data.sprint?.plans ?? 0}` : `+${points(SPRINT_XP.plan)}, по Москве`],
+        ["Отчёт вечером", `${REPORT_FROM_HOUR}:00 – ${REPORT_UNTIL_HOUR}:00`, s.running ? `сегодня сдали ${data.sprint?.reports ?? 0}` : `+${points(SPRINT_XP.report)}, по Москве`],
       ]} />
       {s.list.length ? (
         <Table heads={["Участник", ">Место", ">Баллы", ">Дней закрыто"]} rows={s.list.map((x, i) => ({
