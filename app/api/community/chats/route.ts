@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 async function links() {
   const { data, error } = await getServiceClient().from("chat_links").select("name,url").returns<{ name: string; url: string }[]>();
   if (error) return dbFail("chats", error);
-  return NextResponse.json(Object.fromEntries((data || []).map((r) => [r.name, r.url])) satisfies ChatLinks);
+  return NextResponse.json(Object.fromEntries((data || []).filter((r) => CHAT_LINKS.some((c) => c.key === r.name)).map((r) => [r.name, r.url])) satisfies ChatLinks);
 }
 
 export async function GET(req: Request) {

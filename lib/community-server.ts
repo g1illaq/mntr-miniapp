@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { EDITOR_IDS, OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
 import { grantOf } from "@/lib/grants";
-import { CHANNEL_OPENS, HIDDEN, OPEN_TO_ALL } from "@/lib/open";
+import { inMainChat } from "@/lib/main-chat";
+import { CHANNEL_OPENS, CHAT_OPENS, HIDDEN, OPEN_TO_ALL } from "@/lib/open";
 import { getServiceClient } from "@/lib/supabase";
 import { checkChannelMembership } from "@/lib/telegram";
 import { paidNow, type PaymentRow } from "@/lib/tribute";
@@ -34,13 +35,14 @@ async function hasPaid(userId: number): Promise<boolean> {
   return paidNow(data as Pick<PaymentRow, "subscription" | "period" | "expires_at">[]);
 }
 
-// Пускает оплата или доступ, выданный вручную. Участие в канале считаем, только если вручную ничего не выдавали:
+// Пускает оплата, главный чат или доступ, выданный вручную. Участие в чате и канале считаем, только если вручную ничего не выдавали:
 // иначе дата, которую Сафа поставила участнику канала, ничего бы не закрывала
 async function letIn(user: TgUser): Promise<boolean> {
   const grant = await grantOf(user);
   if (grant === "on") return true;
   const byChannel = EDITOR_IDS.includes(user.id) || (CHANNEL_OPENS && !grant && !AS_GUEST.includes(user.id));
-  return (byChannel && (await checkChannelMembership(user.id))) || hasPaid(user.id);
+  if ((byChannel && (await checkChannelMembership(user.id))) || (await hasPaid(user.id))) return true;
+  return CHAT_OPENS && !grant && !AS_GUEST.includes(user.id) && inMainChat(user.id);
 }
 
 // Анкеты — личные данные: нужна проверенная подпись Telegram и участие в канале или оплаченная подписка
