@@ -1,4 +1,5 @@
 "use client";
+import { MemberPayments } from "./Payments";
 
 import { useState, type ReactNode } from "react";
 import { openLink } from "@/lib/client";
@@ -130,6 +131,8 @@ export function MemberStats({ id }: { id: number }) {
         <Nums list={[[x.month, "баллов за месяц"], [x.points, "баллов всего"], [x.lessons, plural(x.lessons, "урок пройден", "урока пройдено", "уроков пройдено")], [x.notes, plural(x.notes, "заметка", "заметки", "заметок")]]} />
         {x.username && <button className={m("pill")} style={{ marginTop: 14, width: "100%" }} onClick={() => openLink(`https://t.me/${x.username}`)}>Написать @{x.username}</button>}
       </section>
+
+      <Block title="Подписка"><MemberPayments id={id} /></Block>
 
       <Block title="Остановка в уроках" empty={!x.open.length && "Незаконченных уроков нет"}>
         <Notes list={x.open} row={(l) => <Meter key={l.item + l.position + l.title} title={`${l.title}. ${where(l)}`} note={`${l.share}%, ${formatDate(l.at)}`} share={l.share / 100} />} />

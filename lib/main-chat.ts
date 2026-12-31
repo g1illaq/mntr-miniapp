@@ -32,6 +32,15 @@ export async function inMainChat(userId: number): Promise<boolean> {
   throw new Error(`telegram ${r.error_code}`);
 }
 
+// Для админки: кто из этих людей сейчас в чате. Telegram просит не частить, поэтому спрашиваем по 20 человек. Кого не узнали, пропускаем
+export async function whoInMainChat(ids: number[]): Promise<Record<number, boolean>> {
+  const out: Record<number, boolean> = {};
+  if (!process.env.COMMUNITY_BOT_TOKEN || !(await mainChat())) return out;
+  for (let i = 0; i < ids.length; i += 20)
+    await Promise.all(ids.slice(i, i + 20).map(async (id) => { try { out[id] = await inMainChat(id); } catch { /* покажем без отметки */ } }));
+  return out;
+}
+
 // Бота может добавить к себе кто угодно, поэтому чат запоминаем, только если им управляет Сафа и бот в нём администратор
 export async function learnMainChat(token: string, chat: GroupChat): Promise<void> {
   if (chat.type !== "supergroup" && chat.type !== "group") return;

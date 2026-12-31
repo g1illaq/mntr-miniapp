@@ -608,6 +608,7 @@ body:has(.mn-office) {
 .mn-table .mn-action, .mn-table td:last-child > small { white-space: nowrap; }
 @media (max-width: 759px) { .mn-table table { min-width: 540px; } .mn-grid .mn-table table { min-width: 440px; } }
 .mn-table { overflow-wrap: break-word; }
+.mn-when { white-space: nowrap; }
 .mn-table td:first-child { min-width: 170px; }
 .mn-office .mn-row[data-part] { padding-block: 9px; font-weight: 400; }
 .mn-office .mn-delete { color: #c62f3b; }

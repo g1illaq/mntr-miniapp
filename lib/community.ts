@@ -295,7 +295,8 @@ export const addMonths = (d: string, n: number) => {
   const [y, mo, dd] = d.split("-").map(Number), last = new Date(Date.UTC(y, mo + n, 0)).getUTCDate();
   return new Date(Date.UTC(y, mo - 1 + n, Math.min(dd, last))).toISOString().slice(0, 10);
 };
-export interface PaymentsState { connected: boolean; list: Payment[] }
+// inChat: состоит ли покупатель в главном чате сейчас, по номеру аккаунта. Кого проверить не удалось, того здесь нет
+export interface PaymentsState { connected: boolean; list: Payment[]; inChat: Record<number, boolean> }
 // Бот, который встречает людей. other: какой сервис отвечает за бота сейчас, если не мы
 export interface BotState { key: boolean; open: boolean; name: string; on: boolean; other: string }
 // Кто нажал «Старт». Один человек по двум ссылкам: две записи. source пусто: обычная ссылка
