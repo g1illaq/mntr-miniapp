@@ -68,7 +68,7 @@ export function PersonView({ id }: { id: number }) {
   const i = (community.people || []).findIndex((p) => p.id === id), p = community.people?.[i];
   if (!p) return <main className={m("view")}><BackButton onClick={pop} /><section className={m("panel")}><h2>Карточки больше нет</h2></section></main>;
   const facts: [string, string][] = [
-    ["Лучше всего отвечу на вопрос", p.question], ["Чем могу быть полезен", p.help], ["Опыт", p.exp],
+    ["Лучше всего разбираюсь в теме", p.question], ["Чем могу быть полезен", p.help], ["Опыт", p.exp],
     ["Проект", p.project], ["Сейчас ищу", say(p.seek)], ["Как помогаю", say(p.ways)],
   ];
   return (
