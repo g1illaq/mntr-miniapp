@@ -39,7 +39,7 @@ interface Toast { title: string; sub?: string; ring?: number }
 const FULL = "баллы за учёбу в этом месяце уже набраны";
 export default function App() {
   const [user, setUser] = useState<AppCtx["user"]>({ id: null, firstName: "", photo: null });
-  const [access, setAccess] = useState<"loading" | "ok" | "denied" | "offer" | "preview" | "outside" | "closed">("loading");
+  const [access, setAccess] = useState<"loading" | "ok" | "denied" | "offer" | "preview" | "outside" | "closed" | "offline" | "stale">("loading");
   const [files, setItems] = useState<LibraryItem[]>([]);
   const items = useMemo(() => files.map(groupParts), [files]);
   const [loading, setLoading] = useState(true);
@@ -85,9 +85,9 @@ export default function App() {
         if (r.ok && new URLSearchParams(location.search).has("sprint")) setStack([{ type: "sprint" }]);
         // До открытия команда смотрит витрину глазами человека без подписки
         const preview = r.ok && !OPEN_TO_ALL && new URLSearchParams(location.search).has("offer");
-        setAccess(preview ? "preview" : r.ok ? "ok" : d.error !== "member" ? "closed" : d.offer ? "offer" : "denied");
+        setAccess(preview ? "preview" : r.ok ? "ok" : d.error === "auth" ? "stale" : d.error === "closed" ? "closed" : d.error !== "member" ? "offline" : d.offer ? "offer" : "denied");
       })
-      .catch(() => setAccess("closed"));
+      .catch(() => setAccess("offline"));
   }, []);
 
   const loadItems = useCallback(() => {

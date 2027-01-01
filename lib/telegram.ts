@@ -28,10 +28,13 @@ export async function checkChannelMembership(userId: number): Promise<boolean> {
   const CHANNEL_ID = "-1003555330551";
 
   const res = await fetch(
-    `https://api.telegram.org/bot${BOT_TOKEN}/getChatMember?chat_id=${CHANNEL_ID}&user_id=${userId}`
+    `https://api.telegram.org/bot${BOT_TOKEN}/getChatMember?chat_id=${CHANNEL_ID}&user_id=${userId}`,
+    { signal: AbortSignal.timeout(8000) }
   );
   const data = await res.json();
 
+  // 400: такого человека в канале нет. Остальное сбой Telegram, это не отказ
+  if (!data.ok && data.error_code !== 400) throw new Error(`telegram ${data.error_code}`);
   if (!data.ok) return false;
   const status = data.result?.status;
   return ["member", "administrator", "creator"].includes(status);

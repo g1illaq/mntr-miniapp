@@ -32,11 +32,28 @@ export function openLink(url: string) {
   window.open(url, "_blank");
 }
 
-export function api(path: string, init?: RequestInit) {
-  return fetch(path, {
-    ...init,
+// Связь моргнула или сервер на секунду не ответил: чтение и отметки уроков повторяем сами, до трёх раз.
+// Остальные записи не повторяем: первая могла дойти, и получилось бы две
+const WAIT = 25_000, PAUSES = [700, 2000];
+export async function api(path: string, init?: RequestInit): Promise<Response> {
+  const go = (signal?: AbortSignal | null) => fetch(path, {
+    ...init, signal,
     headers: { "Content-Type": "application/json", "x-telegram-init-data": initData(), ...(init?.headers || {}) },
   });
+  const safe = (init?.method || "GET") === "GET" || path === "/api/me";
+  if (!safe) return go(init?.signal);
+  for (let n = 0; ; n++) {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), WAIT), cancel = () => stop.abort();
+    if (init?.signal?.aborted) cancel();
+    init?.signal?.addEventListener("abort", cancel);
+    try {
+      const r = await go(stop.signal);
+      if (r.status < 500 || n >= PAUSES.length) return r;
+    } catch (e) {
+      if (n >= PAUSES.length || init?.signal?.aborted) throw e;
+    } finally { clearTimeout(timer); }
+    await new Promise((done) => setTimeout(done, PAUSES[n]));
+  }
 }
 
 function storageGet<T>(key: string, fallback: T): T {

@@ -18,8 +18,10 @@ export async function GET(req: Request) {
     db.from("completed_materials").select("post_id, completed_at").eq("user_id", user.id),
   ]);
 
+  // Пустой ответ вместо ошибки выглядел бы так, будто человек ничего не прошёл
+  if (lessonsRes.error || postsRes.error) return NextResponse.json({ error: "server" }, { status: 503 });
   const lessons: Record<string, LessonState> = {};
-  for (const r of lessonsRes.error ? [] : lessonsRes.data || []) {
+  for (const r of lessonsRes.data || []) {
     lessons[r.lesson_key] = {
       status: r.status,
       startedAt: r.started_at,
@@ -32,8 +34,11 @@ export async function GET(req: Request) {
   const posts: Record<string, string> = {};
   for (const r of postsRes.data || []) posts[String(r.post_id)] = r.completed_at;
 
-  return NextResponse.json({ lessons, posts, lessonsReady: !lessonsRes.error });
+  return NextResponse.json({ lessons, posts, lessonsReady: true });
 }
+
+// 503: приложение само пришлёт отметку ещё раз
+const saved = (error: unknown) => NextResponse.json({ ok: !error }, { status: error ? 503 : 200 });
 
 type Body =
   | { type: "lesson"; key: string; postMessageId: number; state: LessonState | null }
@@ -49,14 +54,14 @@ export async function POST(req: Request) {
     const res = body.done
       ? await db.from("completed_materials").upsert({ user_id: user.id, post_id: body.postId }, { onConflict: "user_id,post_id" })
       : await db.from("completed_materials").delete().eq("user_id", user.id).eq("post_id", body.postId);
-    return NextResponse.json({ ok: !res.error });
+    return saved(res.error);
   }
 
   if (body.type === "lesson") {
     if (!body.state) {
       // Дату первого прохождения оставляем: иначе урок можно отменить и получить баллы заново в другом месяце
       const res = await db.from("lesson_progress").update({ status: "started", note: null, position_sec: 0, watched: [] }).eq("user_id", user.id).eq("lesson_key", body.key);
-      return NextResponse.json({ ok: !res.error });
+      return saved(res.error);
     }
     const s = body.state;
     const old = await db.from("lesson_progress").select("status, completed_at, note_at, watched").eq("user_id", user.id).eq("lesson_key", body.key).maybeSingle();
@@ -65,7 +70,9 @@ export async function POST(req: Request) {
     const watched = joinRanges(old.data?.watched, cleanRanges(s.watched));
     const passed = old.data?.status === "completed"; // снять отметку можно только кнопкой «Отменить», не опоздавшим сохранением
     if (s.status === "completed" && !passed) {
-      const lesson = (await loadLibrary()).flatMap((i) => i.lessons).find((l) => l.key === body.key);
+      const library = await loadLibrary().catch(() => null);
+      if (!library) return NextResponse.json({ ok: false }, { status: 503 });
+      const lesson = library.flatMap((i) => i.lessons).find((l) => l.key === body.key);
       if (!lesson || !canPass(lesson, { watched, note })) return NextResponse.json({ ok: false, error: "watch" }, { status: 400 });
     }
     const res = await db.from("lesson_progress").upsert(
@@ -86,7 +93,7 @@ export async function POST(req: Request) {
       { onConflict: "user_id,lesson_key" }
     );
     if (res.error) console.error("lesson_progress:", res.error.message);
-    return NextResponse.json({ ok: !res.error });
+    return saved(res.error);
   }
 
   return NextResponse.json({ error: "Неизвестный тип" }, { status: 400 });

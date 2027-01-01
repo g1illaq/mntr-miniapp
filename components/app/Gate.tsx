@@ -25,7 +25,7 @@ const SHOTS: [file: string, big: string, title: string, note: string][] = [
 ];
 const MORE = ["Общий чат", "Женский чат", "Рейтинг и подарки", "Бонусы от партнёров"];
 
-export function Gate({ reason, enter }: { reason: "denied" | "offer" | "preview" | "outside" | "closed"; enter: () => void }) {
+export function Gate({ reason, enter }: { reason: "denied" | "offer" | "preview" | "outside" | "closed" | "offline" | "stale"; enter: () => void }) {
   return reason === "offer" || reason === "preview" ? <Offer enter={reason === "preview" ? enter : undefined} /> : (
     <div className="app">
       <Backdrop src="peak-2" />
@@ -33,7 +33,7 @@ export function Gate({ reason, enter }: { reason: "denied" | "offer" | "preview"
         <h1 className={m("big")} style={{ fontSize: 42 }}>Mentor<b>Community</b></h1>
         <div className={m("grow")} />
         <section className={m("panel")}>
-          {reason === "closed" ? <><h2>Приложение пока закрыто</h2><p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 0" }}>Скоро мы его откроем.</p></> : reason === "denied" ? <>
+          {reason === "offline" ? <Offline /> : reason === "stale" ? <><h2>Откройте приложение заново</h2><p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 0" }}>Закройте это окно и нажмите кнопку в боте ещё раз. Ваши баллы и уроки <b>на месте</b>.</p></> : reason === "closed" ? <><h2>Приложение пока закрыто</h2><p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 0" }}>Скоро мы его откроем.</p></> : reason === "denied" ? <>
             <h2>Это пространство участников</h2>
             <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>Уроки, практики и компетенции Mentor Community доступны по подписке. {PAY_PAUSE ? `${PAY_PAUSE}.` : "Оформите её, и приложение откроется."}</p>
             {!PAY_PAUSE && <button className={m("main")} onClick={() => openLink(JOIN_LINK)}>Оформить подписку</button>}
@@ -47,6 +47,22 @@ export function Gate({ reason, enter }: { reason: "denied" | "offer" | "preview"
       </main>
     </div>
   );
+}
+
+// Сервер или интернет не ответили. Пробуем сами каждые 10 секунд и сразу, как вернулась связь
+function Offline() {
+  useEffect(() => {
+    let live = true;
+    const check = () => { if (!document.hidden) fetch("/api/community/access", { headers: { "x-telegram-init-data": tgApp()?.initData || "" } }).then((r) => { if (live && r.status < 500) location.reload(); }).catch(() => {}); };
+    const timer = setInterval(check, 10_000);
+    window.addEventListener("online", check);
+    return () => { live = false; clearInterval(timer); window.removeEventListener("online", check); };
+  }, []);
+  return <>
+    <h2>Нет связи с приложением</h2>
+    <p style={{ fontSize: 15, color: "var(--soft)", margin: "6px 0 16px" }}>Проверьте интернет. Если включён VPN, <b>выключите его</b>, а если выключен, <b>включите</b>. Приложение откроется само, как только появится связь.</p>
+    <button className={m("main")} onClick={() => location.reload()}>Попробовать сейчас</button>
+  </>;
 }
 
 function Shots() {

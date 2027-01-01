@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { countFail } from "@/lib/alarm";
 import { EDITOR_IDS, OWNER_IDS, userFromRequest, type TgUser } from "@/lib/auth";
 import { grantOf } from "@/lib/grants";
 import { inMainChat } from "@/lib/main-chat";
@@ -20,11 +21,13 @@ export const fail = (error: string, status: number) => NextResponse.json({ error
 // Подробности пишем в лог, наружу отдаем только код
 export function dbFail(where: string, e: { message: string }) {
   console.error(`community/${where}:`, e.message);
+  countFail();
   return fail("server", 503);
 }
 
 const checked = new Map<number, number>();
 const MEMBER_TTL = 10 * 60 * 1000;
+const unsure = new Set<number>(); // впустили во время сбоя Telegram: не запоминаем, в следующий раз проверим заново
 // Этим аккаунтом Сафа смотрит приложение как человек со стороны: участие в канале не считаем, впускает оплата или главный чат
 const AS_GUEST = [7276417797];
 
@@ -41,8 +44,17 @@ async function letIn(user: TgUser): Promise<boolean> {
   const grant = await grantOf(user);
   if (grant === "on") return true;
   const byChannel = EDITOR_IDS.includes(user.id) || (CHANNEL_OPENS && !grant && !AS_GUEST.includes(user.id));
-  if ((byChannel && (await checkChannelMembership(user.id))) || (await hasPaid(user.id))) return true;
-  return CHAT_OPENS && !grant && inMainChat(user.id);
+  // Оплату знает наша база, поэтому сначала она: тому, кто оплатил, сбой Telegram не мешает
+  if (await hasPaid(user.id)) return true;
+  try {
+    if (byChannel && (await checkChannelMembership(user.id))) return true;
+    return CHAT_OPENS && !grant && (await inMainChat(user.id));
+  } catch (e) {
+    // Telegram не отвечает: у кого есть анкета, того мы уже впускали, он входит без проверки. Остальных просим повторить
+    const { data, error } = await findMember(user.id);
+    if (!error && data && !grant) { unsure.add(user.id); return true; }
+    throw e;
+  }
 }
 
 // Анкеты — личные данные: нужна проверенная подпись Telegram и участие в канале или оплаченная подписка
@@ -58,10 +70,10 @@ export async function requireMember(req: Request): Promise<TgUser | NextResponse
       if (error) return dbFail("testers", error);
       if (!data) return fail("closed", 403);
     }
-  } catch {
-    return fail("server", 503);
+  } catch (e) {
+    return dbFail("access", e as { message: string });
   }
-  checked.set(user.id, Date.now());
+  if (!unsure.delete(user.id)) checked.set(user.id, Date.now());
   return user;
 }
 

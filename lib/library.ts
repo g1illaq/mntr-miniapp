@@ -272,15 +272,17 @@ export const loadCourses = async () => (await loadLibrary()).map(groupParts);
 
 export async function loadLibrary(): Promise<LibraryItem[]> {
   const db = getServiceClient();
-  const [{ data: posts }, lessonsRes, progressRes, completedRes] = await Promise.all([
+  const [postsRes, lessonsRes, progressRes, completedRes] = await Promise.all([
     db.from("posts").select("*").order("published_at", { ascending: false }),
     db.from("lessons").select("*"),
     db.from("lesson_progress").select("user_id, lesson_key, post_message_id"),
     db.from("completed_materials").select("user_id, post_id"),
   ]);
 
-  // Таблиц v2 может еще не быть — тогда просто работаем без уроков
-  const lessonRows = (lessonsRes.error ? [] : lessonsRes.data || []) as LessonRow[];
+  // База не ответила: это сбой, а не пустая библиотека
+  if (postsRes.error || lessonsRes.error) throw new Error((postsRes.error || lessonsRes.error)!.message);
+  const posts = postsRes.data;
+  const lessonRows = (lessonsRes.data || []) as LessonRow[];
   const byPost = new Map<number, LessonRow[]>();
   for (const r of lessonRows) {
     const list = byPost.get(r.post_message_id) || [];
