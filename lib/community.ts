@@ -266,9 +266,10 @@ export function levelFor(done: Record<string, number[]>, expert: boolean): numbe
 // Цены показываем на витрине, сама оплата проходит в Tribute: при смене цены там поправить и здесь
 // При переезде в другой бот меняется только эта ссылка и ключ BOT_TOKEN: оплаты привязаны к человеку, а не к боту
 export const APP_LINK = "https://t.me/mntrcomm_bot/mntr";
-export const JOIN_LINK = "https://t.me/tribute/app?startapp=s1hSp";
-// Участникам воркшопа: та же подписка с пробным периодом. Вход: t.me/mntrcomm_bot?start=workshop, у остальных обычная ссылка
-export const WORKSHOP = { link: "https://t.me/tribute/app?startapp=s1hSZ", days: 7 };
+export const JOIN_LINK = "https://t.me/tribute/app?startapp=soqg";
+// Участникам воркшопа: та же подписка, пробный период включён в ней самой. Вход: t.me/mntrcomm_bot?start=workshop
+// Ссылки s1hSp и s1hSZ не возвращать: эти подписки в Tribute удалены
+export const WORKSHOP = { link: JOIN_LINK, days: 7 };
 export const TARIFFS = [
   { period: "monthly", title: "1 месяц", months: 1, price: 970 },
   { period: "quarterly", title: "3 месяца", months: 3, price: 1990 },
@@ -279,6 +280,15 @@ export interface Payment {
   id: number; kind: "new" | "renewed" | "cancelled"; user: number; member: number | null; name: string; username: string;
   subscription: string; period: string; type: string; amount: number; currency: string; until: string | null; at: string;
 }
+// Анонс 7 бесплатных дней. По какой ссылке человек пришёл, Tribute не сообщает, поэтому новых узнаём по дате:
+// первое событие это новая подписка после анонса или пробный период. Остальные были на подписке раньше
+export const PROMO_FROM = "2026-12-31T16:00:00+03:00";
+export const cameByPromo = (events: { kind: string; type: string; at: string }[]) => {
+  const first = events.reduce((a, b) => (Date.parse(b.at) < Date.parse(a.at) ? b : a));
+  return first.kind === "new" && (first.type === "trial" || Date.parse(first.at) >= Date.parse(PROMO_FROM));
+};
+// Кто в комьюнити сейчас. unseen: в чате, но оплаты с 1 декабря нет, платили раньше. chat: сколько людей в главном чате по данным Telegram
+export interface BaseState { old: { paid: number; unseen: number }; promo: { came: number; trial: number; paid: number; left: number }; chat: number | null }
 // Доступ, выданный вручную в админке. until: последний день включительно. user пуст, пока человек с этим @username не вошёл
 export interface Grant { id: number; user: number | null; username: string; name: string; until: string; note: string }
 // Кому выдать: @username, ссылка t.me/username или номер аккаунта цифрами

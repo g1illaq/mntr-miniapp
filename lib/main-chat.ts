@@ -41,6 +41,16 @@ export async function whoInMainChat(ids: number[]): Promise<Record<number, boole
   return out;
 }
 
+// Сколько людей в главном чате, без нашего бота. null: Telegram не ответил
+export async function mainChatSize(): Promise<number | null> {
+  try {
+    const token = process.env.COMMUNITY_BOT_TOKEN, chat = await mainChat();
+    if (!token || !chat) return null;
+    const r = (await callBot<number>(token, "getChatMemberCount", { chat_id: chat })) as { ok: boolean; result?: number };
+    return r.ok && r.result ? r.result - 1 : null;
+  } catch { return null; }
+}
+
 // Бота может добавить к себе кто угодно, поэтому чат запоминаем, только если им управляет Сафа и бот в нём администратор
 export async function learnMainChat(token: string, chat: GroupChat): Promise<void> {
   if (chat.type !== "supergroup" && chat.type !== "group") return;

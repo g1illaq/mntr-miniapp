@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import type { Payment, PaymentsState } from "@/lib/community";
+import { cameByPromo, type Payment, type PaymentsState } from "@/lib/community";
 import { useCommunityData } from "@/lib/community-client";
 import { plural } from "@/lib/gamification";
 import { useApp } from "./ctx";
@@ -83,11 +83,11 @@ export function MemberPayments({ id }: { id: number }) {
   return x ? <Subscription x={x} now={now} /> : <small>Оплат с 1 декабря 2026 не видно. Если человек платил раньше, например сразу за полгода или год, этих данных у нас пока нет</small>;
 }
 
-type Only = "all" | Status | "left" | "history";
-export function PaymentsPage() {
+type Only = "all" | "old" | "promo" | Status | "left" | "history";
+export function PaymentsPage({ start = "all" }: { start?: Only }) {
   const { push } = useApp();
   const { data, failed, load } = useCommunityData<PaymentsState>("payments");
-  const [only, setOnly] = useState<Only>("all"), [find, setFind] = useState("");
+  const [only, setOnly] = useState<Only>(start), [find, setFind] = useState("");
   const [now] = useState(() => Date.now()), [who, setWho] = useState(0);
   if (!data) return <><Head title="Оплаты" note="Подписки из Tribute" /><section className="m-panel">{failed ? <>Оплаты не загрузились. <button className="mn-link" onClick={load}>Повторить</button></> : "Загружаем…"}</section></>;
   const list = data.list, paid = list.filter((p) => p.kind !== "cancelled" && now - Date.parse(p.at) < 30 * DAY);
@@ -106,7 +106,7 @@ export function PaymentsPage() {
     </>
   );
   const rows = only === "history" ? list.filter(seek) : [];
-  const shown = people.filter((x) => seek(x.now) && (only === "all" || (only === "left" ? inChat(x.user) === false : statusOf(x.now, now) === only)));
+  const shown = people.filter((x) => seek(x.now) && (only === "all" || (only === "old" || only === "promo" ? cameByPromo(x.all) === (only === "promo") && statusOf(x.now, now) !== "over" : only === "left" ? inChat(x.user) === false : statusOf(x.now, now) === only)));
   return (
     <>
       <Head title="Оплаты" note={`Подписка Mentor Community из Tribute${list.length ? `, оплаты с ${day(list[list.length - 1].at)}` : ""}. Время московское`} />
@@ -117,7 +117,7 @@ export function PaymentsPage() {
         ["Новых за 30 дней", paid.filter((p) => p.kind === "new").length, `продлений: ${paid.filter((p) => p.kind === "renewed").length}`],
         ["Сейчас в чате", known ? people.filter((x) => inChat(x.user)).length : "–", known ? `из ${people.length} купивших` : "не удалось проверить"],
       ]} />
-      <Chips value={only} set={setOnly} list={[["all", "Все"], ["on", "Активные"], ["soon", "Скоро продление"], ["off", "Отменили"], ["over", "Закончились"], ["left", "Не в чате"], ["history", "История"]]} />
+      <Chips value={only} set={setOnly} list={[["all", "Все"], ["old", "Были раньше"], ["promo", "По ссылке 7 дней"], ["on", "Активные"], ["soon", "Скоро продление"], ["off", "Отменили"], ["over", "Закончились"], ["left", "Не в чате"], ["history", "История"]]} />
       <input className="mn-find" type="search" aria-label="Поиск оплаты" placeholder="Имя или @username" value={find} onChange={(e) => setFind(e.target.value)} />
       {only === "history" ? (
         <Table heads={["Кто", "Что произошло", "Срок", ">Сумма", "Когда"]} empty="Оплат пока нет" rows={rows.map((p) => ({

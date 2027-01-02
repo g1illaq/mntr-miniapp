@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { currentMonth, GOAL_CALL, humanDate, MONTHS, monthNo, TOPICS, type CommunityEvent, type QuestionsState, type StatsState } from "@/lib/community";
+import { currentMonth, GOAL_CALL, humanDate, MONTHS, monthNo, TOPICS, type BaseState, type CommunityEvent, type QuestionsState, type StatsState } from "@/lib/community";
 import { useCommunityData, useEvents } from "@/lib/community-client";
 import { ask } from "@/lib/ask";
 import { adminCall, hideLesson } from "@/lib/lesson-upload";
@@ -33,7 +33,7 @@ const groups: [string, [PageIcon, string][]][] = [
 ];
 const tabs = groups.flatMap(([, list]) => list);
 type Page = PageIcon;
-type Only = PeopleFilter | "missing"; // с каким фильтром открыть раздел
+type Only = PeopleFilter | "missing" | "old" | "promo"; // с каким фильтром открыть раздел
 type Go = (p: Page, only?: Only) => void;
 const topicName = (item: LibraryItem) => TOPICS.find((t) => t.key === item.topic)?.title || "Без темы";
 const editorName = (l: Lesson) => (l.parent ? "Файл к уроку" : lessonName(l));
@@ -94,6 +94,29 @@ function Bars({ title, note, bars }: { title: string; note: string; bars: number
   );
 }
 
+// Первое, что видно в сводке: сколько людей было раньше и сколько пришло после анонса
+function Base({ go }: { go: Go }) {
+  const { data, failed, load } = useCommunityData<BaseState>("base");
+  if (!data) return <section className="m-panel">{failed ? <button className="mn-link" onClick={load}>Участники не загрузились. Повторить</button> : "Считаем участников…"}</section>;
+  const { old, promo, chat } = data, before = old.paid + old.unseen, now = before + promo.trial + promo.paid;
+  const steps: [string, number][] = [["Бесплатная неделя", promo.trial], ["Оплатили", promo.paid], ["Ушли", promo.left]];
+  return (
+    <>
+      <Tiles list={[
+        ["Были на подписке раньше", before, old.unseen ? `из них ${old.unseen} платили до декабря` : "до анонса 7 дней"],
+        ["Пришли по ссылке 7 дней", promo.came, "с анонса 31 декабря"],
+        ["Всего с доступом сейчас", now, "старые и новые вместе"],
+        ["Людей в чате", chat ?? "–", chat ? "по данным Telegram" : "Telegram не ответил"],
+      ]} />
+      <section className="m-panel">
+        <div className="mn-line"><div><h2>Что с теми, кто пришёл по ссылке</h2><small>Всего {promo.came}. Здесь видно, сколько останется после бесплатной недели</small></div></div>
+        <div className="mn-trio">{steps.map(([t, n]) => <span key={t}><small>{t}</small><b>{n}</b><small>из {promo.came}</small></span>)}</div>
+        <div className="mn-chips" style={{ marginTop: 16 }}><button onClick={() => go("payments", "promo")}>Список новых</button><button onClick={() => go("payments", "old")}>Список старых</button></div>
+      </section>
+    </>
+  );
+}
+
 function Summary({ data, events, questions, go, select }: { data: StatsState; events: CommunityEvent[]; questions: number; go: Go; select: (id: number) => void }) {
   const { items, push, community: { state: { today } } } = useApp();
   const [days, setDays] = useState<Period>("30");
@@ -111,8 +134,9 @@ function Summary({ data, events, questions, go, select }: { data: StatsState; ev
   return (
     <>
       <Head title="Сводка" note={`За последние ${days} дней, сегодня ${humanDate(today)}`}><Chips list={PERIODS} value={days} set={setDays} /></Head>
+      <Base go={go} />
       <Tiles list={[
-        ["Участников с анкетой", data.members.length, stats ? `новых за период: ${stats.joined}` : "вместе с командой"],
+        ["Заполнили анкету", data.members.length, stats ? `новых за период: ${stats.joined}` : "вместе с командой"],
         ["Активны", stats?.active ?? data.active30, `за ${days} дней`],
         ["Пройдено материалов", stats?.passed ?? data.lessons, "к прошлому периоду", stats && stats.passed - stats.previous],
         [`Цель на ${month}`, `${goals} из ${people.length}`, "поставили участники"],
@@ -337,7 +361,7 @@ export function Workspace({ member, account }: { member?: number; account: React
   const { data: tasks, load: loadTasks } = useCommunityData<Record<number, TaskSize>>("homework");
   const { data: questions } = useCommunityData<QuestionsState>("questions");
   const events = useEvents(items), { today } = useApp().community.state;
-  const [page, setPage] = useState<Page>("overview"), [people, setPeople] = useState<PeopleFilter>("all");
+  const [page, setPage] = useState<Page>("overview"), [people, setPeople] = useState<PeopleFilter>("all"), [came, setCame] = useState<"all" | "old" | "promo">("all");
   const [fresh, renew] = useState(0); // «Обновить» перечитывает и оплаты
   const [collapsed, collapse] = useState(() => typeof window !== "undefined" && window.innerWidth < 1080);
   const asked = questions?.list.filter((q) => q.date >= today).length || 0;
@@ -357,7 +381,9 @@ export function Workspace({ member, account }: { member?: number; account: React
     pop();
     edit(null);
     setPage(next);
-    setPeople(only === "missing" ? "all" : only);
+    const pay = only === "old" || only === "promo";
+    setPeople(only === "missing" || pay ? "all" : only);
+    setCame(pay ? only : "all");
     // Курсы открываются на одном блоке, материалы и «Ждут загрузки» показывают всё
     const first = next === "courses" && only === "all" ? item || items.find((i) => i.lessons.length) : undefined;
     if (next === "courses" || next === "library") {
@@ -717,7 +743,7 @@ export function Workspace({ member, account }: { member?: number; account: React
           ) : page === "sprint" && data ? (
             <SprintPage data={data} />
           ) : page === "payments" ? (
-            <PaymentsPage key={fresh} />
+            <PaymentsPage key={fresh} start={came} />
           ) : page === "grants" ? (
             <GrantsPage key={fresh} />
           ) : page === "funnel" ? (
